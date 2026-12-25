@@ -13,8 +13,8 @@
 //   Scritture: basta un 2xx. Messaggio: messageNumber, tagName, userEndPointUrl (P maiuscola), nickName (= userId del
 //   mittente in decimale: il client lo converte con stoull e lo confronta con user.userId per i propri messaggi),
 //   userImageUrl, messageData, messageStatus, createAt (formato delle date della API principale).
-// Il servizio sta sotto /chatsvc sullo stesso host (/user e' gia' l'azione 1 della API principale). Il party ha un solo
-// membro, quindi i messaggi sono solo del giocatore: restano nel salvataggio (player.chat), al massimo 1000.
+// Il servizio sta sotto /chatsvc sullo stesso host (/user e' gia' l'azione 1 della API principale). Nel salvataggio
+// (player.chat) restano al massimo 1000 messaggi; solo quelli dei bot hanno un userId esplicito.
 'use strict';
 
 const PREFIX = '/chatsvc';
@@ -43,10 +43,10 @@ const state = (player) => {
   return player.chat;
 };
 
-function addMessage(deps, text) {
+function addMessage(deps, text, userId = USER_ID) {
   const c = state(deps.player);
   c.last = Math.max(c.last || 0, ...c.messages.map((m) => m.messageNumber)) + 1;
-  c.messages.push({ messageNumber: c.last, messageData: text, createAt: deps.serverTime() });
+  c.messages.push({ messageNumber: c.last, messageData: text, createAt: deps.serverTime(), ...(userId !== USER_ID && { userId }) });
   if (c.messages.length > MAX_MESSAGES) c.messages.splice(0, c.messages.length - MAX_MESSAGES);
   deps.savePlayer();
   return c.last;
@@ -60,10 +60,13 @@ const toJst = (s) => {
   return Number.isFinite(t) ? new Date(t + JST_MS).toISOString().slice(0, 19).replace('T', ' ') : s;
 };
 
-const element = (deps, m) => ({
-  messageNumber: m.messageNumber, tagName: String(USER_ID), userEndPointUrl: CHAT_URL(deps), nickName: String(USER_ID),
-  userImageUrl: '', messageData: m.messageData, messageStatus: 0, createAt: toJst(m.createAt),
-});
+const element = (deps, m) => {
+  const from = String(m.userId || USER_ID);
+  return {
+    messageNumber: m.messageNumber, tagName: from, userEndPointUrl: CHAT_URL(deps), nickName: from,
+    userImageUrl: '', messageData: m.messageData, messageStatus: 0, createAt: toJst(m.createAt),
+  };
+};
 
 // kind: 'userchat' | 'paymentinfo' | 'chatsvc'; body: corpo JSON in chiaro (servizio) o decifrato (API principale)
 function respondChat(deps, res, kind, method, url, body) {
@@ -102,6 +105,8 @@ function respondChat(deps, res, kind, method, url, body) {
     const text = body && body.messageData;
     if (typeof text !== 'string' || !text) return json(res, 400, {});
     if (inParty) addMessage(deps, /^ISTAMP:/.test(text) ? text : [...text].slice(0, MAX_CHARS).join(''));
+    const reply = inParty && deps.botReply && deps.botReply(c.last);
+    if (reply) addMessage(deps, reply.text, reply.userId);
     return json(res, 200, {});
   }
   const del = new RegExp(`^/chat/message/${CHAT_ID}/(\\d+)$`).exec(path);
