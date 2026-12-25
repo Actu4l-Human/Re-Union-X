@@ -85,41 +85,96 @@ run('master_redirect_then_join', () => {
   assert(m.some((x) => x.kind === 'EVENT' && x.code === 255), 'no Join event');
 });
 
-function withRoom(mode, check) {
-  const prev = process.env.KHUX_BOTS;
+// Synthetic WW records. Decode the outgoing bytes independently of the server's writer.
+function flipRecord(bytes) {
+  const seed = bytes.readUInt32LE(0);
+  for (let i = 0; i < bytes.length - 8; i++) bytes[i + 8] ^= ((seed + i) * 214013 + 2531011) >>> 16;
+  return bytes;
+}
+function record(body) {
+  const bytes = Buffer.alloc(8 + body.length);
+  bytes.writeUInt32LE(0x12345678, 0);
+  bytes.writeUInt32LE(body.length, 4);
+  body.copy(bytes, 8);
+  return { bytes: flipRecord(bytes).toString('hex') };
+}
+const companion = { userId: 200007, name: 'Hollis' };
+const local = Buffer.alloc(42);
+local.writeBigUInt64LE(1n); local.write('Local', 8); local[41] = 1;
+const player = { Qt1D: record(local), QPEA: record(Buffer.alloc(48, 7)), m7Tm: record(Buffer.alloc(44, 3)), LL4A: false, 255: 'Local', extra: 9 };
+function withRoom(check) {
+  const prev = process.env.KHUX_PHOTON_MAXP;
   try {
-    if (mode === undefined) delete process.env.KHUX_BOTS;
-    else process.env.KHUX_BOTS = mode;
+    delete process.env.KHUX_PHOTON_MAXP;
     const r = rig(); r.connect();
     r.ask(230, { 221: 'tok' });
-    const messages = r.ask(226, { 255: 'room1', 249: { hash: { 1: 'x' } } });
-    check(r, messages);
+    check(r, (props = player, room = { 255: { byte: 6 } }) => r.ask(226, { 255: 'room1', 248: room, 249: props }));
   } finally {
-    if (prev === undefined) delete process.env.KHUX_BOTS;
-    else process.env.KHUX_BOTS = prev;
+    if (prev === undefined) delete process.env.KHUX_PHOTON_MAXP;
+    else process.env.KHUX_PHOTON_MAXP = prev;
   }
 }
+function solo(messages) {
+  assert.deepStrictEqual(messages.map((m) => [m.kind, m.params[252]]), [['RESPONSE', [1]], ['EVENT', [1]]]);
+  assert.strictEqual(messages[1].code, 255);
+}
 
-run('cross_off_by_default', () => withRoom(undefined, (r, messages) => {
-  const joins = messages.filter((m) => m.kind === 'EVENT' && m.code === 255);
-  assert.strictEqual(joins.length, 1);
-  assert.deepStrictEqual(joins[0].params[252], [1]);
+run('no_identity_keeps_room_solo', () => withRoom((r, join) => {
+  solo(join());
   assert.deepStrictEqual(r.ask(253, { 244: 7, 245: 'x' }), []);
 }));
 
-run('companion_joins', () => withRoom('cross', (_, messages) => {
+run('companion_joins_with_distinct_game_identity', () => withRoom((r, join) => {
+  r.h.setCompanion(companion);
+  const messages = join();
   const [response, self, bot] = messages;
   assert.deepStrictEqual(response.params[252], [1]);
+  assert.deepStrictEqual(response.params[249], { 1: player });
+  assert.deepStrictEqual(self, { kind: 'EVENT', code: 255, params: { 254: 1, 252: [1], 249: player } });
   assert.deepStrictEqual(messages.slice(1).map((m) => [m.kind, m.code]), [['EVENT', 255], ['EVENT', 255]]);
   assert.strictEqual(bot.params[254], 2);
   assert.deepStrictEqual(bot.params[252], [1, 2]);
-  assert.deepStrictEqual(bot.params[249], self.params[249]);
+  const { Qt1D, ...other } = bot.params[249];
+  const bytes = flipRecord(Buffer.from(Qt1D.bytes, 'hex'));
+  assert.strictEqual(bytes.readUInt32LE(4), 42);
+  assert.strictEqual(bytes.readBigUInt64LE(8), 200007n);
+  assert.strictEqual(bytes.toString('utf8', 16), 'Hollis' + '\0'.repeat(28)); // name padding and no pet
+  assert.deepStrictEqual(other, { QPEA: player.QPEA, LL4A: false });
+  assert.deepStrictEqual(r.ask(253, { 244: 3, 245: record(Buffer.alloc(20)) }), []);
+  assert.deepStrictEqual(r.ask(253, { 244: 7, 245: 'x' }), []);
+  r.h.setCompanion(null);
+  solo(join());
 }));
 
-run('raise_event_mirrored', () => withRoom('cross', (r) => {
-  const messages = r.ask(253, { 244: 7, 245: 'x' });
-  assert.deepStrictEqual(messages, [{ kind: 'EVENT', code: 7, params: { 245: 'x', 254: 2 } }]);
-  assert.deepStrictEqual(r.ask(253, { 245: 'x' }), []);
+run('recreated_room_uses_current_companion_with_petless_player', () => withRoom((r, join) => {
+  const plain = Buffer.from(local); plain[41] = 0;
+  const props = { Qt1D: record(plain), QPEA: player.QPEA, LL4A: true };
+  r.h.setCompanion(companion);
+  assert.strictEqual(join()[2].params[254], 2);
+  r.h.setCompanion({ userId: 200011, name: 'Linnea' });
+  const bot = join(props)[2].params[249];
+  assert.strictEqual(bot.LL4A, true);
+  const bytes = flipRecord(Buffer.from(bot.Qt1D.bytes, 'hex'));
+  assert.strictEqual(bytes.readBigUInt64LE(8), 200011n);
+  assert.strictEqual(bytes.toString('utf8', 16, 22), 'Linnea');
+}));
+
+run('malformed_actor_or_duplicate_identity_keeps_room_solo', () => withRoom((r, join) => {
+  r.h.setCompanion(companion);
+  const duplicate = Buffer.from(local); duplicate.writeBigUInt64LE(200007n);
+  for (const props of [null, 'unknown', {}, { ...player, Qt1D: record(duplicate) }, { ...player, Qt1D: record(local.subarray(1)) },
+    { ...player, Qt1D: { bytes: '0000000000000000' + '00'.repeat(42) } }, { ...player, QPEA: record(Buffer.alloc(47)) },
+    { ...player, QPEA: 'unknown' }, { ...player, LL4A: 1 }, { ...player, m7Tm: null },
+    { ...player, Qt1D: record(Buffer.alloc(42)) }]) solo(join(props));
+}));
+
+run('one_seat_keeps_room_solo', () => withRoom((r, join) => {
+  r.h.setCompanion(companion);
+  solo(join(player, { 255: { byte: 1 } }));
+  solo(join(player, { 255: '6' }));
+  process.env.KHUX_PHOTON_MAXP = '1';
+  solo(join());
+  solo(join(player, {}));
 }));
 
 run('encryption_round_trip', () => {
@@ -230,7 +285,45 @@ async function photonThreadTest() {
   finally { if (sock && sock.terminate) await sock.terminate(); else if (sock && sock.close) sock.close(); }
 }
 
-photonThreadTest().then(() => {
+async function listenerCompanionTest(thread) {
+  const env = ['KHUX_PHOTON_THREAD', 'KHUX_PHOTON_MAXP', 'KHUX_BIND_HOST'].map((key) => [key, process.env[key]]);
+  const client = require('dgram').createSocket('udp4');
+  const port = 40000 + (process.pid % 20000);
+  const label = thread ? 'worker_companion' : 'socket_companion';
+  let listener, timer;
+  try {
+    process.env.KHUX_PHOTON_THREAD = thread ? '1' : '0';
+    delete process.env.KHUX_PHOTON_MAXP;
+    process.env.KHUX_BIND_HOST = '127.0.0.1';
+    const packet = datagram([cmd(2, 0xff, 1, 1, Buffer.alloc(40)), cmd(6, 0, 1, 2, request(230, { 221: 'tok' })),
+      cmd(6, 0, 1, 3, request(226, { 255: 'room1', 249: player }))]);
+    const reply = await new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('no UDP reply')), 2000);
+      client.once('message', resolve);
+      client.once('error', reject);
+      listener = P.startPhoton(port, (_, line) => {
+        if (line?.startsWith('listening on udp://')) client.send(packet, port, '127.0.0.1');
+      }, '127.0.0.1:' + port);
+      assert.strictEqual(listener instanceof require('worker_threads').Worker, thread);
+      listener.setCompanion(companion);
+    });
+    const joins = parse(reply).filter((c) => c.type === 6).map((c) => P.decodeMessage(c.payload)).filter((m) => m.code === 255);
+    assert.deepStrictEqual(joins.map((m) => m.params[254]), [1, 2]);
+    assert.strictEqual(flipRecord(Buffer.from(joins[1].params[249].Qt1D.bytes, 'hex')).readBigUInt64LE(8), 200007n);
+    console.log(`ok ${label}`);
+  } catch (e) { failed++; console.log(`FAIL ${label}: ${e.message}`); }
+  finally {
+    clearTimeout(timer);
+    client.close();
+    if (listener?.terminate) await listener.terminate(); else listener?.close();
+    for (const [key, value] of env) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+photonThreadTest().then(() => listenerCompanionTest(false)).then(() => listenerCompanionTest(true)).then(() => {
   if (failed) { console.log(`test-photon: ${failed} FAILED`); process.exit(1); }
   console.log('test-photon: OK');
 });

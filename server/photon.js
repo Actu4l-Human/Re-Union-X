@@ -9,7 +9,6 @@
 'use strict';
 
 const dgram = require('dgram');
-const companion = () => require('./bots').on('cross');
 
 const T = { ACK: 1, CONNECT: 2, VERIFY: 3, DISCONNECT: 4, PING: 5, RELIABLE: 6, UNRELIABLE: 7, FRAGMENT: 8 };
 const NAMES = Object.fromEntries(Object.entries(T).map(([k, v]) => [v, k]));
@@ -115,15 +114,60 @@ function cmd(type, channel, flags, seq, payload, reserved = 0) {
   return Buffer.concat([h, payload]);
 }
 
-// Operation responders, by code: function(peer, params, raw) -> {rc, dbg, params, events} | null (log only).
+// WW actor properties are Protocol16 byte arrays containing a little-endian seed, length and masked body.
+function actorRecord(raw, size) {
+  if (raw?.[0] !== 0x78 || raw.length !== size + 13 || raw.readInt32BE(1) !== size + 8 || raw.readUInt32LE(9) !== size) return null;
+  return raw.subarray(5);
+}
+function maskActorRecord(record) {
+  const seed = record.readUInt32LE(0);
+  for (let i = 0; i < record.length - 8; i++) record[i + 8] ^= (Math.imul(seed + i, 0x343fd) + 0x269ec3) >>> 16;
+}
+function companionProps(pp, { userId, name }) {
+  if (pp[0] !== 0x68 || !Number.isSafeInteger(userId) || userId <= 1) return null;
+  if (typeof name !== 'string' || !name || name.includes('\0') || Buffer.byteLength(name) > 32) return null;
+  const props = new Map();
+  for (const { k, val } of hashEntriesRaw(pp)) {
+    if (props.has(k)) return null;
+    props.set(k, val);
+  }
+  const identity = actorRecord(props.get('Qt1D'), 42);
+  const look = props.get('QPEA'), ll = props.get('LL4A');
+  if (!identity || !actorRecord(look, 48) || ll?.[0] !== 0x6f || ll.length !== 2 || ll[1] > 1) return null;
+
+  // Qt1D: u64 user id, 33 bytes of NUL-padded name, then the pet flag.
+  const self = Buffer.from(identity);
+  maskActorRecord(self);
+  const selfId = self.readBigUInt64LE(8), botId = BigInt(userId);
+  if (!selfId || selfId === botId || self[48] !== 0 || self[49] > 1) return null;
+  if (self[49] && !actorRecord(props.get('m7Tm'), 44)) return null;
+
+  // Build a new record. The companion has no pet, so leave its flag zero and omit m7Tm.
+  const record = Buffer.alloc(8 + 42);
+  record.writeUInt32LE(Date.now() >>> 0, 0);
+  record.writeUInt32LE(42, 4);
+  record.writeBigUInt64LE(botId, 8);
+  record.write(name, 16);
+  maskActorRecord(record);
+  return rawHash([
+    { key: wValue('Qt1D'), val: wValue({ bytes: record }) },
+    { key: wValue('QPEA'), val: look },
+    { key: wValue('LL4A'), val: ll },
+  ]);
+}
+
+// Operation responders, by code: function(peer, params, raw, companion) -> {rc, dbg, params, events} | null (log only).
 // To be completed from captures: 230 Authenticate, 227 CreateGame, 226 JoinGame, 229 JoinLobby, 253 RaiseEvent...
 const RESPONDERS = {
   // JoinGame on the GAME SERVER (226, role 'game'): response with player number, player list, room/player properties,
   // followed by the Join event (255). The properties the client sent are returned identical (raw bytes) plus the system keys.
-  'game226': (peer, prm, raw) => {
+  'game226': (peer, prm, raw, companion) => {
     const actor = 1;
-    const gp = hashEntriesRaw(raw[248] || Buffer.from([0x68, 0, 0]));
-    if (process.env.KHUX_PHOTON_MAXP) gp.forEach((e) => { if (e.k === 255) e.val = Buffer.from([0x62, Number(process.env.KHUX_PHOTON_MAXP) || 1]); });   // MaxPlayers: test with 1 seat (the TARGET bar depends on the players)
+    const roomHash = !raw[248] || raw[248][0] === 0x68;
+    const gp = roomHash && raw[248] ? hashEntriesRaw(raw[248]) : [];
+    const override = process.env.KHUX_PHOTON_MAXP;
+    const maxPlayers = override ? Number(override) || 1 : prm[248]?.[255];
+    if (override) gp.forEach((e) => { if (e.k === 255) e.val = Buffer.from([0x62, maxPlayers]); });
     const have = new Set(gp.map((e) => (typeof e.k === 'number' ? e.k : -1)));
     const add = (k, val) => { if (!have.has(k)) gp.push({ key: rawByteKey(k), val }); };
     add(253, Buffer.from([0x6f, 1])); add(254, Buffer.from([0x6f, 1])); add(252, Buffer.from([0x62, 1])); add(248, rawInt(actor));
@@ -131,9 +175,11 @@ const RESPONDERS = {
     const actorProps = rawHash([{ key: rawInt(actor), val: pp }]);
     peer.room = { name: prm[255], actors: [actor] };
     const events = [{ code: 255, raw: { 254: rawInt(actor), 252: rawIntArray([actor]), 249: pp } }];
-    if (companion()) {
+    const hasSeat = maxPlayers === undefined || maxPlayers === 0 || (Number.isInteger(maxPlayers) && maxPlayers >= 2 && maxPlayers <= 255);
+    const bot = companion && roomHash && hasSeat && companionProps(pp, companion);
+    if (bot) {
       peer.room.actors.push(2);
-      events.push({ code: 255, raw: { 254: rawInt(2), 252: rawIntArray(peer.room.actors), 249: pp } });
+      events.push({ code: 255, raw: { 254: rawInt(2), 252: rawIntArray(peer.room.actors), 249: bot } });
     }
     return { raw: { 254: rawInt(actor), 252: rawIntArray([actor]), 248: rawHash(gp), 249: actorProps }, rc: 0, events };
   },
@@ -141,9 +187,6 @@ const RESPONDERS = {
   230: (peer, prm) => { if (prm[221]) { peer.role = 'game'; return { rc: 0, params: process.env.KHUX_PHOTON_V === '1' ? { 221: prm[221] } : {} }; } return { rc: 0, params: {} }; },   // 221 = token received from the master: connection to the game server
   // op 226 on the MASTER: redirect to the game server (255 room name, 230 address, 221 token); on the game server: see game226
   226: (peer, prm) => peer.role === 'game' ? null : ({ op: process.env.KHUX_PHOTON_OP226 === '226' ? 226 : 227, rc: 0, params: { 255: prm[255], 230: GAME_ADDRESS, 221: 'reluxtoken' } }),
-  253: (peer, prm, raw) => companion() && peer.room && raw[244] ? {
-    silent: true, events: [{ code: prm[244], raw: { ...(raw[245] && { 245: raw[245] }), 254: rawInt(2) } }],
-  } : null,
   // SetProperties (252): the client also sends them with an expected comparison (231, CAS): OK response like a Photon server (one room, one player)
   252: (peer, prm, raw) => {
     // room properties: cached, and the PropertiesChanged event (253) is sent back like a Photon server; KHUX_PHOTON_PCHG=0 turns it off
@@ -253,6 +296,8 @@ function createHandler(logOut, transmit, address) {
   if (address) GAME_ADDRESS = address;
   const peers = new Map();            // "ip:port" -> peer
   let nextPeer = 1;
+  let companion = null;
+  const setCompanion = (bot) => { companion = bot && { userId: bot.userId, name: bot.name }; };
   const t0 = Date.now();
   const now = () => (Date.now() - t0) >>> 0;
 
@@ -394,18 +439,16 @@ function createHandler(logOut, transmit, address) {
         if (d.kind === 'REQUEST' && RESPONDERS[rkey]) {
           let raw = {};
           try { raw = readParamsRaw(body, { p: 3 }); } catch { /* only for the raw responders */ }
-          const r = RESPONDERS[rkey](peer, d.params, raw);
+          const r = RESPONDERS[rkey](peer, d.params, raw, companion);
           if (r) {
-            if (!r.silent) {
-              const msg = r.raw
-                ? Buffer.concat([Buffer.from([0xf3, 3, d.op, (r.rc || 0) >> 8 & 255, (r.rc || 0) & 255, 0x2a]), wParamsRaw(r.raw)])
-                : opResponse(r.op || d.op, r.rc || 0, r.dbg, r.params);
-              replies.push(...relCmds(peer, c.channel, msg));
-            }
+            const msg = r.raw
+              ? Buffer.concat([Buffer.from([0xf3, 3, d.op, (r.rc || 0) >> 8 & 255, (r.rc || 0) & 255, 0x2a]), wParamsRaw(r.raw)])
+              : opResponse(r.op || d.op, r.rc || 0, r.dbg, r.params);
+            replies.push(...relCmds(peer, c.channel, msg));
             for (const ev of r.events || []) {
               replies.push(...relCmds(peer, c.channel, ev.raw ? Buffer.concat([Buffer.from([0xf3, 4, ev.code]), wParamsRaw(ev.raw)]) : eventMsg(ev.code, ev.params)));
             }
-            if (!r.silent) log(`[photon] (${now()} ms) response to op ${d.op}: rc ${r.rc || 0}, ${(r.events || []).length} events`);
+            log(`[photon] (${now()} ms) response to op ${d.op}: rc ${r.rc || 0}, ${(r.events || []).length} events`);
           }
         }
       }
@@ -416,7 +459,7 @@ function createHandler(logOut, transmit, address) {
   function onMessage(msg, rinfo) {
     try { handle(msg, rinfo); } catch (e) { log(`[photon] datagram from ${rinfo && rinfo.address}:${rinfo && rinfo.port} dropped: ${e.message}`); }
   }
-  return { onMessage, peers };
+  return { onMessage, peers, setCompanion };
 }
 
 // transmit function of a socket: a failed send is logged as such (it used to surface as «not started»)
@@ -428,12 +471,14 @@ function sendLogged(sock, log) {
 // (/multi/clear took 3-5 s on phones, bench 08-12) must not hold the replies to the client's PINGs, or the client drops the room
 // and reports 1040 connectionErrorReturn. The real Photon was a separate server too. KHUX_PHOTON_THREAD=0: in the server thread.
 // Returns the Worker (or the socket when in the server thread); log lines are forwarded to logOut.
+// setCompanion({ userId, name }) selects the next room's companion; setCompanion(null) restores solo play.
 function startPhoton(port, logOut = console.log, address) {
   if (process.env.KHUX_PHOTON === '0') return null;
   if (process.env.KHUX_PHOTON_THREAD !== '0') {
     try {
       const { Worker } = require('worker_threads');
       const w = new Worker(__filename, { workerData: { photonPort: port, photonAddress: address } });
+      w.setCompanion = (bot) => w.postMessage(bot && { userId: bot.userId, name: bot.name });
       w.on('message', (a) => logOut(...a));
       w.on('error', (e) => logOut(`[photon] thread error: ${e.message}`));
       w.unref();
@@ -450,6 +495,7 @@ function startSocket(port, logOut, address) {
   const log = (...x) => logOut(new Date().toISOString().slice(11, 23), ...x);
   const h = createHandler(logOut, sendLogged(sock, log), address);
   let bound = false;
+  sock.setCompanion = h.setCompanion;
   sock.on('message', h.onMessage);
   sock.on('error', (e) => log(bound ? `[photon] UDP error: ${e.message}` : `Photon UDP not started: ${e.message}`));
   const host = process.env.KHUX_BIND_HOST || '0.0.0.0';
@@ -462,7 +508,8 @@ function startSocket(port, logOut, address) {
   let wt = null;
   try { wt = require('worker_threads'); } catch { /* no threads: startPhoton falls back */ }
   if (wt && !wt.isMainThread && wt.workerData && wt.workerData.photonPort) {
-    startSocket(wt.workerData.photonPort, (...a) => wt.parentPort.postMessage(a.map((x) => (typeof x === 'string' ? x : String(x)))), wt.workerData.photonAddress);
+    const sock = startSocket(wt.workerData.photonPort, (...a) => wt.parentPort.postMessage(a.map((x) => (typeof x === 'string' ? x : String(x)))), wt.workerData.photonAddress);
+    wt.parentPort.on('message', sock.setCompanion);
   }
 }
 
