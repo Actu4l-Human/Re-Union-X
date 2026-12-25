@@ -15,7 +15,7 @@
 // - Party, 137/138/184 (partyRanking,...Own,...Border): rankingDatas, rankingStatus,
 //   lastRank, updateTime, nextUpdateTime.
 // - Coliseum, 139/140/180 (colosseumRanking,...Own,...Border): server/routes-colosseum.js.
-// Un solo giocatore sul server: le classifiche Lux hanno lui al 1° posto, le altre sono vuote.
+// Only the Lux boards include companions. The player wins ties.
 //
 // Party: 83 /party, 86 /party/member/list, 81 PUT /party/notice e 24 /payment/info hanno gia' uno
 // schema verificato (api_responses_ww431.json). Qui:
@@ -26,9 +26,7 @@
 // carica il layout PartyTopScene_ver131.json, assente da ogni risorsa WW:
 // layout originali JP in recon/tools/jp_coco_layouts.txt.
 //
-// Party di un solo giocatore (15-10, schemi in docs/notes/server.md#party-ranking): Create Party salva
-// player.party; il giocatore e' leader e unico membro (userId, leaderUserId e supportUserId 1: il pannello
-// destro cerca il leader in partyUserList, senza di lui legge fuori dall'array). Catena:
+// The client looks up the leader in partyUserList. Chain:
 // 83 /party, 86 /party/member/list, 81 /party/notice, 84 /party/detail (solo con partyId), 82 /party/login.
 // - 79 POST /party/create {name, message, playStyle, agreeType}: userParty, party, firstReward int.
 // - party: chatId 1 e chatEndpointUrl = servizio di chat di routes-chat.js (I-210; prima 0 e vuoto, chat non servita).
@@ -36,6 +34,8 @@
 //   userRanking, lastStageId, comment, linkPlatformId, userColosseumRanking/userPvpRanking int, raidHelpNumber).
 // - 84 GET /party/detail: {rank uint}.
 // - 80 POST /party/update e 85 POST /party/leave: solo userParty.
+
+const { BOT_BASE, BOT_PARTY_BASE } = require('./bots');
 
 const LUX_KEYS = {
   '/ranking/weekly/user': 'luxRankingWeekly', '/ranking/monthly/user': 'luxRankingMonthly',
@@ -51,6 +51,7 @@ const EMPTY_KEYS = {
 function routePartyRanking(p) {
   if (p === '/party/login') return 'partylogin';
   if (p === '/party/create') return 'partycreate';
+  if (p === '/party/application/160310') return 'partyapply';
   if (PARTY_EMPTY_LISTS[p]) return 'partyemptylist';
   if (p === '/party/update') return 'partyupdate';
   if (p === '/party/leave') return 'partyleave';
@@ -89,27 +90,40 @@ function respondPartyRanking(deps, res, kind, p, body) {
   const { send, ret, serverTime, player } = deps;
   if (kind === 'partyemptylist') return send(res, 200, { ret: ret(), ...PARTY_EMPTY_LISTS[p] });
   const now = serverTime();
+  const noParty = () => ({ userId: 1, partyId: 0, isJoin: 0, isLeader: 0, isAdmin: 0, flagFirstReward: player.partyFirstRewardDone ? 1 : 0, joinDate: now });
+  const firstJoin = () => {
+    if (player.partyFirstRewardDone) return 0;
+    player.partyFirstRewardDone = 1;
+    deps.addPresent(2, 0, FIRST_PARTY_JEWELS, 'First Party Bonus');
+    return 1;
+  };
   let firstReward = 0;
   if (kind === 'partycreate') {
     player.party = {
       name: String(body?.name || `${player.name}'s Party`), message: String(body?.message || ''),
       playStyle: Number(body?.playStyle) || 0, agreeType: Number(body?.agreeType) || 0, createDate: deps.realNow(),
+      members: deps.recruits ? deps.recruits() : [],
     };
     deps.onPartyChange?.(); // I-365: the Weekly party total starts from the creation
-    // «Receive 100 Jewels for joining your first party!» (PartyTop_Initial): una sola volta per giocatore, nei
-    // Presents (resourceType 2 = jewel): il client non rilegge i jewel dopo la 79
-    firstReward = player.partyFirstRewardDone ? 0 : 1;
-    if (firstReward) { player.partyFirstRewardDone = 1; deps.addPresent(2, 0, FIRST_PARTY_JEWELS, 'First Party Bonus'); }
+    firstReward = firstJoin();
     deps.savePlayer();
+    deps.greet?.();
     console.log(`  [party] creato «${player.party.name}» (playStyle ${player.party.playStyle}, agreeType ${player.party.agreeType})` +
       (firstReward ? `, primo party: ${FIRST_PARTY_JEWELS} jewel nei Presents` : ''));
   }
-  // 80 POST /party/update (stesso corpo di create) e 85 POST /party/leave: solo userParty
-  if (kind === 'partyupdate' && player.party) {
-    for (const k of ['name', 'message']) if (typeof body?.[k] === 'string') player.party[k] = body[k];
-    for (const k of ['playStyle', 'agreeType']) if (body && k in body) player.party[k] = Number(body[k]) || 0;
+  if (kind === 'partyapply') {
+    const id = Number(body?.partyId);
+    const target = !player.party && deps.botParties?.(now).find((x) => x.party.partyId === id);
+    if (!target) {
+      console.log(`  [party] apply refused: partyId ${body?.partyId}, body keys ${Object.keys(body || {}).join(',')}`);
+      return send(res, 200, { ret: ret(), userParty: noParty(), party: {}, partyApplicant: {}, failedStatus: 1, firstReward: 0 });
+    }
+    player.party = { name: target.party.name, message: target.party.message, playStyle: 0, agreeType: 0,
+      createDate: deps.realNow(), members: target.members, host: target.leaderIndex };
+    deps.onPartyChange?.();
+    firstReward = firstJoin();
     deps.savePlayer();
-    console.log(`  [party] modificato: ${JSON.stringify(player.party)}`);
+    deps.greet?.();
   }
   if (kind === 'partyleave' && player.party) {
     console.log(`  [party] sciolto «${player.party.name}»`);
@@ -118,31 +132,50 @@ function respondPartyRanking(deps, res, kind, p, body) {
     deps.savePlayer();
   }
   const pt = player.party;
+  if (pt && !pt.host && !pt.members?.length && kind !== 'partycreate') {
+    const recruits = deps.recruits?.();
+    if (recruits?.length) {
+      pt.members = recruits;
+      deps.savePlayer();
+      deps.greet?.();
+    }
+  }
+  const members = Array.isArray(pt?.members) && deps.botMembers ? deps.botMembers(pt.members, now, pt.host ? BOT_PARTY_BASE + pt.host : PARTY_ID) : [];
+  const host = pt?.host && members.find((m) => m.supportUserId === BOT_BASE + pt.host);
+  const partyId = !pt ? 0 : host ? BOT_PARTY_BASE + pt.host : PARTY_ID;
+  if (kind === 'partyupdate' && pt && !host) {
+    for (const k of ['name', 'message']) if (typeof body?.[k] === 'string') pt[k] = body[k];
+    for (const k of ['playStyle', 'agreeType']) if (body && k in body) pt[k] = Number(body[k]) || 0;
+    deps.savePlayer();
+    console.log(`  [party] modificato: ${JSON.stringify(pt)}`);
+  }
   const userParty = pt
-    ? { userId: 1, partyId: PARTY_ID, isJoin: 1, isLeader: 1, isAdmin: 0, flagFirstReward: player.partyFirstRewardDone ? 1 : 0, joinDate: deps.outTime(pt.createDate) }
-    : { userId: 1, partyId: 0, isJoin: 0, isLeader: 0, isAdmin: 0, flagFirstReward: player.partyFirstRewardDone ? 1 : 0, joinDate: now };
+    ? { userId: 1, partyId, isJoin: 1, isLeader: host ? 0 : 1, isAdmin: 0, flagFirstReward: player.partyFirstRewardDone ? 1 : 0, joinDate: deps.outTime(pt.createDate) }
+    : noParty();
   const party = pt && {
-    partyId: PARTY_ID, unionId: player.unionId || 0, rank: 1, name: pt.name, playStyle: pt.playStyle,
-    agreeType: pt.agreeType, message: pt.message, memberCount: 1, leaderUserId: 1, adminUserIds: [],
+    partyId, unionId: host ? host.unionId : player.unionId || 0, rank: host ? 3 : 1, name: pt.name, playStyle: pt.playStyle,
+    agreeType: pt.agreeType, message: pt.message, memberCount: 1 + members.length, leaderUserId: host ? host.supportUserId : 1, adminUserIds: [],
     leaderAppointDate: deps.outTime(pt.createDate), newcomerDate: deps.outTime(pt.createDate), chatId: 1, chatEndpointUrl: deps.chatUrl || '',
   };
   const withParty = (o) => (pt ? { ret: ret(), userParty, party, ...o } : { ret: ret(), userParty, ...o });
   if (kind === 'partycreate') return send(res, 200, withParty({ firstReward }));
+  if (kind === 'partyapply') return send(res, 200, withParty({ failedStatus: 0, partyApplicant: {}, firstReward }));
   if (kind === 'party' || kind === 'partyupdate' || kind === 'partyleave') return send(res, 200, withParty({}));
   if (kind === 'partydetail') return send(res, 200, { ret: ret(), rank: 0 });
   if (kind === 'partymembers') {
     const partyUserList = pt ? [{
-      ...deps.selfElement(now, PARTY_ID),
+      ...deps.selfElement(now, partyId),
       userKeyblade: deps.keyblade(), userRanking: { lux: deps.weeklyLux(), rank: 1 }, lastStageId: deps.lastStoryQuest(),
       comment: player.comment || '', linkPlatformId: '', userColosseumRanking: 0, userPvpRanking: 0, raidHelpNumber: 0,
-    }] : [];
+    }, ...members] : [];
     return send(res, 200, withParty({ partyUserList }));
   }
   if (kind === 'partylogin') {
     return send(res, 200, pt
-      ? withParty({ isAbsenceLeader: 0, partyLeader: deps.selfElement(now, PARTY_ID) })
+      ? withParty({ isAbsenceLeader: 0, partyLeader: host || deps.selfElement(now, partyId) })
       : { ret: ret(), userParty, isAbsenceLeader: 0 });
   }
+  // The client rejects action 88 after applying, even with partyApplicant present.
   if (kind === 'partysearch') return send(res, 200, { ret: ret(), partyList: [] });
   const t = term(deps, /monthly/.test(p));
   const base = { rankingStatus: 2, rankingTermStart: t.start, rankingTermEnd: t.end, lastRank: 0,
@@ -151,8 +184,10 @@ function respondPartyRanking(deps, res, kind, p, body) {
     // userData.user (il client cerca "user" dentro "userData") e userData.userDetail,
     // come in GET /user; con user e userDetail piatti: «200 ERROR:133» (banco 14-10)
     const me = { userData: { user: deps.userObject(now), userDetail: deps.userDetailData() },
-      userAvatar: deps.userAvatarData(), lux: player.lux || 0, rank: 1 };
-    return send(res, 200, { ret: ret(), [LUX_KEYS[p]]: { ...base, rankingDatas: [me], lastRank: 1 } });
+      userAvatar: deps.userAvatarData(), lux: player.lux || 0 };
+    const rows = [me, ...(deps.botRows ? deps.botRows(now) : [])].sort((a, b) => b.lux - a.lux);
+    rows.forEach((row, i) => { row.rank = i + 1; });
+    return send(res, 200, { ret: ret(), [LUX_KEYS[p]]: { ...base, rankingDatas: rows, lastRank: rows.length } });
   }
   return send(res, 200, { ret: ret(), [EMPTY_KEYS[p]]: { ...base, rankingDatas: [] } });
 }

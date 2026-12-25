@@ -9,6 +9,7 @@
 'use strict';
 
 const dgram = require('dgram');
+const companion = () => require('./bots').on('cross');
 
 const T = { ACK: 1, CONNECT: 2, VERIFY: 3, DISCONNECT: 4, PING: 5, RELIABLE: 6, UNRELIABLE: 7, FRAGMENT: 8 };
 const NAMES = Object.fromEntries(Object.entries(T).map(([k, v]) => [v, k]));
@@ -129,13 +130,20 @@ const RESPONDERS = {
     const pp = raw[249] || Buffer.from([0x68, 0, 0]);
     const actorProps = rawHash([{ key: rawInt(actor), val: pp }]);
     peer.room = { name: prm[255], actors: [actor] };
-    return { raw: { 254: rawInt(actor), 252: rawIntArray([actor]), 248: rawHash(gp), 249: actorProps }, rc: 0,
-      events: [{ code: 255, raw: { 254: rawInt(actor), 252: rawIntArray([actor]), 249: pp } }] };
+    const events = [{ code: 255, raw: { 254: rawInt(actor), 252: rawIntArray([actor]), 249: pp } }];
+    if (companion()) {
+      peer.room.actors.push(2);
+      events.push({ code: 255, raw: { 254: rawInt(2), 252: rawIntArray(peer.room.actors), 249: pp } });
+    }
+    return { raw: { 254: rawInt(actor), 252: rawIntArray([actor]), 248: rawHash(gp), 249: actorProps }, rc: 0, events };
   },
   // Authenticate (230): the client sends {217 auth type, 220 version, 224 appId, 211 ?}; OK response with no extra parameters
   230: (peer, prm) => { if (prm[221]) { peer.role = 'game'; return { rc: 0, params: process.env.KHUX_PHOTON_V === '1' ? { 221: prm[221] } : {} }; } return { rc: 0, params: {} }; },   // 221 = token received from the master: connection to the game server
   // op 226 on the MASTER: redirect to the game server (255 room name, 230 address, 221 token); on the game server: see game226
   226: (peer, prm) => peer.role === 'game' ? null : ({ op: process.env.KHUX_PHOTON_OP226 === '226' ? 226 : 227, rc: 0, params: { 255: prm[255], 230: GAME_ADDRESS, 221: 'reluxtoken' } }),
+  253: (peer, prm, raw) => companion() && peer.room && raw[244] ? {
+    silent: true, events: [{ code: prm[244], raw: { ...(raw[245] && { 245: raw[245] }), 254: rawInt(2) } }],
+  } : null,
   // SetProperties (252): the client also sends them with an expected comparison (231, CAS): OK response like a Photon server (one room, one player)
   252: (peer, prm, raw) => {
     // room properties: cached, and the PropertiesChanged event (253) is sent back like a Photon server; KHUX_PHOTON_PCHG=0 turns it off
@@ -388,14 +396,16 @@ function createHandler(logOut, transmit, address) {
           try { raw = readParamsRaw(body, { p: 3 }); } catch { /* only for the raw responders */ }
           const r = RESPONDERS[rkey](peer, d.params, raw);
           if (r) {
-            const msg = r.raw
-              ? Buffer.concat([Buffer.from([0xf3, 3, d.op, (r.rc || 0) >> 8 & 255, (r.rc || 0) & 255, 0x2a]), wParamsRaw(r.raw)])
-              : opResponse(r.op || d.op, r.rc || 0, r.dbg, r.params);
-            replies.push(...relCmds(peer, c.channel, msg));
+            if (!r.silent) {
+              const msg = r.raw
+                ? Buffer.concat([Buffer.from([0xf3, 3, d.op, (r.rc || 0) >> 8 & 255, (r.rc || 0) & 255, 0x2a]), wParamsRaw(r.raw)])
+                : opResponse(r.op || d.op, r.rc || 0, r.dbg, r.params);
+              replies.push(...relCmds(peer, c.channel, msg));
+            }
             for (const ev of r.events || []) {
               replies.push(...relCmds(peer, c.channel, ev.raw ? Buffer.concat([Buffer.from([0xf3, 4, ev.code]), wParamsRaw(ev.raw)]) : eventMsg(ev.code, ev.params)));
             }
-            log(`[photon] (${now()} ms) response to op ${d.op}: rc ${r.rc || 0}, ${(r.events || []).length} events`);
+            if (!r.silent) log(`[photon] (${now()} ms) response to op ${d.op}: rc ${r.rc || 0}, ${(r.events || []).length} events`);
           }
         }
       }

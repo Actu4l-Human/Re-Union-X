@@ -373,3 +373,23 @@ Bonus Time banners in a 4-day rotation, 10 banners over two weeks). User ruling 
 - **Per-banner Keep (07-12-2026, user, not original).** The event page offers «Keep this banner» on each banner of a keepable event (POST `/web/multi/keep/<eventKey>?banner=<bannerKey>`, 404 «unknown banner» for a banner of another event). One keep at a time: `player.multiKept` = the event key, `player.multiKeptBanner` = the banner or null (saves without it keep the whole event). A kept banner: `multi-schedule.js shownRow` keptBanner shows that banner's rows on any day and hour (several rows: the time-of-day match among them), also the second-week-only banners the replay never reaches; keeping the whole event again replays its week; Remove clears both. The catalog card reads «Kept: only banner N · Expert · Wed, Sun»; the page shows «Kept banner», «Keep the whole event» and Remove. Declared NOT ORIGINAL on the page and in the «Union Cross» notice. Live with a server restart (relogin); the banner tags of merged rows need the master run.
 - **Bench OK (07-12-2026, user, rev 463 / res 263):** the 103 Cross Board pictures with transparent corners (Baymax Snuggly boards attached to «Stitch Hat Mochi Snuggly», I-399) look right in game.
 - **Bench OK (07-12-2026, user, rev 463):** per-banner keep of the Donut Cap Expert banner (o2kyN7H690 ?banner=o2kbNOco2): the panel shows the Expert «Beat the Challenge Boss» banner and its rooms.
+
+## Photon battle messages (capture)
+
+On ReunionX_64GB the solo quest reached `POST /multi/clear`. The launcher logged 1,358 Photon lines. These are all the request shapes from the battle connection (peer 2), excluding the lobby and the next connection.
+
+| Operation | Requests | Decoded parameter keys and values |
+| --- | ---: | --- |
+| 253 RaiseEvent | 153 | Every request had exactly `244: 3` and `245: {bytes: ...}`. No receiver group (246), cache (247) or actor number (254) appeared. |
+| 252 SetProperties | 580 | `250` boolean, `251` object |
+| 252 SetProperties with comparison | 2 | `231` object, `250` boolean, `251` object |
+| 226 JoinGame | 1 | `215`, `232`, `241`, `248`, `249`, `250`, `255` |
+
+Decoded JoinGame properties:
+
+- `248` room: `250` array; `255`, `T9fo` numbers; `ubct`, `Kf2K`, `YinI` booleans; `uT8e` string; `5XsE`, `zA3m` objects.
+- `249` player: `m7Tm`, `QPEA`, `Qt1D` objects; `LL4A` boolean.
+
+The capture supports using 244 as the code and 245 as opaque event data. It does not establish the contents of those bytes or the meanings of absent parameters.
+
+**Companion test (X1): failed.** With `KHUX_BOTS=cross`, the game server logged two Join events for operation 226, but the player saw only one member in the room. The battle started and sent ten RaiseEvent requests. The session ended without `/multi/clear`, `/system/errorlog` or a DISCONNECT with flags 2. The second actor and event mirroring remain off by default.

@@ -42,6 +42,7 @@ function world(opts = {}) {
   w.index = opts.index || { entries: [{ key: 'WW-1/Beginner', censusId: 'WW-1', available: true, stageId: STAGE, evStageId: 8001, enemyId: ENEMY, modelId: 7, tier: 'Beginner',
     upMinutes: 20, useAp: 10, questAp: [0, 5, 90], start: '2019-10-07', end: '2019-10-13', level: 25 }], models: { '0007': { fight: true, start: true, escape: true, put_down: true } } };
   w.raid = routesRaid({
+    helpers: opts.helpers, reliefHost: opts.reliefHost,
     player: w.player, savePlayer: () => { w.saves++; }, masterRows: (t) => w.tables[t] || [], raidIndex: () => w.index, storyWeek: () => w.week, smokeKey: () => w.smoke, ap0Force: () => w.ap0,
     realNow: () => w.now, serverTime: () => fmt(w.now), serverTimeAt: fmt,
     userPointData: (now) => ({ now, ap: w.ap, lux: w.lux }), userDetailData: () => ({ detail: 1 }),
@@ -68,7 +69,115 @@ const keys = (o) => Object.keys(o);
 const INFO = ['raidId', 'level', 'useAp', 'timeLeft', 'feverFlag', 'feverTime', 'stageId', 'parts'];
 const PART = ['raidEnemyId', 'partsId', 'hp', 'attribute', 'rare'];
 
+const helpers = () => [200001, 200002, 200003].map((userId) => ({ userId, name: `Helper ${userId}`, level: 300, userAvatar: {} }));
+
 const tests = {
+  relief_appears_once_a_day() {
+    const host = helpers()[0];
+    const w = world({ reliefHost: () => host });
+    const win = () => { w.spawn(); w.start(); w.clearParts([0, 0, 0]); };
+    win();
+    const [rel] = w.call('list').raids;
+    assert.strictEqual(rel.isRelief, 1);
+    assert.deepStrictEqual(rel.discoverer, host);
+    assert.deepStrictEqual(rel.raid.parts.map((p) => p.hp), [600, 60, 120]);
+    assert.strictEqual(w.call('notice').raidNotice.isOthersRaid, 1);
+    w.now += 2000;
+    w.spawn();
+    assert.deepStrictEqual(w.call('list').raids.map((x) => x.isRelief), [0, 1]);
+    w.start(); w.clearParts([0, 0, 0]);
+    assert.deepStrictEqual(w.call('list').raids.map((x) => x.raid.raidId), [rel.raid.raidId]);
+    w.now += 21 * 60000;
+    assert.strictEqual(w.call('notice').raidNotice.isOthersRaid, 0);
+    assert.deepStrictEqual(w.call('list').raids, []);
+    win();
+    assert.deepStrictEqual(w.call('list').raids, []);
+    w.now += 86400000;
+    win();
+    assert.strictEqual(w.call('list').raids[0].isRelief, 1);
+  },
+  relief_fight() {
+    const host = helpers()[0];
+    const w = world({ helpers, reliefHost: () => host });
+    w.index.entries[0].levelDrops = [{ level: 1, rewardId: coin.victory.raidRewardId }];
+    w.spawn(); w.start(); w.clearParts([0, 0, 0]);
+    const r = w.player.raid, levels = { ...r.levels }, before = r.pending.length, presents = w.presents.length;
+    assert.ok(presents > 0);
+    const { raidId } = w.call('list').raids[0].raid;
+    w.now += 1000;
+    const own = w.spawn();
+    assert.strictEqual(w.call('start', { raidId }).discovererUserId, host.userId);
+    const lose = w.call('clear', { parts: [{ partsId: 1, hp: 500, damage: 100 }] });
+    assert.strictEqual(lose.reliefFlag, 1);
+    assert.strictEqual(w.call('list').raids[1].raid.parts[0].hp, 500);
+    w.call('start', { raidId });
+    const win = w.call('clear', { parts: [{ partsId: 1, hp: 0, damage: 500 }] });
+    assert.strictEqual(win.reliefFlag, 1);
+    assert.strictEqual(win.raidTimeStatus, 3);
+    assert.strictEqual(r.pending.length, before + 1);
+    assert.strictEqual(w.defeats, 2);
+    assert.strictEqual(w.presents.length, presents);
+    assert.deepStrictEqual(r.levels, levels);
+    assert.strictEqual(r.boss, own);
+    assert.strictEqual(w.call('notice').raidNotice.isOthersRaid, 0);
+    const out = w.call('member', { raidId });
+    assert.strictEqual(out.discovererUserId, host.userId);
+    assert.deepStrictEqual(out.cooperators, [{ user: USER, damage: 600 }, { user: host, damage: 520 }]);
+    assert.strictEqual(w.call('clear', {}).raidTimeStatus, 5);
+    assert.strictEqual(w.call('reward').raidRewards.length, 2);
+  },
+  relief_off() {
+    const w = world();
+    w.spawn(); w.start();
+    assert.strictEqual(w.clearParts([0, 0, 0]).reliefFlag, 0);
+    assert.strictEqual(w.call('notice').raidNotice.isOthersRaid, 0);
+    assert.deepStrictEqual(w.call('list').raids, []);
+    const enabled = world({ reliefHost: () => helpers()[0] });
+    enabled.spawn(); enabled.start(); enabled.clearParts([0, 0, 0]);
+    const { raidId } = enabled.call('list').raids[0].raid;
+    const disabled = world({ player: enabled.player });
+    assert.strictEqual(disabled.call('notice').raidNotice.isOthersRaid, 0);
+    assert.deepStrictEqual(disabled.call('list').raids, []);
+    assert.strictEqual(disabled.call('start', { raidId }).raid, undefined);
+  },
+  helpers_strike_after_loss() {
+    const w = world({ helpers });
+    const boss = w.spawn(); w.start();
+    w.clearParts([900, 100, 200]);
+    assert.strictEqual(w.call('list').selfRaid.raid.parts[0].hp, 650);
+    assert.strictEqual(w.call('member', { raidId: boss.raidId }).cooperators[1].damage, 125);
+    w.start(); w.now = boss.endsAt + 1;
+    assert.strictEqual(w.clearParts([600, 100, 200]).raidTimeStatus, 2);
+    assert.strictEqual(boss.parts[0].hp, 600);
+  },
+  helpers_never_kill() {
+    const w = world({ helpers });
+    const boss = w.spawn();
+    for (let i = 0; i < 4; i++) {
+      w.start();
+      assert.strictEqual(w.clearParts([boss.parts[0].hp, 100, 200]).raidTimeStatus, 1);
+    }
+    assert.strictEqual(w.call('list').raids[0].raid.parts[0].hp, 1);
+    assert.strictEqual(w.player.raid.pending.length, 0);
+  },
+  helpers_in_results() {
+    const w = world({ helpers });
+    const { raidId } = w.spawn();
+    w.start(); w.clearParts([900, 100, 200]);
+    w.start(); w.clearParts([600, 100, 200]);
+    w.start(); w.clearParts([0, 100, 200]);
+    const out = w.call('member', { raidId });
+    assert.deepStrictEqual(out.cooperators.map((c) => [c.user.userId, c.damage]), [[1, 500], [200001, 250], [200002, 150], [200003, 100]]);
+    assert.strictEqual(out.mvpUserId, 1);
+    assert.strictEqual(out.discovererUserId, 1);
+  },
+  no_helpers_unchanged() {
+    const w = world();
+    const { raidId } = w.spawn(); w.start();
+    assert.strictEqual(w.clearParts([900, 100, 200]).raidTimeStatus, 1);
+    assert.strictEqual(w.call('list').selfRaid.raid.parts[0].hp, 900);
+    assert.deepStrictEqual(w.call('member', { raidId }), { ret: { ok: 1 }, cooperators: [{ user: USER, damage: 100 }], discovererUserId: 1, mvpUserId: 1 });
+  },
   list_empty_shape() {
     const w = world();
     const b = w.call('list');

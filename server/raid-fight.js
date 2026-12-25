@@ -71,4 +71,18 @@ function clearFight(boss, parts, nowMs) {
   return { victory, allPoints, raidTimeStatus: victory ? RAID_TIME_VICTORY : nowMs >= boss.endsAt ? RAID_TIME_ESCAPED : RAID_TIME_GIVE_UP };
 }
 
-module.exports = { RETURN_RATIO, DOWN_MS, STATUS, RAID_TIME_ESCAPED, newBoss, listView, afterList, startFight, clearFight };
+// Leave the finishing blow to the player.
+function helpFight(boss, share) {
+  const p = boss.parts[0];
+  const cut = Math.max(0, Math.min(p.hp - 1, Math.floor(p.maxHp * share)));
+  p.hp -= cut;
+  return cut;
+}
+
+function reliefBoss(boss, nowMs, share = 0.6) {
+  return { ...boss, raidId: nowMs + 1, endsAt: nowMs + (boss.endsAt - boss.raidId), fights: 0, status: STATUS.ACTIVE,
+    damage: 0, helped: 0, fighting: false,
+    parts: boss.parts.map((p) => ({ ...p, hp: Math.max(1, Math.ceil(p.maxHp * share)), downAt: 0 })) };
+}
+
+module.exports = { RETURN_RATIO, DOWN_MS, STATUS, RAID_TIME_ESCAPED, newBoss, listView, afterList, startFight, clearFight, helpFight, reliefBoss };

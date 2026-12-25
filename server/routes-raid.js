@@ -12,6 +12,7 @@ const { raidAp0Ids } = require('./make-ev-campaign');
 const windows = require('./raid-windows');
 
 const USER_ID = 1; // the only player: same id as userObject and supportUserId of server.js
+const HELP_SHARE = 0.25, HELP_SPLIT = [0.5, 0.3, 0.2];
 const SPAWN_POINTS = 8600, SPAWN_POINTS_BONUS = 6000; // misc 110; bonus time: 2 eggs of 3000 (inferred, plan decision 3)
 const BONUS_HOURS = new Set([2, 8, 14, 20]); // PT, one hour each, on the real clock (plan decision 4)
 // Bonus-time level step (notices #44500 2018-09-17 .. #55884 2019-08-01: «The raid boss will gain an increased 2 levels upon
@@ -115,7 +116,7 @@ const damageOf = (parts) => parts.reduce((sum, p) => sum + (usableCount(p.damage
 
 function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smokeKey = () => null, ap0Force = () => null, realNow, serverTime, serverTimeAt, userPointData, userDetailData, stageResumptionData, inventoryBlocks,
   inventorySnapshot, send, ret, clock, apNow, changeAp, raidUser, supportUsers, guiltLists, battlePoints, onDefeat = () => {}, beginBattle, grantItem, addPresent, medalCount, medalCap,
-  stageState, webBase, rng = Math.random, log = console.log, rules = windows.DEFAULT }) {
+  stageState, webBase, rng = Math.random, log = console.log, rules = windows.DEFAULT, helpers = () => [], reliefHost = () => null }) {
   // Boss levels reset to LV 1 at the start of every month (original rule, notice 17888), and a boss that comes back in a later week starts at LV 1 again (notice 74823): the real-clock month of the server
   // (clock.monthIndex, 1st 00:00 PST = 08:00 UTC, as Spirit Training). A boss alive keeps its level; levelsMonth is the month
   // the stored levels belong to.
@@ -148,6 +149,8 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
   const enemyRow = (id) => masterRows('raidEnemy').find((r) => r.raidEnemyId === id);
   const rewardRow = (id) => masterRows('raidReward').find((r) => r.raidRewardId === id);
   const alive = (boss, nowMs) => !!boss && nowMs < boss.endsAt;
+  // A save can still hold yesterday's host after the feature is switched off.
+  const reliefOf = (r) => r.relief && reliefHost() ? r.relief : null;
 
   // The client dereferences the stage and the boss rows unchecked: a boss whose rows are gone (older master) would crash it.
   function dropOrphan(r) {
@@ -185,14 +188,21 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
     dropOrphan(r);
     const selfRaid = fight.listView(r.boss, nowMs, serverTimeAt);
     const raids = alive(r.boss, nowMs) ? [{ raid: selfRaid.raid, discoverer: raidUser(), isRelief: 0, isEntry: 0 }] : [];
-    if (r.boss) { r.boss = fight.afterList(r.boss, nowMs); savePlayer(); }
+    const rel = reliefOf(r);
+    const expired = rel && !alive(rel.boss, nowMs);
+    if (expired) r.relief = null;
+    else if (rel) raids.push({ raid: fight.listView(rel.boss, nowMs, serverTimeAt).raid, discoverer: rel.host, isRelief: 1, isEntry: 0 });
+    if (r.boss || expired) { r.boss = fight.afterList(r.boss, nowMs); savePlayer(); }
     send(res, 200, { ret: ret(), selfRaid, raids });
   }
 
   function start(res, body) {
-    const r = state(), nowMs = realNow(), now = serverTime(), boss = r.boss;
+    const r = state(), nowMs = realNow(), now = serverTime();
     dropOrphan(r);
-    const same = !!r.boss && Number(body?.raidId) === boss.raidId;
+    const id = Number(body?.raidId);
+    const rel = r.relief?.boss.raidId === id ? reliefOf(r) : null;
+    const boss = rel ? rel.boss : r.boss;
+    const same = !!boss && id === boss.raidId;
     // The deck screen left open over the timer: refusing it is «200 ERROR :122», and OK resends it forever (bench 2-11).
     // The fight is played for free and ends as an escape at /raid/clear.
     const late = same && !alive(boss, nowMs);
@@ -207,6 +217,8 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
     if (ap) changeAp(-ap);
     if (late) log(`[raid] start after the timer (boss ${boss.raidId}): free fight, ends as an escape`);
     else fight.startFight(boss, nowMs);
+    const previous = rel ? r.boss : r.relief?.boss;
+    if (previous?.fighting) previous.fighting = false;
     boss.fighting = late ? 'late' : true; // /raid/clear has no raidId: this is how it knows a fight is running
     beginBattle(body?.userKeybladeId);
     savePlayer();
@@ -218,7 +230,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       startRaidData: { raidId: boss.raidId, supportUserId: Number(body?.supportUserId) || 0, userKeybladeId: Number(body?.userKeybladeId) || 0 },
       vitalsLog: [],
       partsLog: [],
-      discovererUserId: USER_ID,
+      discovererUserId: rel ? rel.host.userId : USER_ID,
       campaigns: campaignIds(nowMs),
       supportUsers: supportUsers(Number(body?.supportUserId) || 0, now),
     });
@@ -248,17 +260,33 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
     if (ev) return ev.always || (ev.bonus && bonus ? ev.bonus : 1);
     return boss.occ && String(boss.occ) >= BONUS_LEVEL_FROM && String(boss.occ) < BONUS_LEVEL_TO && bonus ? BONUS_LEVEL_STEP : 1;
   };
-  function bossDefeated(r, boss, allPoints, nowMs = realNow()) {
+  function bossDefeated(r, boss, allPoints, nowMs = realNow(), rel = null) {
     const lk = boss.levelKey || boss.key; // a kept raid's boss feeds its own counter (cat:<key>), never the live week's
     const entryOf = (raidIndex().entries || []).find((e) => e.key === boss.key);
-    if (boss.month === undefined || boss.month === r.levelsMonth) { r.levels[lk] = Math.min(MAX_LEVEL, boss.level + levelStep(boss, nowMs, entryOf)); (r.levelOcc ||= {})[lk] = boss.occ; } // a boss of an older month does not feed the new one
-    r.lastFight = { raidId: boss.raidId, damage: boss.damage || 0 };
+    if (!rel && (boss.month === undefined || boss.month === r.levelsMonth)) {
+      r.levels[lk] = Math.min(MAX_LEVEL, boss.level + levelStep(boss, nowMs, entryOf));
+      (r.levelOcc ||= {})[lk] = boss.occ;
+    }
+    r.lastFight = { raidId: boss.raidId, damage: boss.damage || 0, helped: boss.helped || 0 };
     const parts = fight.listView(boss, boss.endsAt - 1, serverTimeAt).raid.parts; // read as alive: a win past the timer counts
-    r.boss = null;
+    if (rel) {
+      r.lastFight.host = rel.host;
+      r.lastFight.hostDamage = rel.hostDamage;
+      r.relief = null;
+    } else {
+      r.boss = null;
+      const day = Math.floor(nowMs / 86400000);
+      const host = r.reliefDay !== day && reliefHost();
+      if (host) {
+        const next = fight.reliefBoss(boss, nowMs);
+        r.relief = { boss: next, host, hostDamage: next.parts.reduce((sum, p) => sum + p.maxHp - p.hp, 0) };
+        r.reliefDay = day;
+      }
+    }
     onDefeat(boss); // Daily, Weekly and Beginner «Defeat Raid Boss» missions (server.js missionCount 'raid')
     // level drops of the event's notice (make-raid.js entry.levelDrops, review I-3): every slot of the drop row of this level, to the
     // Present Box (the RAID RESULTS popup shows only the three coin tables)
-    for (const d of (entryOf && entryOf.levelDrops) || []) {
+    for (const d of (!rel && entryOf?.levelDrops) || []) {
       if (d.level !== boss.level) continue;
       const row = rewardRow(d.rewardId);
       if (!row) { log(`[raid] level drop ${d.rewardId} of ${boss.key} not served`); continue; }
@@ -279,7 +307,9 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
   }
 
   function clear(res, body) {
-    const r = state(), nowMs = realNow(), now = serverTime(), boss = r.boss;
+    const r = state(), nowMs = realNow(), now = serverTime();
+    const rel = r.relief?.boss.fighting ? reliefOf(r) : null;
+    const boss = rel ? rel.boss : r.boss;
     const titlesBefore = new Set(player.titles || []);
     let raidTimeStatus = NO_RAID, getLux = 0;
     if (boss?.fighting === 'late') {
@@ -292,9 +322,12 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       const parts = usableParts(body?.parts);
       boss.damage = (boss.damage || 0) + damageOf(parts);
       const out = fight.clearFight(boss, parts, nowMs);
+      if (!rel && !out.victory && out.raidTimeStatus !== fight.RAID_TIME_ESCAPED && helpers().length) {
+        boss.helped = (boss.helped || 0) + fight.helpFight(boss, HELP_SHARE);
+      }
       raidTimeStatus = out.raidTimeStatus;
       getLux = battlePoints(body?.getPoint, body?.burst, luxFactorOf(boss, entryOfKey(boss.key), nowMs, rules));
-      if (out.victory) bossDefeated(r, boss, out.allPoints, nowMs);
+      if (out.victory) bossDefeated(r, boss, out.allPoints, nowMs, rel);
       savePlayer();
     } else log(`[raid] clear with no fight running (boss ${boss?.raidId ?? 'none'}): nothing changes`);
     const inv = inventoryBlocks(now);
@@ -302,7 +335,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       ret: ret(),
       userData: { userPoint: userPointData(now), userDetail: userDetailData(), stageResumption: stageResumptionData() },
       raidTimeStatus,
-      reliefFlag: 0,
+      reliefFlag: rel ? 1 : 0,
       userSkills: inv.userSkills,
       // only the titles of this fight: the client opens one popup per entry (I-220)
       userTitles: inv.userTitles.filter((t) => !titlesBefore.has(t.titleId) && (player.titles || []).includes(t.titleId)),
@@ -344,15 +377,20 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
   // The rewards popup calls this after the boss is gone: an empty list crashes, so the player is always there.
   function member(res, body) {
     const r = state(), id = Number(body?.raidId);
-    const damage = r.boss && (!id || r.boss.raidId === id) ? r.boss.damage || 0 : r.lastFight && (!id || r.lastFight.raidId === id) ? r.lastFight.damage : 0;
-    send(res, 200, { ret: ret(), cooperators: [{ user: raidUser(), damage }], discovererUserId: USER_ID, mvpUserId: USER_ID });
+    const result = [r.boss, r.lastFight].find((b) => b && (!id || b.raidId === id));
+    const { damage = 0, helped = 0 } = result || {};
+    const cooperators = [{ user: raidUser(), damage }];
+    const host = result?.host && reliefHost() && result.host;
+    if (host) cooperators.push({ user: host, damage: result.hostDamage });
+    else if (helped > 0) helpers().slice(0, 3).forEach((user, i) => cooperators.push({ user, damage: Math.floor(helped * HELP_SPLIT[i]) }));
+    send(res, 200, { ret: ret(), cooperators, discovererUserId: host ? host.userId : USER_ID, mvpUserId: USER_ID });
   }
 
   function notice(res) {
     const r = state(), nowMs = realNow();
     forceSmoke(r, nowMs);
     dropOrphan(r);
-    send(res, 200, { ret: ret(), raidNotice: { isSelfRaid: alive(r.boss, nowMs) ? 1 : 0, isOthersRaid: 0 } });
+    send(res, 200, { ret: ret(), raidNotice: { isSelfRaid: alive(r.boss, nowMs) ? 1 : 0, isOthersRaid: alive(reliefOf(r)?.boss, nowMs) ? 1 : 0 } });
   }
 
   // catalog: the boss of the kept raid (Raid Catalog), with its own level counter cat:<key> (user 02-11): it starts at LV 1 and

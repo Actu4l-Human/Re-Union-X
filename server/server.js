@@ -52,6 +52,7 @@ const routesColosseum = require('./routes-colosseum'); // PvE Coliseum (Coliseum
 const routesPvp = require('./routes-pvp'); // Coliseum PvP (PvP Part 1 Task 3)
 const pvpRules = require('./pvp-rules');
 const pvpOpponents = require('./pvp-opponents'); // PvP opponent generator (Part 4)
+const bots = require('./bots'); // companion bots (KHUX_BOTS=0 off)
 const { eventsTabOrder } = require('./events-tab-order'); // Events tab order (user 10-11)
 const eventBoardRoutes = require('./routes-event-boards'); // Event Coins and Event Boards (type 4)
 const colosseumBoardRoutes = require('./routes-colosseum-boards'); // Coliseum boards (type 3, Coliseum Part 1 Task 5)
@@ -2593,6 +2594,53 @@ function selfPlayerElement(now, medal, partyId = 0) {
   };
 }
 
+// Only the seed is saved. Rebuild on a new story date or a change to the player's Keyblades.
+var botMemo = null;
+function botProfiles() {
+  if (!player.bots) { player.bots = { seed: (realNow() & 0x7fffffff) || 1 }; savePlayer(); }
+  const ids = ownedKeyblades().map((k) => k.keybladeId);
+  const date = String(storyCtx().shopFrom).slice(0, 10);
+  const key = `${player.bots.seed}|${date}|${ids.join(',')}`;
+  if (botMemo && botMemo.key === key) return botMemo.list;
+  const ctx = pvpOpponentCtx({ startTime: date, holdKeyblade: ids, validHoldKeyblade: ids.length }, 0);
+  const avatar = userAvatarData();
+  botMemo = { key, list: bots.roster(player.bots.seed).map((b) => bots.build(b, ctx, avatar)).filter(Boolean) };
+  return botMemo.list;
+}
+const botById = (userId) => (bots.isBot(userId) ? botProfiles().find((p) => p.userId === Number(userId)) : undefined);
+const botElement = (p, now, partyId = 0) => bots.element(p, selfPlayerElement(now, sharedMedalData(now)), partyId);
+const botLux = (p) => bots.luxOf(p, player.lux || 0);
+const botUser = (p, now) => ({ ...userObject(now), userId: p.userId, nativeUserId: p.userId, userName: p.name, gender: p.userAvatar.gender, comment: bots.COMMENT });
+const botDetail = (p, partyId = 0) => ({ ...userDetailData(), level: p.level, luxRank: p.level, unionId: p.unionId, partyId, playTimezones: [], playFrequently: 0, isPet: 0 });
+function botRank(p) {
+  const mine = botLux(p);
+  return 1 + botProfiles().filter((q) => botLux(q) > mine).length + ((player.lux || 0) >= mine ? 1 : 0);
+}
+
+const SUPPORT_BOTS = 5;
+function supportBots() {
+  if (!bots.on('support')) return [];
+  const all = botProfiles();
+  const mine = new Set(player.party?.members || []);
+  const first = all.filter((p) => mine.has(p.index));
+  const rest = bots.daily(all.filter((p) => !mine.has(p.index)), Math.floor(realNow() / 86400000), SUPPORT_BOTS);
+  return [...first, ...rest].slice(0, SUPPORT_BOTS);
+}
+function supportUsersFor(id, now) {
+  if (!id) return [];
+  const p = bots.on('support') && botById(id);
+  if (p) return [botElement(p, now, player.party?.members?.includes(p.index) ? 1 : 0)];
+  const medal = sharedMedalData(now);
+  return medal ? [selfPlayerElement(now, medal)] : [];
+}
+
+function raidHelpers() {
+  const all = botProfiles();
+  const mine = new Set(player.party?.members || []);
+  const inParty = all.filter((p) => mine.has(p.index));
+  return (inParty.length ? inParty : bots.daily(all, Math.floor(realNow() / 86400000), 3)).slice(0, 3).map(bots.raidUser);
+}
+
 // I-235: the client keeps ONE payType 8 balance (limitedDrawTicket2) from the last userPoint it received and the Shop
 // plate reads it before /gacha/list (which carries no userPoint) can change it. So every userPoint carries the balance
 // of the currency the Shop lists NOW (same choice as /gacha/list), not the one of the previous Shop opening.
@@ -2714,7 +2762,7 @@ function respondStageStart(res, req) {
     luxMagnifications: { campaign: 0, party: 0 },
     // l'amico scelto (supportUserId 1 = il giocatore stesso, /stage/support/list) con la medaglia condivisa:
     // con la lista vuota il client non ha la medaglia dell'amico da mettere nel deck della battaglia
-    supportUsers: req?.supportUserId ? [selfPlayerElement(now, sharedMedalData(now))] : [],
+    supportUsers: supportUsersFor(Number(req?.supportUserId) || 0, now),
     // deck senza gli slot vuoti per la battaglia (vedi sentKeybladeDeck); da verificare che il
     // client li rilegga dalla risposta 113 (I-075)
     userDecks: userDecksData(true),
@@ -2845,7 +2893,7 @@ function respondMyPage(res) {
 // userAvatar; userKeyblade (oggetto), userRecord
 // (55 contatori uint64), userRanking, party,
 // linkPlatformId, isLinkThumbnail, userColosseumRanking, petBaseSlotMedal,
-// userPvpRanking, followerNum, isFollow. Solo il profilo del giocatore.
+// userPvpRanking, followerNum, isFollow.
 const USER_RECORD_KEYS = ['login', 'continueLogin', 'getMoney', 'getSpherePoint', 'useMoney', 'sellMedal',
   'sellMedalCount', 'sellMaterial', 'sellMaterialCount', 'getKizunaPoint', 'useKizunaPoint', 'zukanMedal',
   'yamiSpeedZukan', 'yamiPowerZukan', 'yamiMagicZukan', 'hikariSpeedZukan', 'hikariPowerZukan',
@@ -2877,12 +2925,12 @@ function respondUserDetailUpdate(res, apiPath, body) {
   send(res, 200, { ret: ret(), userData: { userDetail: userDetailData() } });
 }
 
-function respondUserProfile(res) {
+function respondUserProfile(res, body) {
   const now = serverTime();
   const userRecord = Object.fromEntries(USER_RECORD_KEYS.map((k) => [k, 0]));
   userRecord.login = 1;
   userRecord.getLux = player.lux || 0;
-  send(res, 200, {
+  const out = {
     ret: ret(),
     userData: {
       user: userObject(now),
@@ -2913,7 +2961,15 @@ function respondUserProfile(res) {
     userPvpRanking: { rank: 0, class: 0, point: 0 },
     followerNum: 0,
     isFollow: 0,
+  };
+  const p = bots.on('profile') && botById(body?.userId);
+  if (p) Object.assign(out, {
+    userData: { user: botUser(p, now), userPoint: out.userData.userPoint, userDetail: botDetail(p), lastActionDatetime: now },
+    userMedals: [p.userMedal], userSkills: [], userAvatar: p.userAvatar, userKeyblade: p.userKeyblade,
+    userRecord: { ...userRecord, getLux: botLux(p) }, userRanking: { lux: botLux(p), rank: botRank(p) },
+    party: { ...out.party, unionId: p.unionId }, petBaseSlotMedal: 0,
   });
+  send(res, 200, out);
 }
 
 // Inventario del giocatore per tipo di oggetto, come lo usano le tabelle master
@@ -4135,17 +4191,51 @@ function monthlyUntil(realMs = realNow()) {
   return Number.isInteger(m) && now >= m && now <= m + 1 ? clock.monthEndOf(m + 1) : 0;
 }
 
+function botParties(now) {
+  if (!bots.on('party')) return [];
+  const all = botProfiles();
+  return [2, 3].map((lead) => {
+    const leader = all.find((p) => p.index === lead);
+    if (!leader) return null;
+    const members = all.filter((p) => p.index % 3 === lead % 3).map((p) => p.index);
+    const partyId = bots.BOT_PARTY_BASE + lead;
+    return { leaderIndex: lead, members, partyLeader: botElement(leader, now, partyId),
+      party: { partyId, unionId: leader.unionId, rank: 3, name: `${leader.name}'s Party`, playStyle: 0, agreeType: 0,
+        message: bots.COMMENT, memberCount: members.length, leaderUserId: leader.userId, adminUserIds: [], leaderAppointDate: now, newcomerDate: now,
+        chatId: 1, chatEndpointUrl: chatRoutes.CHAT_URL({ publicUrl: PUBLIC_URL }) } };
+  }).filter(Boolean);
+}
+
+function botReply(n) {
+  const m = bots.on('chat') && player.party?.members;
+  return m?.length ? { userId: bots.BOT_BASE + m[n % m.length], text: bots.CHAT_LINES[n % bots.CHAT_LINES.length] } : null;
+}
+
 // deps of routes-party-ranking.js; onPartyChange (create/leave) restarts the Weekly party total (I-365)
 function partyDeps() {
   return { send, ret, serverTime, serverTimeAt, clock, realNow, outTime, player, chatUrl: chatRoutes.CHAT_URL({ publicUrl: PUBLIC_URL }), userObject, userDetailData, userAvatarData, savePlayer, addPresent,
     selfElement: (now, partyId) => selfPlayerElement(now, sharedMedalData(now), partyId),
+    botRows: (now) => bots.on('ranking') ? botProfiles().map((p) => ({
+      userData: { user: botUser(p, now), userDetail: botDetail(p) }, userAvatar: p.userAvatar, lux: botLux(p),
+    })) : [],
+    botParties,
+    recruits: () => bots.on('party') ? botProfiles().filter((p) => p.index % 3 === 1).map((p) => p.index) : [],
+    botMembers: (indexes, now, partyId) => bots.on('party') ? botProfiles().filter((p) => indexes.includes(p.index)).map((p) => ({
+      ...botElement(p, now, partyId), userKeyblade: p.userKeyblade, userRanking: { lux: botLux(p), rank: botRank(p) },
+      lastStageId: stageNumber(lastStoryStageId()), comment: bots.COMMENT, linkPlatformId: '', userColosseumRanking: 0, userPvpRanking: 0,
+      raidHelpNumber: p.index * 3,
+    })) : [],
+    greet: () => {
+      const m = bots.on('chat') && player.party?.members;
+      if (m?.length) chatRoutes.addMessage({ player, savePlayer, serverTime }, bots.CHAT_LINES[0], bots.BOT_BASE + (player.party.host || m[0]));
+    },
     keyblade: () => userKeybladeData(favoriteKeyblade()), lastStoryQuest: () => stageNumber(lastStoryStageId()), weeklyLux: () => weeklyLux(),
     onPartyChange: weeklyPartyReset };
 }
 
 // I-365, Weekly missions (missionType 3) are PARTY missions as in the original WW (progress = party total; players
-// without a party cannot collect them; each account collects each row once per week). The party is always a solo party
-// here (user ruling 01-12): the party total is the player's own progress counted from when they create/join the party in
+// without a party cannot collect them; each account collects each row once per week). Companions do not contribute:
+// the party total is the player's own progress counted from when they create/join the party in
 // that week. Without a party the rows are still sent (status 0, numUpper 0: the tab exists under the client's «Join a
 // party» mask), nothing counts and /user/mission/receive skips them. The received flags stay per account per week, so
 // leaving and re-creating the party cannot pay a row twice. The Weekly VIP (vipRefresh) still needs all 10 rows.
@@ -6280,7 +6370,9 @@ function raid() {
     ap0Force: routesRaid.smokeReader(path.join(path.dirname(SAVE_FILE), 'raid_ap0.json'), console.log, 'force'),
     apNow: () => apState().ap, changeAp,
     raidUser: () => ({ userId: 1, name: player.name, level: luxRankFor(player.lux), userAvatar: userAvatarData() }),
-    supportUsers: (id, now) => { const medal = id && sharedMedalData(now); return medal ? [selfPlayerElement(now, medal)] : []; },
+    supportUsers: supportUsersFor,
+    helpers: () => bots.on('raid') ? raidHelpers() : [],
+    reliefHost: () => bots.on('relief') ? raidHelpers()[0] || null : null,
     guiltLists: () => guiltBurst().lists(),
     battlePoints: raidBattlePoints,
     // Daily 2007, Weekly 3001-3003/3011-3013, Beginner 1023/1024 (conditionId 3 and 6 -> counter 'raid'): one per boss defeated
@@ -7060,12 +7152,12 @@ function handler(scheme) {
         (t) => (medalGuilt.GUILT_RANGES[t] || {}).max || 0) });
       // chat del party: /user/chat (6), /payment/info (24) e il servizio in chiaro sotto /chatsvc (server/routes-chat.js)
       if (['userchat', 'paymentinfo', 'chatsvc'].includes(kind)) {
-        return chatRoutes.respondChat({ player, savePlayer, serverTime, ret, publicUrl: PUBLIC_URL,
+        return chatRoutes.respondChat({ player, savePlayer, serverTime, ret, botReply, publicUrl: PUBLIC_URL,
           stampIds: () => masterRows('stamp').filter((r) => r.validStamp).map((r) => r.stampId) },
           res, kind, req.method, req.url, entry.bodyJson || entry.bodyDecoded);
       }
       // Party (82, 87) e classifiche (129-140, 178-184): server/routes-party-ranking.js
-      if (['partylogin', 'partysearch', 'rankinglist', 'partycreate', 'party', 'partymembers', 'partydetail', 'partyupdate', 'partyleave', 'partyemptylist'].includes(kind)) {
+      if (['partylogin', 'partysearch', 'rankinglist', 'partycreate', 'partyapply', 'party', 'partymembers', 'partydetail', 'partyupdate', 'partyleave', 'partyemptylist'].includes(kind)) {
         return respondPartyRanking(partyDeps(), res, kind, req.url.split('?')[0].toLowerCase(), entry.bodyDecoded);
       }
       // Avatar Boards: GET /user/sphere (azione 10, sostituisce l'elenco), POST /user/sphere/check e
@@ -7155,12 +7247,11 @@ function handler(scheme) {
       // GET /stage/support/list (azione 111, chiave "supportUsers"): prima della
       // scelta del deck. Con la lista vuota il client va in crash sulle statistiche di una
       // medaglia senza riga. Elemento con userMedal,
-      // userSkills[] e userAvatar. Un
-      // supporto: il giocatore stesso, con la medaglia condivisa (Share).
+      // userSkills[] e userAvatar. Il giocatore con la medaglia condivisa (Share) resta il primo.
       if (kind === 'supportlist') {
         const now = serverTime();
         const medal = sharedMedalData(now);
-        const supportUsers = medal ? [selfPlayerElement(now, medal)] : [];
+        const supportUsers = medal ? [selfPlayerElement(now, medal), ...supportBots().map((p) => botElement(p, now))] : [];
         return send(res, 200, { ret: ret(), supportUsers });
       }
       // GET /user/avatar (21), /user/avatar/all (22), /user/avatar/parts (23)
@@ -7185,7 +7276,7 @@ function handler(scheme) {
       // GET /user/material (azione 16): userMaterials[]
       if (kind === 'usermaterial') return send(res, 200, { ret: ret(), userMaterials: userMaterialsData() });
       if (kind === 'user') return respondUser(res);
-      if (kind === 'userprofile') return respondUserProfile(res);
+      if (kind === 'userprofile') return respondUserProfile(res, entry.bodyDecoded);
       if (kind === 'mypage') return respondMyPage(res);
       // GET /user/birthday (azione 9): birthday = AAAAMM (anno = /100, mese =
       // %100), dalla data di POST /user/create. Con 0 il client tratta il giocatore come minore
@@ -7682,6 +7773,7 @@ module.exports._test = {
   moogleshopBought, moogleshopListed, respondMoogleshopBuy, servedMasterRows, // server/test-moogleshop.js (I-021)
   route, respondAvatarUpdate, userAvatarData, userAvatarsData, userAvatarPartsData, // server/test-avatar-update.js
   pvpOpponentCtx, // server/test-pvp-ctx.js (PvP Part 4)
+  botProfiles, botById, botElement, supportBots, respondUserProfile, partyDeps, botReply, // server/test-bots-server.js
   player, respondMedalEnhance, respondMedalShuffleSkill, respondUser, respondMedalEvolve, userMedalList, userMedalElement, userPointData, isGuiltUnlocked, userSkillsData,
   stackedMedalList, // server/test-medal-enhance.js (I-205 Evolve with a stack)
   respondMedalLock, userMedalsData, // server/test-medal-lock-newest.js (I-384, I-385)

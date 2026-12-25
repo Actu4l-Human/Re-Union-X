@@ -85,6 +85,43 @@ run('master_redirect_then_join', () => {
   assert(m.some((x) => x.kind === 'EVENT' && x.code === 255), 'no Join event');
 });
 
+function withRoom(mode, check) {
+  const prev = process.env.KHUX_BOTS;
+  try {
+    if (mode === undefined) delete process.env.KHUX_BOTS;
+    else process.env.KHUX_BOTS = mode;
+    const r = rig(); r.connect();
+    r.ask(230, { 221: 'tok' });
+    const messages = r.ask(226, { 255: 'room1', 249: { hash: { 1: 'x' } } });
+    check(r, messages);
+  } finally {
+    if (prev === undefined) delete process.env.KHUX_BOTS;
+    else process.env.KHUX_BOTS = prev;
+  }
+}
+
+run('cross_off_by_default', () => withRoom(undefined, (r, messages) => {
+  const joins = messages.filter((m) => m.kind === 'EVENT' && m.code === 255);
+  assert.strictEqual(joins.length, 1);
+  assert.deepStrictEqual(joins[0].params[252], [1]);
+  assert.deepStrictEqual(r.ask(253, { 244: 7, 245: 'x' }), []);
+}));
+
+run('companion_joins', () => withRoom('cross', (_, messages) => {
+  const [response, self, bot] = messages;
+  assert.deepStrictEqual(response.params[252], [1]);
+  assert.deepStrictEqual(messages.slice(1).map((m) => [m.kind, m.code]), [['EVENT', 255], ['EVENT', 255]]);
+  assert.strictEqual(bot.params[254], 2);
+  assert.deepStrictEqual(bot.params[252], [1, 2]);
+  assert.deepStrictEqual(bot.params[249], self.params[249]);
+}));
+
+run('raise_event_mirrored', () => withRoom('cross', (r) => {
+  const messages = r.ask(253, { 244: 7, 245: 'x' });
+  assert.deepStrictEqual(messages, [{ kind: 'EVENT', code: 7, params: { 245: 'x', 254: 2 } }]);
+  assert.deepStrictEqual(r.ask(253, { 245: 'x' }), []);
+}));
+
 run('encryption_round_trip', () => {
   const a = P.newDh(), b = P.newDh();
   const sa = P.modPow(BigInt('0x' + b.pub.toString('hex')), a.secret, P.PRIME);
