@@ -26,6 +26,8 @@ Union χ was removed from the app, which was reduced to a theater mode.
 > All the working documentation (HANDOFF, ISSUES, technical notes, journal) is in English since 22 October 2026;
 > this README is also available [in Italian](README.it.md). Feel free to open an issue.
 
+For Android Studio emulator packages, see [Android launcher startup](server/README.md#android-launcher-startup).
+
 ## How this project is made
 
 **The server is the result of human work.** Every decision about what it does, how lost content is rebuilt and what the players

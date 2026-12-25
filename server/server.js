@@ -15,6 +15,9 @@
  * Avvio:  node server/server.js
  */
 
+// Several modules capture environment settings at import time.
+const androidLauncher = require.main === module && require('./android-launcher').configureAndroidLauncher();
+
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -7473,8 +7476,10 @@ function start() {
     console.log(`risorse versione ${v}: ${n} file pronti`);
   }
   console.log('url consegnata al client :', PUBLIC_URL);
-  console.log('nativeSessionId          :', SESSION.nativeSessionId);
-  console.log('sharedSecurityKey        :', SESSION.sharedSecurityKey);
+  if (!androidLauncher) {
+    console.log('nativeSessionId          :', SESSION.nativeSessionId);
+    console.log('sharedSecurityKey        :', SESSION.sharedSecurityKey);
+  }
   console.log('log delle richieste      :', LOG_FILE);
   // una tabella che non passa lo schema non viene servita e il client tiene la sua copia vecchia senza errori
   // (20-10: burst scartata per 4 valori oltre int32, Lexaeus A 7★ fermo a x1.95): avviso all'avvio

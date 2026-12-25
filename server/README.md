@@ -7,6 +7,18 @@
 Node, **zero dependencies**: `crypto` and `zlib` are built in, so AES-256-CBC and gzip
 work without installing anything.
 
+## Android launcher startup
+
+The server detects the Android Studio launcher automatically. The supported target is launcher **0.2.33**, version code **133**, on Android 14 with ARM64 translation. This is a Node startup mode, not an APK build. It does not require a profile, an injector or an environment variable. Desktop and LDPlayer use their normal settings.
+
+Ship the normal `pkg/server` files, including `server.js` and `android-launcher.js`, alongside `pkg/package.env`. Before starting Node, the launcher creates `data/logs` and writes the selected absolute `data/saves/<id>/player.json` path into `data/server.state`. `data` and `pkg` are siblings. The server reads the selection before importing application modules, binds HTTP to `127.0.0.1:8080`, disables DNS and uses the launcher log. Keep logs private.
+
+The first valid startup trusts the installed `package.env` and records its SHA-256 in `data/launcher-package.sha256`. This detects subsequent changes, not the origin of the first package. A changed digest, invalid save or known incompatible launcher version stops startup. After an intentional update, verify the new package, stop the launcher and move the old digest aside to enroll the new version on the next start. Do not remove the digest just to suppress a mismatch.
+
+Do not combine these files with a previously injected `server.js`. The standalone 1.0.1 manager is available in Git revision `b3fc636` for restoring an old installation **before** switching to native startup. After switching, restore from a matching pre-migration backup instead. Preserve the current saves.
+
+Run `node --test server/test-android-launcher.js` from the repository root for offline checks. Set `RX_PRELOAD_TEST_FILE` to a trusted local copy of the launcher preload to include its two optional tests.
+
 ## What it does
 
 It answers the two initial exchanges derived from the binary (see `../PHASE-A.md`) and
