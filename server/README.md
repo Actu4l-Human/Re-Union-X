@@ -13,7 +13,7 @@ The server detects the Android Studio launcher automatically. The supported targ
 
 Ship the normal `pkg/server` files, including `server.js` and `android-launcher.js`, alongside `pkg/package.env`. Before starting Node, the launcher creates `data/logs` and writes the selected absolute `data/saves/<id>/player.json` path into `data/server.state`. `data` and `pkg` are siblings. The server reads the selection before importing application modules, binds HTTP to `127.0.0.1:8080`, disables DNS and uses the launcher log. Keep logs private.
 
-The first valid startup trusts the installed `package.env` and records its SHA-256 in `data/launcher-package.sha256`. This detects subsequent changes, not the origin of the first package. A changed digest, invalid save or known incompatible launcher version stops startup. After an intentional update, verify the new package, stop the launcher and move the old digest aside to enroll the new version on the next start. Do not remove the digest just to suppress a mismatch.
+The server reads `package.env` on every launch. Valid package updates take effect on the next start without manual approval. The server ignores any old `data/launcher-package.sha256` file and never creates one. Missing required settings, unexpected keys, a nonnumeric revision, an invalid save or a known incompatible launcher version still stop startup.
 
 Do not combine these files with a previously injected `server.js`. The standalone 1.0.1 manager is available in Git revision `b3fc636` for restoring an old installation **before** switching to native startup. After switching, restore from a matching pre-migration backup instead. Preserve the current saves.
 

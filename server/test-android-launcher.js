@@ -3,13 +3,11 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 const baseEnv = 'KHUX_RESOURCE_KEY=fixture-not-a-real-key\nKHUX_REVISION=123\nRX_PACKAGE=fixture-package\nRX_RESOURCES=fixture-resources\nKHUX_PET=1\n';
-const digest = value => crypto.createHash('sha256').update(value, 'utf8').digest('hex');
 
 function withFixture(fn, env = baseEnv) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rx-avd-test-'));
@@ -57,18 +55,25 @@ test('package.env alone leaves desktop or LDPlayer settings and streams alone', 
   assert.equal(fs.existsSync(f.serverLog), false);
   assert.equal(fs.existsSync(f.pin), false);
 }));
-test('first valid launch records the exact package digest without manual setup', () => withFixture(f => {
+test('valid updates take effect on the next launch without writing a pin', () => withFixture(f => {
+  assert.equal(f.run().report.revision, '123');
+  assert.equal(fs.existsSync(f.pin), false);
+  const updated = baseEnv.replace('KHUX_REVISION=123', 'KHUX_REVISION=124').replace('KHUX_PET=1', 'KHUX_PET=0');
+  fs.writeFileSync(path.join(f.pkg, 'package.env'), updated + 'KHUX_DNS=1\n');
   const r = f.run();
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(fs.readFileSync(f.pin, 'utf8').trim(), digest(baseEnv));
-  assert.equal(fs.existsSync(path.join(f.pkg, 'avd.json')), false);
+  assert.equal(r.report.revision, '124');
+  assert.equal(r.report.pet, '0');
+  assert.equal(r.report.dns, '0');
+  assert.equal(r.report.save, f.saveA);
+  assert.equal(fs.existsSync(f.pin), false);
 }));
-test('invalid or incomplete pins never re-enroll a changed package', () => withFixture(f => {
-  for (const marker of ['', 'invalid', 'x'.repeat(80)]) {
+test('legacy fingerprints are ignored and left untouched', () => withFixture(f => {
+  for (const marker of ['0'.repeat(64) + '\n', 'invalid', 'x'.repeat(80)]) {
     fs.writeFileSync(f.pin, marker);
     const r = f.run();
-    assert.notEqual(r.status, 0);
-    assert.match(r.stderr, /launcher-package\.sha256/);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.report.revision, '123');
     assert.equal(fs.readFileSync(f.pin, 'utf8'), marker);
   }
 }));
@@ -82,10 +87,10 @@ test('missing package.env with a selected save cannot start desktop mode', () =>
 test('real entry point checks the AVD package before loading application modules', () => withFixture(f => {
   assert.equal(f.run().status, 0);
   fs.copyFileSync(path.join(__dirname, 'server.js'), f.main);
-  fs.appendFileSync(path.join(f.pkg,'package.env'), 'KHUX_PET=0\n');
+  fs.appendFileSync(path.join(f.pkg, 'package.env'), 'PATH=unexpected\n');
   const r = f.run();
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /Package configuration changed/);
+  assert.match(r.stderr, /Unexpected package.env key/);
   assert.doesNotMatch(r.stderr + r.log, /fixture-not-a-real-key/);
 }));
 test('package revision must be numeric', () => withFixture(f => {
@@ -118,10 +123,11 @@ test('new save allowed only in valid existing directory', () => withFixture(f =>
   assert.equal(f.run().report.save,f.saveB);
   assert.ok(!fs.existsSync(f.saveB));
 }));
-test('missing server.state after enrollment fails before original server executes', () => withFixture(f => {
-  assert.equal(f.run().status, 0);
-  fs.unlinkSync(f.state);
-  const r=f.run(); assert.notEqual(r.status,0); assert.equal(r.report,null);
+test('empty launcher selection never starts the desktop server', () => withFixture(f => {
+  fs.writeFileSync(f.state, '');
+  const r = f.run();
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /Invalid server.state/);
 }));
 test('missing selected save directory fails', () => withFixture(f => {
   fs.rmSync(path.dirname(f.saveB),{recursive:true});fs.writeFileSync(f.state,f.saveB);
@@ -140,12 +146,6 @@ test('reject symlinked save file', { skip: process.platform==='win32' }, () => w
 test('reject symlinked save directory', { skip: process.platform==='win32' }, () => withFixture(f => {
   fs.rmSync(path.dirname(f.saveA),{recursive:true});fs.symlinkSync(path.dirname(f.saveB),path.dirname(f.saveA));
   assert.notEqual(f.run().status,0);
-}));
-test('changed package.env fails closed, rather than using stale config', () => withFixture(f => {
-  assert.equal(f.run().status, 0);
-  fs.appendFileSync(path.join(f.pkg,'package.env'),'KHUX_DNS=1\n');
-  const r=f.run();assert.notEqual(r.status,0);assert.match(r.stderr,/Package configuration changed/);
-  assert.equal(fs.readFileSync(f.pin,'utf8').trim(), digest(baseEnv));
 }));
 test('reject unsupported package env key', () => withFixture(f => {
   const r=f.run();assert.notEqual(r.status,0);assert.match(r.stderr,/Unexpected package.env key/);

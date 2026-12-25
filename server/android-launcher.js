@@ -2,7 +2,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 
 const pkg = path.dirname(__dirname);
 const data = path.join(pkg, '..', 'data');
@@ -97,19 +96,10 @@ function configureAndroidLauncher() {
   const android = process.platform === 'android' || externalPath(pkg).endsWith('/Android/data/org.reunionx.app/files/pkg');
   if (android && !fs.existsSync('/system/lib64/libndk_translation.so')) return false;
 
-  const pinFile = path.join(data, 'launcher-package.sha256');
-  const pin = readConfig(pinFile, 65, true);
-  const state = readConfig(path.join(data, 'server.state'), 4096, !android && !pin);
+  const state = readConfig(path.join(data, 'server.state'), 4096, !android);
   if (!state) return false;
   const logMode = ensureLauncherLog();
-  const bytes = readConfig(path.join(pkg, 'package.env'), 65536);
-  const digest = crypto.createHash('sha256').update(bytes).digest('hex');
-  if (pin) {
-    const expected = pin.toString('utf8').trim();
-    if (!/^[a-f0-9]{64}$/.test(expected)) throw new Error('[RX-AVD] Invalid launcher-package.sha256.');
-    if (digest !== expected) throw new Error('[RX-AVD] Package configuration changed. Review package.env before re-enrolling.');
-  }
-  const config = packageSettings(bytes);
+  const config = packageSettings(readConfig(path.join(pkg, 'package.env'), 65536));
   const save = selectedSave(state);
   const settings = readConfig(path.join(data, 'settings.properties'), 65536, true);
   const props = Object.create(null);
@@ -133,8 +123,6 @@ function configureAndroidLauncher() {
     process.env[key] = value;
     if (process.env[key] !== value) throw new Error('[RX-AVD] Node did not retain configuration key: ' + key);
   }
-  // Trust the first valid installation, never silently replace a previously recorded digest.
-  if (!pin) fs.writeFileSync(pinFile, digest + '\n', {flag: 'wx', mode: 0o600});
   console.log('[RX-AVD] Launcher logging: ' + logMode + '.');
   console.log('[RX-AVD] ' + (changed ? 'Restored' : 'Verified') +
     ' launcher environment. HTTP 127.0.0.1:8080; DNS disabled; selected save validated.');
