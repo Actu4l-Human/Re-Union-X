@@ -90,6 +90,10 @@ function respondPartyRanking(deps, res, kind, p, body) {
   const { send, ret, serverTime, player } = deps;
   if (kind === 'partyemptylist') return send(res, 200, { ret: ret(), ...PARTY_EMPTY_LISTS[p] });
   const now = serverTime();
+  if (kind === 'partysearch') {
+    const partyList = player.party || !deps.botParties ? [] : deps.botParties(now).map(({ party, partyLeader }) => ({ party, partyLeader }));
+    return send(res, 200, { ret: ret(), partyList });
+  }
   const noParty = () => ({ userId: 1, partyId: 0, isJoin: 0, isLeader: 0, isAdmin: 0, flagFirstReward: player.partyFirstRewardDone ? 1 : 0, joinDate: now });
   const firstJoin = () => {
     if (player.partyFirstRewardDone) return 0;
@@ -111,19 +115,19 @@ function respondPartyRanking(deps, res, kind, p, body) {
     console.log(`  [party] creato «${player.party.name}» (playStyle ${player.party.playStyle}, agreeType ${player.party.agreeType})` +
       (firstReward ? `, primo party: ${FIRST_PARTY_JEWELS} jewel nei Presents` : ''));
   }
+  let requestedId = 0;
   if (kind === 'partyapply') {
-    const id = Number(body?.partyId);
-    const target = !player.party && deps.botParties?.(now).find((x) => x.party.partyId === id);
-    if (!target) {
-      console.log(`  [party] apply refused: partyId ${body?.partyId}, body keys ${Object.keys(body || {}).join(',')}`);
-      return send(res, 200, { ret: ret(), userParty: noParty(), party: {}, partyApplicant: {}, failedStatus: 1, firstReward: 0 });
+    const id = typeof body?.partyId === 'string' ? Number(body.partyId) : body?.partyId;
+    if (Number.isSafeInteger(id) && id > 0) requestedId = id;
+    const target = requestedId && !player.party && deps.botParties?.(now).find((x) => x.party.partyId === requestedId);
+    if (target) {
+      player.party = { name: target.party.name, message: target.party.message, playStyle: 0, agreeType: 0,
+        createDate: deps.realNow(), members: target.members, host: target.leaderIndex };
+      deps.onPartyChange?.();
+      firstReward = firstJoin();
+      deps.savePlayer();
+      deps.greet?.();
     }
-    player.party = { name: target.party.name, message: target.party.message, playStyle: 0, agreeType: 0,
-      createDate: deps.realNow(), members: target.members, host: target.leaderIndex };
-    deps.onPartyChange?.();
-    firstReward = firstJoin();
-    deps.savePlayer();
-    deps.greet?.();
   }
   if (kind === 'partyleave' && player.party) {
     console.log(`  [party] sciolto «${player.party.name}»`);
@@ -132,7 +136,7 @@ function respondPartyRanking(deps, res, kind, p, body) {
     deps.savePlayer();
   }
   const pt = player.party;
-  if (pt && !pt.host && !pt.members?.length && kind !== 'partycreate') {
+  if (pt && !pt.host && !pt.members?.length && kind !== 'partycreate' && kind !== 'partyapply') {
     const recruits = deps.recruits?.();
     if (recruits?.length) {
       pt.members = recruits;
@@ -159,7 +163,20 @@ function respondPartyRanking(deps, res, kind, p, body) {
   };
   const withParty = (o) => (pt ? { ret: ret(), userParty, party, ...o } : { ret: ret(), userParty, ...o });
   if (kind === 'partycreate') return send(res, 200, withParty({ firstReward }));
-  if (kind === 'partyapply') return send(res, 200, withParty({ failedStatus: 0, partyApplicant: {}, firstReward }));
+  if (kind === 'partyapply') {
+    // Action 88 reads the applicant even for an immediate join. One local applicant per party makes the ID stable on retry.
+    const accepted = !!host && partyId === requestedId;
+    const date = accepted ? userParty.joinDate : now;
+    const partyApplicant = {
+      userId: 1, partyId: requestedId, message: typeof body?.message === 'string' ? body.message : '', status: accepted ? 1 : 0,
+      applicationDate: date, agreeDate: date, partyApplicantId: accepted ? partyId : 0,
+    };
+    if (!accepted) console.log(`  [party] apply refused: partyId ${requestedId}, body keys ${Object.keys(body || {}).join(',')}`);
+    return send(res, 200, { ret: ret(), userParty, party: party || {
+      partyId: 0, unionId: player.unionId || 0, rank: 0, name: '', playStyle: 0, agreeType: 0, message: '', memberCount: 0,
+      leaderUserId: 0, adminUserIds: [], leaderAppointDate: now, newcomerDate: now, chatId: 0, chatEndpointUrl: '',
+    }, failedStatus: accepted ? 0 : 1, partyApplicant, firstReward });
+  }
   if (kind === 'party' || kind === 'partyupdate' || kind === 'partyleave') return send(res, 200, withParty({}));
   if (kind === 'partydetail') return send(res, 200, { ret: ret(), rank: 0 });
   if (kind === 'partymembers') {
@@ -175,8 +192,6 @@ function respondPartyRanking(deps, res, kind, p, body) {
       ? withParty({ isAbsenceLeader: 0, partyLeader: host || deps.selfElement(now, partyId) })
       : { ret: ret(), userParty, isAbsenceLeader: 0 });
   }
-  // The client rejects action 88 after applying, even with partyApplicant present.
-  if (kind === 'partysearch') return send(res, 200, { ret: ret(), partyList: [] });
   const t = term(deps, /monthly/.test(p));
   const base = { rankingStatus: 2, rankingTermStart: t.start, rankingTermEnd: t.end, lastRank: 0,
     updateTime: now, nextUpdateTime: t.end };

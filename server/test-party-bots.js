@@ -62,13 +62,36 @@ run('without_bot_deps', () => {
   assert.strictEqual(partyUserList.length, 1);
   assert.strictEqual(party.memberCount, 1);
 });
+run('immediate_agreement_survives_retry', () => {
+  const { call, deps, presents } = world();
+  const request = { partyId: 300002, message: 'Let me join!' };
+  const joined = call(apply, request);
+  const { partyApplicantId } = joined.partyApplicant;
+  assert.deepStrictEqual(joined.partyApplicant, {
+    userId: 1, partyId: 300002, message: 'Let me join!', status: 1, applicationDate: now, agreeDate: now, partyApplicantId,
+  });
+  assert.ok(Number.isSafeInteger(partyApplicantId) && partyApplicantId > 0);
+  assert.strictEqual(joined.party.message, 'Welcome');
+  assert.strictEqual(joined.userParty.isJoin, 1);
+  deps.serverTime = () => '2026-11-30 09:01:00';
+  deps.realNow = () => Date.UTC(2026, 10, 30, 9, 1);
+  deps.onPartyChange = () => assert.fail('retry must not reset weekly counters');
+  deps.greet = () => assert.fail('retry must not repeat the greeting');
+  const retry = call(apply, request);
+  assert.strictEqual(retry.failedStatus, 0);
+  assert.deepStrictEqual(retry.partyApplicant, joined.partyApplicant);
+  assert.deepStrictEqual(retry.userParty, joined.userParty);
+  assert.strictEqual(retry.firstReward, 0);
+  assert.deepStrictEqual(presents, [[2, 0, 100, 'First Party Bonus']]);
+});
 run('search_and_join', () => {
   const { call, deps } = world();
   const results = call('/party/search/active').partyList;
-  assert.deepStrictEqual(results, []);
-  const out = call(apply, { partyId: 300002 });
+  assert.deepStrictEqual(results.map((x) => [x.party.partyId, x.partyLeader.supportUserId]), [[300002, 200002], [300003, 200003]]);
+  for (const row of results) assert.deepStrictEqual(Object.keys(row).sort(), ['party', 'partyLeader']);
+  const out = call(apply, { partyId: results[0].party.partyId });
   assert.strictEqual(out.failedStatus, 0);
-  assert.deepStrictEqual(out.partyApplicant, {});
+  assert.strictEqual(out.partyApplicant.message, '');
   assert.strictEqual(out.firstReward, 1);
   assert.strictEqual(out.userParty.isLeader, 0);
   assert.strictEqual(out.party.leaderUserId, 200002);
@@ -76,7 +99,14 @@ run('search_and_join', () => {
   assert.ok(call('/party/member/list').partyUserList.every((x) => x.partyId === 300002));
   assert.strictEqual(call('/party/update', { name: 'Changed' }).party.name, 'Group 2');
   assert.deepStrictEqual(call('/party/search/active').partyList, []);
-  assert.strictEqual(call(apply, { partyId: 300003 }).failedStatus, 1);
+  const refused = call(apply, { partyId: 300003 });
+  assert.strictEqual(refused.failedStatus, 1);
+  assert.strictEqual(refused.firstReward, 0);
+  assert.strictEqual(refused.partyApplicant.partyApplicantId, 0);
+  assert.strictEqual(refused.partyApplicant.partyId, 300003);
+  assert.deepStrictEqual(refused.userParty, out.userParty);
+  assert.deepStrictEqual(refused.party, out.party);
+  assert.strictEqual(call('/party/login').partyLeader.supportUserId, 200002);
   delete deps.botMembers;
   const solo = call('/party/login');
   assert.strictEqual(solo.party.memberCount, 1);
@@ -92,13 +122,36 @@ run('existing_party_keeps_weekly_progress', () => {
   assert.strictEqual(call('/party/member/list').partyUserList.length, 9);
   assert.deepStrictEqual(presents, []);
 });
-run('apply_unknown_party', () => {
-  const { call, player } = world();
-  const refused = call(apply, { partyId: 5 });
-  assert.strictEqual(refused.failedStatus, 1);
-  assert.deepStrictEqual(refused.partyApplicant, {});
-  assert.deepStrictEqual(refused.party, {});
-  assert.strictEqual(player.party, undefined);
+run('refused_application_preserves_own_party', () => {
+  const { call, deps } = world();
+  const mine = call('/party/create', { name: 'Mine' });
+  deps.onPartyChange = () => assert.fail('refusal must not reset weekly counters');
+  for (const partyId of [1, 300002]) {
+    const refused = call(apply, { partyId });
+    assert.strictEqual(refused.failedStatus, 1);
+    assert.deepStrictEqual(refused.userParty, mine.userParty);
+    assert.deepStrictEqual(refused.party, mine.party);
+  }
+});
+run('apply_unknown_or_unavailable_party', () => {
+  for (const [withBots, partyId] of [[true, 5], [false, 300002], [true, undefined], [true, [300002]]]) {
+    const { call, player, presents, deps } = world(withBots);
+    if (!withBots) assert.deepStrictEqual(call('/party/search/active').partyList, []);
+    deps.onPartyChange = () => assert.fail('refusal must not reset weekly counters');
+    const refused = call(apply, { partyId, message: 'Hello' });
+    assert.strictEqual(refused.failedStatus, 1);
+    assert.strictEqual(refused.firstReward, 0);
+    assert.deepStrictEqual(refused.partyApplicant, {
+      userId: 1, partyId: typeof partyId === 'number' ? partyId : 0, message: 'Hello', status: 0,
+      applicationDate: now, agreeDate: now, partyApplicantId: 0,
+    });
+    assert.strictEqual(refused.userParty.isJoin, 0);
+    assert.strictEqual(refused.userParty.partyId, 0);
+    assert.strictEqual(refused.party.partyId, 0);
+    assert.strictEqual(refused.party.memberCount, 0);
+    assert.strictEqual(player.party, undefined);
+    assert.deepStrictEqual(presents, []);
+  }
 });
 run('leave', () => {
   const { call, player, presents } = world();
