@@ -37,6 +37,7 @@ const LSI_KEYS = { '/ranking/lsi': 'lsiRanking', '/ranking/lsi/own': 'lsiRanking
 function routeXtres(p) {
   if (p === '/xtres/top') return 'xtrestop';
   if (p === '/board/notice') return 'boardnotice';
+  if (p === '/board/user/follow') return 'boardfollow';
   if (p === '/lsi/game') return 'lsigame';
   if (p === '/lsi/game/start') return 'lsistart';
   if (p === '/lsi/game/clear') return 'lsiclear';
@@ -151,6 +152,7 @@ function routesXtres(deps) {
   function handle(kind, res, p, body) {
     if (kind === 'xtrestop') return top(res);
     if (kind === 'boardnotice') return boardNotice(res);
+    if (kind === 'boardfollow') return send(res, 200, { ret: ret(), boardUsers: [] });
     if (kind === 'lsigame') return game(res);
     if (kind === 'lsistart') return start(res, body);
     if (kind === 'lsiclear') return clear(res, body);

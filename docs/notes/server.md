@@ -736,8 +736,14 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   returns null. JP 4.3.1 originals in `recon/tools/jp_coco_layouts.txt` (all ok at `--check`).
   Without a party `PartyTop_Initial.json` opens (widgets Txt_PREdit/Button_PREdit,
   Txt/Button_InitialRequest = search, Txt/Button_InitialManagement = create).
-- `POST /party/login` (82): `userParty` + `isAbsenceLeader`. `GET /party/search/active` (87):
-  `partyList[]`, empty.
+- `POST /party/login` (82): `userParty` + `isAbsenceLeader`. `GET /party/search/active` (87) returns two
+  generated parties when party bots are enabled and the player has no party. Each row has `party` and `partyLeader`.
+  `POST /party/application/160310` (88) accepts the request immediately. An empty `partyApplicant` causes error 88
+  even if the save records the join. Return `userId`, `partyId`, `message`, `status`, `applicationDate`, `agreeDate`
+  and `partyApplicantId`. After «Request sent», go back to Party to see the members. Repeating the request does
+  not reset progress or pay the first reward again.
+- Bot profiles open from the Lux ranking by default. The client also requests `GET /board/user/follow` (211),
+  which needs `boardUsers: []` even when the player follows nobody.
 - **Single-player party** (15-10, tried): schemas worked out offline (agent, `D:\Progetto_Restauro_KH_UX\tmp\party_re\`
   REPORT.md). Create Party = `POST /party/create` (79) `{name, message, playStyle,
   agreeType}` -> `{userParty, party, firstReward int}`; `player.party` in the save. With `partyId` != 0 the chain

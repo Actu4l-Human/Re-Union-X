@@ -1,4 +1,4 @@
-// Union Cross (multiplayer, actions 158-166 of json/server_api.json): answers for a player alone in a room (I-056).
+// Union Cross (multiplayer, actions 158-166 of json/server_api.json): one local player per room (I-056).
 // Origin: the ReLux Team's multi.js (donated and authorized for reuse; time missions, treasures and the Photon start are theirs),
 // merged with our Story-week schedule (multi-schedule.js) and room state. Notes: docs/notes/union_cross.md.
 //
@@ -71,8 +71,10 @@ function talkIdsOf(known, talkStart, unlocked) {
 //        schedule () -> {events, first} | null (game_data/multi_events.json), storyDay () -> 'YYYY-MM-DD' (Story week),
 //        keptKey () -> eventKey | null (player.multiKept), keptBanner? () -> bannerKey | null (player.multiKeptBanner), endTime () -> the Story week's end (server clock),
 //        stageTreasures (multiStageId) -> userTreasures, rnd? () -> [0,1), startPhoton? (port, log, address),
+//        companion? () -> {userId, name} | null,
 //        boards? () -> game_data/multi_boards.json | null (talkStart), realNow? () -> the real moment (ms, UTC) }
 function makeMulti(ctx) {
+  let photon;
   const rnd = () => (ctx.rnd ? ctx.rnd() : Math.random());
   const servedIds = () => ctx.masterRows('multiStage').map((r) => r.multiStageId);
   const events = () => {
@@ -209,6 +211,7 @@ function makeMulti(ctx) {
     // the enemies' Cross Coin bags (bench 06-12: the ReLux flow sent none, the original rows give every enemy one)
     const userEnemyDropItems = ctx.stageEnemyDrops ? ctx.stageEnemyDrops(multiStageId) : [];
     ctx.savePlayer();
+    photon?.setCompanion(ctx.companion?.() ?? null);
     console.log(`[multi] room ${roomId}${prev ? ` (replaces ${prev})` : ''}: multiId ${multiId}, event ${event?.eventKey || '-'}, `
       + `multiStageId ${multiStageId} (the client now connects to Photon, UDP ${PHOTON_PORT})`);
     return {
@@ -270,7 +273,8 @@ function makeMulti(ctx) {
     startPhoton(log = console.log) {
       if (process.env.KHUX_PHOTON === '0') { log('Photon off (KHUX_PHOTON=0): Union Cross rooms cannot open'); return null; }
       const start = ctx.startPhoton || require('./photon').startPhoton;
-      return start(PHOTON_PORT, log, `${ctx.publicHost()}:${PHOTON_PORT}`);
+      photon = start(PHOTON_PORT, log, `${ctx.publicHost()}:${PHOTON_PORT}`);
+      return photon;
     },
   };
 }

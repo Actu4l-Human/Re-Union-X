@@ -176,10 +176,12 @@ const RESPONDERS = {
     peer.room = { name: prm[255], actors: [actor] };
     const events = [{ code: 255, raw: { 254: rawInt(actor), 252: rawIntArray([actor]), 249: pp } }];
     const hasSeat = maxPlayers === undefined || maxPlayers === 0 || (Number.isInteger(maxPlayers) && maxPlayers >= 2 && maxPlayers <= 255);
-    const bot = companion && roomHash && hasSeat && companionProps(pp, companion);
-    if (bot) {
-      peer.room.actors.push(2);
-      events.push({ code: 255, raw: { 254: rawInt(2), 252: rawIntArray(peer.room.actors), 249: bot } });
+    if (companion && roomHash && hasSeat) {
+      const properties = companionProps(pp, companion);
+      if (properties) {
+        peer.room.actors.push(2);
+        events.push({ code: 255, raw: { 254: rawInt(2), 252: rawIntArray(peer.room.actors), 249: properties } });
+      }
     }
     return { raw: { 254: rawInt(actor), 252: rawIntArray([actor]), 248: rawHash(gp), 249: actorProps }, rc: 0, events };
   },

@@ -390,6 +390,10 @@ Decoded JoinGame properties:
 - `248` room: `250` array; `255`, `T9fo` numbers; `ubct`, `Kf2K`, `YinI` booleans; `uT8e` string; `5XsE`, `zA3m` objects.
 - `249` player: `m7Tm`, `QPEA`, `Qt1D` objects; `LL4A` boolean.
 
-The capture supports using 244 as the code and 245 as opaque event data. It does not establish the contents of those bytes or the meanings of absent parameters.
+Code 3 carries movement, not medal attacks. The first four 32-bit values in its 20-byte body are the position and destination in units of 1/256. Do not replay arbitrary events as a second player.
 
-**Companion test (X1): failed.** With `KHUX_BOTS=cross`, the game server logged two Join events for operation 226, but the player saw only one member in the room. The battle started and sent ten RaiseEvent requests. The session ended without `/multi/clear`, `/system/errorlog` or a DISCONNECT with flags 2. The second actor and event mirroring remain off by default.
+**Companion test (X1): failed.** Cross stays off by default. The first version sent two Join events at operation 226 but copied the local player’s `Qt1D`. The client ignores a partner with its own user ID. The experimental `cross` option now picks a roster member at room creation and sends a distinct 64-bit user ID and name. The client looks up `JT8W` field state by user ID, not Photon actor number.
+
+On ReunionX_64GB, «Begin Now» reached battle. Neither an immediate Join nor a Join at the first `JT8W1` update produced a visible second player. Sending a partner field state and following one movement update behind also failed the visibility check. The server now sends only the experimental Join. It does not replay movement or field state. The final test exited through `/multi/retire`, not `/multi/clear`. No companion attack or co-op result is verified.
+
+«Begin with Party» was available after joining a party. Two attempts stopped after JoinGame and before `/multi/start`. The game server logged two Join events on the first run and one on the second. Android recorded a rendering-thread crash for each game process. Both runs used the modified server, so this does not isolate the cause. Use «Begin Now» for solo play.

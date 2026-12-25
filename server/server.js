@@ -7402,11 +7402,20 @@ function multiScheduleData() {
   return multiSchedule;
 }
 let multiInstance = null;
+function crossCompanion() {
+  if (!bots.on('cross')) return null;
+  const party = player.party;
+  const index = party?.host || party?.members?.[0];
+  const p = (index && botById(bots.BOT_BASE + index)) || botProfiles()[0];
+  return p ? { userId: p.userId, name: p.name } : null;
+}
+
 function multi() {
   return multiInstance ??= makeMulti({
     ret, send, serverTime, masterRows, userPointData, userKeybladesData, schemaResponse, player, savePlayer,
     publicHost: () => (/^https?:\/\/([^/:]+)/.exec(PUBLIC_URL) || [])[1] || '127.0.0.1',
     schedule: multiScheduleData,
+    companion: crossCompanion,
     storyDay: () => storyCtx().storyDay, // the Story week, as the other event modes
     keptKey: () => multiKeep().keptKey(), // written by the Union Cross Catalog (Keep); only while it is a past event of the Story
     keptBanner: () => multiKeep().keptBanner(), // one banner of the kept event kept on its own (user 07-12): always shown
@@ -7773,7 +7782,7 @@ module.exports._test = {
   moogleshopBought, moogleshopListed, respondMoogleshopBuy, servedMasterRows, // server/test-moogleshop.js (I-021)
   route, respondAvatarUpdate, userAvatarData, userAvatarsData, userAvatarPartsData, // server/test-avatar-update.js
   pvpOpponentCtx, // server/test-pvp-ctx.js (PvP Part 4)
-  botProfiles, botById, botElement, supportBots, respondUserProfile, partyDeps, botReply, // server/test-bots-server.js
+  botProfiles, botById, botElement, supportBots, respondUserProfile, partyDeps, botReply, crossCompanion, // server/test-bots-server.js
   player, respondMedalEnhance, respondMedalShuffleSkill, respondUser, respondMedalEvolve, userMedalList, userMedalElement, userPointData, isGuiltUnlocked, userSkillsData,
   stackedMedalList, // server/test-medal-enhance.js (I-205 Evolve with a stack)
   respondMedalLock, userMedalsData, // server/test-medal-lock-newest.js (I-384, I-385)

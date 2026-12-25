@@ -140,8 +140,12 @@ run('companion_joins_with_distinct_game_identity', () => withRoom((r, join) => {
   assert.strictEqual(bytes.readBigUInt64LE(8), 200007n);
   assert.strictEqual(bytes.toString('utf8', 16), 'Hollis' + '\0'.repeat(28)); // name padding and no pet
   assert.deepStrictEqual(other, { QPEA: player.QPEA, LL4A: false });
-  assert.deepStrictEqual(r.ask(253, { 244: 3, 245: record(Buffer.alloc(20)) }), []);
-  assert.deepStrictEqual(r.ask(253, { 244: 7, 245: 'x' }), []);
+  const state = { JT8W1: record(Buffer.alloc(34)) };
+  const changes = r.ask(252, { 251: state }).filter((m) => m.code === 253);
+  assert.deepStrictEqual(changes.map((m) => m.params), [{ 253: 0, 254: 1, 251: state }]);
+  const move = { 244: 3, 245: record(Buffer.alloc(20)) };
+  assert.deepStrictEqual(r.ask(253, move), []);
+  assert.deepStrictEqual(r.ask(253, move), []);
   r.h.setCompanion(null);
   solo(join());
 }));

@@ -45,6 +45,11 @@ run('top_keys', () => {
   assert.deepStrictEqual(b.keybladeChallenge, { isValid: 1, isOpen: 0, endDate: '2099-12-31 23:59:59' });
   assert.deepStrictEqual(call('boardnotice', '/board/notice'), { ret: { isMaintenance: false }, newApplicationUsers: [], newFollowRooms: [] });
 });
+run('profile_follow_list', () => {
+  const { call } = setup();
+  const path = '/board/user/follow';
+  assert.deepStrictEqual(call(routesXtres.routeXtres(path), path), { ret: { isMaintenance: false }, boardUsers: [] });
+});
 run('game_list_sorted_active', () => {
   const { call } = setup();
   const b = call('lsigame', '/lsi/game');

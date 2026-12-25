@@ -14,8 +14,8 @@ const NAMES = ['Ansel', 'Brisa', 'Cadoc', 'Delphi', 'Eamon', 'Faye', 'Garrick', 
 const CHAT_LINES = ['Welcome to the party!', 'Nice to see you!', 'Good luck on your quests!', 'Thanks!',
   'Let us take on a raid soon.', 'Great work today!', 'May your heart be your guiding key.',
   'I am grinding Lux this week.', 'Anyone up for Union Cross?', 'See you later!'];
-const DEFAULT_ON = ['support', 'ranking', 'party', 'chat', 'raid', 'relief'];
-const SURFACES = [...DEFAULT_ON, 'profile', 'cross'];
+const DEFAULT_ON = ['support', 'ranking', 'profile', 'party', 'chat', 'raid', 'relief'];
+const SURFACES = [...DEFAULT_ON, 'cross'];
 
 function on(surface, env = process.env) {
   const value = env.KHUX_BOTS;
