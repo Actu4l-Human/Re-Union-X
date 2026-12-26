@@ -292,7 +292,7 @@ function catalogPage(events = [], ctx = {}) {
     + cards.catalogHead({ title: 'Union Cross Catalog', ic: 'camp', side: `${parts.walletChip(ctx.wallet)}${list.length ? FILTER_BUTTON : ''}`, lines: [
       ['weekday', `Every Union Cross event of this server, ${cards.cyan('one schedule a week')} as in the original game: Union Cross plays the event of your Story week.`],
       ['pin', `${cards.val('Keep a past event')} here, ${cards.cyan('one at a time')}: Union Cross plays it until you remove it.`],
-      ['done', `Rooms are ${cards.val('solo')}: the Cross Coins you earn go to one balance, spent on the Cross Boards of the event.`]] })
+      ['done', `${cards.val('One generated companion')} joins your room. The Cross Coins you earn go to one balance, spent on the Cross Boards of the event.`]] })
     + tabs
     + (list.length ? `<div class="sum" id="sum"><span class="n1">${plural(list.length, 'event')}</span> · no filters</div><div id="none" class="none" style="display:none"></div>` : '')
     + `<script>${NI_JS}${BOARD_NC_JS}</script><div id="rows">${html || '<p class="n">No Union Cross event is served yet.</p>'}</div>`

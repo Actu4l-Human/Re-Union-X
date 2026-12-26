@@ -39,8 +39,10 @@ run('switch', () => {
   assert.strictEqual(bots.on('profile', {}), true);
   assert.strictEqual(bots.on('profile', { KHUX_BOTS: 'profile' }), true);
   assert.strictEqual(bots.on('relief', {}), true);
-  assert.strictEqual(bots.on('cross', { KHUX_BOTS: '1' }), false);
-  assert.strictEqual(bots.on('cross', { KHUX_BOTS: 'cross' }), true);
+  assert.strictEqual(bots.on('cross', {}), true);
+  assert.strictEqual(bots.on('cross', { KHUX_BOTS: '1' }), true);
+  assert.strictEqual(bots.on('cross', { KHUX_BOTS: '0' }), false);
+  assert.strictEqual(bots.on('cross', { KHUX_BOTS: 'support,ranking' }), false);
   assert.strictEqual(bots.on('relief', { KHUX_BOTS: 'unknown, relief ' }), true);
   assert.strictEqual(bots.on('unknown', { KHUX_BOTS: 'unknown, relief ' }), false);
 });

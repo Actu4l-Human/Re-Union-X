@@ -68,6 +68,8 @@ Your **Story** is your calendar: each Story period lasts several weeks, and Shop
 
 Re-Union X is a fan restoration that works **completely offline**: there are **no other players** and **nothing is sold**. Some rules of the original game had to change. Here they are in short; each topic has its own notice with every detail.
 
+Where the original showed other players, you meet **generated companions** (not original): shared Medals before a quest, parties and their chat, Lux rankings, raids and Union Cross. This server makes them up; they are not real players.
+
 ### 📅 Your Story is your calendar — one week of your period at a time
 
 How far you are in the **Story** decides which part of the original game (2016-2021) you are playing in. Each group of Story Quests matches a **period** of the original calendar, and a period usually lasts **several weeks**.
@@ -340,19 +342,21 @@ Two Special Attacks, "Blooming Shine +6" and "Invoked Flame +6", keep their anim
 
 **IMPORTANT** · 12/04
 
-**Union Cross** is back: the original events of 2017-2021, always **alone in the room**, no party play (not original).
+**Union Cross** is back: the original events of 2017-2021, with a **generated companion** in your room (not original).
 
 It opens after **Story Quest 24**. The event follows your **Story week**, open all day; keep one past event from the **Union Cross Catalog**.
 
 Cross Coins go to **one balance** that never expires (not original), spent on the **Cross Boards** of the event shown. Thanks to the **ReLux Team**.
 
-### Overview — original events, you alone in the room
+### Overview — original events, a generated companion
 
-**Union Cross** is back in **Quests**: the original events of 2017 to 2021 with their bosses, on their original maps, with their rewards and **Cross Coins**. There are no other players on this server, so you always play **alone in the room**, as a host did in the original when nobody joined.
+**Union Cross** is back in **Quests**: the original events of 2017 to 2021 with their bosses, on their original maps, with their rewards and **Cross Coins**. There are no other players on this server, so a **generated companion** joins your room (not original).
 
-### Rooms — you alone, a room server by ReLux
+### Rooms — you and a companion, a ReLux room server
 
-Tap **Begin**, then **Begin Now** under your deck: the room opens with you **alone in the room** and the battle starts. **Begin with Party** stays grey. Nobody else can join: this restoration has a single player, so party play, public matching and invitations are not available (not original). The original game never filled a room with computer players, and neither does this one.
+Tap **Begin**, then **Begin Now** under your deck: the room opens, a **generated companion** joins you (not original) and the battle starts. It is the leader of your party, one of its members when you lead it, or another generated player when you have no party. The companion follows you, fights the same enemies for half of your damage, and helps you up about five seconds after a knockout.
+
+Nobody else can join: this restoration has a single player, so party play, public matching and invitations are not available (not original). **Begin with Party** can be pressed when you are in a party, but it only shows a connection error: its waiting room is incomplete in our data.
 
 The room runs on a small **room server** inside this server, written by the **ReLux Team**: the game connects to it as it did to the original online service.
 
@@ -372,9 +376,9 @@ The **Union Cross Catalog** is (not original): it is an addition of this server,
 
 Keep **one past event**: the Union Cross panel then shows it, whatever your Story week, until you remove it. Keeping another one replaces it. A kept event follows its original week: on each weekday and hour the panel shows the banner and rooms it had then (its Expert rooms in their Bonus Time half hours). On the event page you can instead **keep one banner** of it (not original): the panel then shows only that banner and its rooms, every day and hour, so you can farm the medals its rooms drop (the page lists them per banner); keeping the whole event again replays its week.
 
-### Rewards — original stage rewards, MVP when alone
+### Rewards — original stage rewards, you are the MVP
 
-A clear pays the original rewards of its stage, once: the completion mission, the time missions you achieved, the enemy and chest drops, and, since you are alone, the **damage MVP** reward of the first rank and the **No Support Needed** reward, as the host of a room nobody joined got them. The support MVP is not paid: there was nobody to support.
+A clear pays the original rewards of its stage, once: the completion mission, the time missions you achieved, the enemy and chest drops, the **damage MVP** reward of the first rank and the **No Support Needed** reward, even when your companion helped you up (not original). The support MVP is not paid: your companion never needs help.
 
 A clear counts as a quest clear for the missions, and for the Union Cross missions: the Beginner «Complete Union Cross quest x 10» and, inside a party (**Other › Party**), the Weekly ones.
 
@@ -982,7 +986,7 @@ The **Total** login milestones stop at **Day 1,850**, as in the original game: t
 
 The **Lux Boost** button of the Home screen is back: press it and your party gets **5% more Lux for 60 minutes**. It can be used **once a day**; the button comes back after 12:00 a.m. (Pacific time). As in the original game you must be in a party, and the button cannot be used on the day you create (join) your party.
 
-On this server your party has only you, so the boost applies to your own Lux; the boosts of other members cannot stack (not original) (there are no other players). The extra 5% is added when the quest is cleared inside the 60 minutes, on top of a Lux Bonus Time.
+On this server the other members of your party are **generated companions**. They never press the button, so only your own boost counts and boosts cannot stack (not original). The extra 5% is added when the quest is cleared inside the 60 minutes, on top of a Lux Bonus Time.
 
 ## Events of 2016-2018
 
@@ -1152,9 +1156,11 @@ In the original game the hours were different and changed over the years: Bonus 
 
 The quest top shows the weekday AP; on Saturday and Sunday the yellow «Bonus Time: Raids cost 0 AP!» balloon shows that raid quests are free.
 
-### Playing alone — solo fights, bosses keep their damage
+### Playing alone — companions help, bosses keep their damage
 
-Raids are **solo for now**: no other player joins your fight, and nobody is simulated. Every raid can be won alone with its original HP, over several attempts.
+Raids are **solo for now**: no other player joins your fight. Every raid can be won alone with its original HP, over several attempts.
+
+**Generated companions** help (not original). After a fight you lose, they take **25%** of the HP of your boss, but never its last point. Once a day, after you defeat your own boss, the boss of a companion appears in the list with part of its HP already gone: a win pays like one of yours, but your boss level stays the same and no level rewards are given.
 
 A boss you do not defeat **keeps the damage** you dealt: it stays on the field with the HP it has left until you defeat it or its timer runs out and it escapes. The first fight costs 0 AP; each further attempt costs the AP shown.
 

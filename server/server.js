@@ -7407,7 +7407,7 @@ function crossCompanion() {
   const party = player.party;
   const index = party?.host || party?.members?.[0];
   const p = (index && botById(bots.BOT_BASE + index)) || botProfiles()[0];
-  return p ? { userId: p.userId, name: p.name } : null;
+  return p ? { userId: p.userId, name: p.name, look: p.userAvatar } : null;
 }
 
 function multi() {

@@ -774,14 +774,14 @@ for (const x of n.NOTICES) {
   check(c && /Tiers 2 to 7 have 400/.test(t) && !/Season complete» and no round/.test(t) && /This event is unavailable\.»/.test(t) && /Ranking, Tier Rewards and Coliseum Boards stay open/.test(t) && /Catalog says «Season complete»/.test(t), 'Coliseum notice: Tier sizes and the end-of-season wording');
   check(c && /ROUNDS UNLOCKED/.test(t) && /hundreds digit is \{rebuilt\}/.test(t) && !/to be fixed later/.test(t), 'Coliseum notice: the rebuilt hundreds digit of the one-turn banner is declared');
   check(c && !/no picture of it survives/.test(t) && /hand-made card \{not original\}/.test(t), 'Coliseum notice: hand-made card wording'); }
-// Union Cross Part 1 (I-056, plan 2026-12-04-union-cross-part1 Task 9): the IMPORTANT notice with solo rooms, original data and maps
+// Union Cross Part 1 (I-056, plan 2026-12-04-union-cross-part1 Task 9): the IMPORTANT notice with the companion's room, original data and maps
 // (ReLux Team), all day + rotation, the first event, Keep in the Game Catalog, the one Cross Coin balance {not original}, the stages
 // left out (counts from game_data/multi_report.json when present), the two copied map parts, the solo rewards; VIP now earnable
 {
   const fs = require('fs'), path = require('path');
   const u = n.NOTICES.find((x) => x.title === 'Union Cross'), t = u ? u.body.join(' ') : '';
   check(u && u.tag === 'IMPORTANT' && /^12\/0[0-9]$/.test(u.date), 'Union Cross: IMPORTANT notice');
-  check(/\*\*alone in the room\*\*/.test(t) && /nobody joined/.test(t) && /party play, public matching and invitations are not available \{not original\}/.test(t), 'Union Cross: solo rooms');
+  check(/a \*\*generated companion\*\* joins you \{not original\}/.test(t) && !/alone in the room/.test(t) && /party play, public matching and invitations are not available \{not original\}/.test(t), 'Union Cross: one generated companion, no party play');
   check(/ReLux Team/.test(t) && /room server/.test(t) && /original maps/.test(t) && /2021 worldwide data/.test(t), 'Union Cross: original data and maps, ReLux Team credit');
   check(/\*\*Story week\*\*/.test(t) && /time of day/.test(t) && /nearest/.test(t) && /\*\*open all day\*\* \{not original\}/.test(t), 'Union Cross: rotation and all day');
   let first = 'June 26, 2017';

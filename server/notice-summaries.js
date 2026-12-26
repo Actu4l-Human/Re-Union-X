@@ -28,7 +28,7 @@ const SUMMARY = {
     'Ticket Draws stay in the Shop; a few lost pictures are {rebuilt}. Thanks to the **ReLux Team**.',
   ],
   'Union Cross': [
-    '**Union Cross** is back: the original events of 2017-2021, always **alone in the room**, no party play {not original}.',
+    '**Union Cross** is back: the original events of 2017-2021, with a **generated companion** in your room {not original}.',
     'It opens after **Story Quest 24**. The event follows your **Story week**, open all day; keep one past event from the **Union Cross Catalog**.',
     'Cross Coins go to **one balance** that never expires {not original}, spent on the **Cross Boards** of the event shown. Thanks to the **ReLux Team**.',
   ],
@@ -104,7 +104,7 @@ const ONELINER = {
   'Raid Bosses': {
     'Overview': 'weekly bosses, levels reset monthly',
     'Raid AP and Bonus Time': 'weekdays cost AP, weekends 0 AP',
-    'Playing alone': 'solo fights, bosses keep their damage',
+    'Playing alone': 'companions help, bosses keep their damage',
     'Event raids of 2016-2018': 'older raid events, open all day',
     'Graphics': 'rebuilt bosses and list banners',
     'Moves and stats': 'borrowed moves, rebuilt HP and ATK',
@@ -135,11 +135,11 @@ const ONELINER = {
     'Thanks': 'ReLux Team',
   },
   'Union Cross': {
-    'Overview': 'original events, you alone in the room',
-    'Rooms': 'you alone, a room server by ReLux',
+    'Overview': 'original events, a generated companion',
+    'Rooms': 'you and a companion, a ReLux room server',
     'The event': 'from Story Quest 24, follows your Story week',
     'Union Cross Catalog': 'list every event, keep one past event',
-    'Rewards': 'original stage rewards, MVP when alone',
+    'Rewards': 'original stage rewards, you are the MVP',
     'Cross Coins': 'one balance that never expires',
     'Cross Boards': 'original costs, the shown event',
     'Stages': 'original maps; the missing ones left out',

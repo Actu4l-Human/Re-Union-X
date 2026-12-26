@@ -1,9 +1,9 @@
-// Union Cross clear rewards (I-056, plan 2026-12-04-union-cross-part1 Task 5): what one clear of a multiStage pays to a player
-// alone in the room. Origin: the ReLux Team's multiClearCoins (donated and authorized for reuse; the multiStage / multiTimemission
+// Union Cross clear rewards (I-056, plan 2026-12-04-union-cross-part1 Task 5): what one clear of a multiStage pays to the player,
+// with or without a companion in the room. Origin: the ReLux Team's multiClearCoins (donated and authorized for reuse; the multiStage / multiTimemission
 // field reading is theirs), reduced to the rulings of the plan:
 // - completion mission (clearmission*), the time missions done (rows of the room's timeMissionIds the client reported);
-// - damage MVP rank 1 (damagemvp*[0]: alone, the player dealt all the damage);
-// - «No Support Needed» (nohelpmvp*): nobody was rescued; the support MVP (helpmvp*) is not paid, there was nobody to support.
+// - damage MVP rank 1 (damagemvp*[0]: the companion deals half of the player's damage, cross-companion.js);
+// - «No Support Needed» (nohelpmvp*), even after the companion's support; the support MVP (helpmvp*) is not paid, the companion needs none.
 // Cross Coins (type 32) are summed into `coins` (one balance, player.multiPoint); every other prize is an item with its skill
 // (as the first-clear medals of I-392).
 'use strict';

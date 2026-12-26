@@ -71,7 +71,7 @@ function talkIdsOf(known, talkStart, unlocked) {
 //        schedule () -> {events, first} | null (game_data/multi_events.json), storyDay () -> 'YYYY-MM-DD' (Story week),
 //        keptKey () -> eventKey | null (player.multiKept), keptBanner? () -> bannerKey | null (player.multiKeptBanner), endTime () -> the Story week's end (server clock),
 //        stageTreasures (multiStageId) -> userTreasures, rnd? () -> [0,1), startPhoton? (port, log, address),
-//        companion? () -> {userId, name} | null,
+//        companion? () -> {userId, name, look} | null (the partner of the next room),
 //        boards? () -> game_data/multi_boards.json | null (talkStart), realNow? () -> the real moment (ms, UTC) }
 function makeMulti(ctx) {
   let photon;

@@ -413,7 +413,7 @@ function eventHoleLines(f) {
 function luxBoostLines() {
   return ['## Lux Boost',
     'The **Lux Boost** button of the Home screen is back: press it and your party gets **5% more Lux for 60 minutes**. It can be used **once a day**; the button comes back after 12:00 a.m. (Pacific time). As in the original game you must be in a party, and the button cannot be used on the day you create (join) your party.',
-    'On this server your party has only you, so the boost applies to your own Lux; the boosts of other members cannot stack {not original} (there are no other players). The extra 5% is added when the quest is cleared inside the 60 minutes, on top of a Lux Bonus Time.'];
+    'On this server the other members of your party are **generated companions**. They never press the button, so only your own boost counts and boosts cannot stack {not original}. The extra 5% is added when the quest is cleared inside the 60 minutes, on top of a Lux Bonus Time.'];
 }
 // Events Part 4 Task 6: the census types of the challenge events, and the quiz board plan (sources of the boards)
 const CHALLENGE_TYPES = ['EQ', 'KEY', 'QUIZ'];
@@ -671,6 +671,7 @@ const DIFFERENCES_BODY = [
 // split into one card per topic. The long list of reconstructed details stays in «Differences in detail».
 const RULES_NOTICE = { date: '11/13', tag: 'READ FIRST', title: 'Differences from the original game', pinned: 1,
   body: ['Re-Union X is a fan restoration that works **completely offline**: there are **no other players** and **nothing is sold**. Some rules of the original game had to change. Here they are in short; each topic has its own notice with every detail.',
+    'Where the original showed other players, you meet **generated companions** {not original}: shared Medals before a quest, parties and their chat, Lux rankings, raids and Union Cross. This server makes them up; they are not real players.',
     '## 📅 Your Story is your calendar',
     'How far you are in the **Story** decides which part of the original game (2016-2021) you are playing in. Each group of Story Quests matches a **period** of the original calendar, and a period usually lasts **several weeks**.',
     'The **Shop**, **Raids**, **Events** and **Special Quests** show **one week of your period at a time**: what the original game offered in that week.',
@@ -942,7 +943,8 @@ const RAW_NOTICES = [
       'In the original game the hours were different and changed over the years: Bonus Time came four times a day (raid quests at 0 AP or less, double Lux), the Daily Raid Events and the Japanese monthly 30-minute raids opened only in their daily windows, and some weekly raids only in the Bonus Time hours. The original notices behind a raid\'s **Details** button show those hours and costs as they were, with a note that the rule above applies here. Each boss keeps its own level rules (a daily raid boss still starts again at LV 1 every Pacific day).',
       'The quest top shows the weekday AP; on Saturday and Sunday the yellow «Bonus Time: Raids cost 0 AP!» balloon shows that raid quests are free.',
       '## Playing alone',
-      'Raids are **solo for now**: no other player joins your fight, and nobody is simulated. Every raid can be won alone with its original HP, over several attempts.',
+      'Raids are **solo for now**: no other player joins your fight. Every raid can be won alone with its original HP, over several attempts.',
+      '**Generated companions** help {not original}. After a fight you lose, they take **25%** of the HP of your boss, but never its last point. Once a day, after you defeat your own boss, the boss of a companion appears in the list with part of its HP already gone: a win pays like one of yours, but your boss level stays the same and no level rewards are given.',
       'A boss you do not defeat **keeps the damage** you dealt: it stays on the field with the HP it has left until you defeat it or its timer runs out and it escapes. The first fight costs 0 AP; each further attempt costs the AP shown.',
       'Weak points you break stay down for **3 minutes** from the end of your latest fight, then come back with **half of their HP** ({rebuilt}: the sources only say weak points came back with part of their HP).',
       'Each Raid Boss you defeat counts for the Daily, Weekly and Beginner raid missions.',
@@ -1098,12 +1100,13 @@ const RAW_NOTICES = [
       '## Thanks',
       'The PvP weeks, their prizes and stage rows come from the **ReLux Team**, who shared their data with their permission: thank you.'] },
   // Union Cross Part 1 (04-12, I-056): spec docs/superpowers/specs/2026-12-04-union-cross-part1-design.md, notes docs/notes/union_cross.md;
-  // solo rooms (photon.js + multi.js, ReLux Team), Story-week rotation open all day (multi-schedule.js), Union Cross Catalog + Keep
+  // rooms (photon.js + multi.js, ReLux Team) with one companion (cross-companion.js), Story-week rotation open all day (multi-schedule.js), Union Cross Catalog + Keep
   // (multi-pages.js), solo clear rewards (multi-rewards.js), one Cross Coin balance (user 04-12), stage counts from multi_report.json
   { date: '12/04', tag: 'IMPORTANT', title: 'Union Cross',
-    body: ['**Union Cross** is back in **Quests**: the original events of 2017 to 2021 with their bosses, on their original maps, with their rewards and **Cross Coins**. There are no other players on this server, so you always play **alone in the room**, as a host did in the original when nobody joined.',
+    body: ['**Union Cross** is back in **Quests**: the original events of 2017 to 2021 with their bosses, on their original maps, with their rewards and **Cross Coins**. There are no other players on this server, so a **generated companion** joins your room {not original}.',
       '## Rooms',
-      'Tap **Begin**, then **Begin Now** under your deck: the room opens with you **alone in the room** and the battle starts. **Begin with Party** stays grey. Nobody else can join: this restoration has a single player, so party play, public matching and invitations are not available {not original}. The original game never filled a room with computer players, and neither does this one.',
+      'Tap **Begin**, then **Begin Now** under your deck: the room opens, a **generated companion** joins you {not original} and the battle starts. It is the leader of your party, one of its members when you lead it, or another generated player when you have no party. The companion follows you, fights the same enemies for half of your damage, and helps you up about five seconds after a knockout.',
+      'Nobody else can join: this restoration has a single player, so party play, public matching and invitations are not available {not original}. **Begin with Party** can be pressed when you are in a party, but it only shows a connection error: its waiting room is incomplete in our data.',
       'The room runs on a small **room server** inside this server, written by the **ReLux Team**: the game connects to it as it did to the original online service.',
       'Union Cross quests cost **0 AP**, as in the original data.',
       '## The event',
@@ -1114,7 +1117,7 @@ const RAW_NOTICES = [
       'The **Union Cross Catalog** is {not original}: it is an addition of this server, like the other catalogs. Open it from the **Game Catalog** banner, the first of the Events tab (its **Details**, then **Union Cross Catalog**), or with **Details** on the Union Cross panel. It lists every event with its original banner, dates and your **Cross Board** progress, **one card per event**: an event that changed its banner during the day (its **Expert** «Beat the Challenge Boss» banner in the Bonus Time half hours, or one banner a day in 2017) has one card, and its page shows every banner. The year tabs and **Filters** find events by name, board, date, state and Cross Boards.',
       'Keep **one past event**: the Union Cross panel then shows it, whatever your Story week, until you remove it. Keeping another one replaces it. A kept event follows its original week: on each weekday and hour the panel shows the banner and rooms it had then (its Expert rooms in their Bonus Time half hours). On the event page you can instead **keep one banner** of it {not original}: the panel then shows only that banner and its rooms, every day and hour, so you can farm the medals its rooms drop (the page lists them per banner); keeping the whole event again replays its week.',
       '## Rewards',
-      'A clear pays the original rewards of its stage, once: the completion mission, the time missions you achieved, the enemy and chest drops, and, since you are alone, the **damage MVP** reward of the first rank and the **No Support Needed** reward, as the host of a room nobody joined got them. The support MVP is not paid: there was nobody to support.',
+      'A clear pays the original rewards of its stage, once: the completion mission, the time missions you achieved, the enemy and chest drops, the **damage MVP** reward of the first rank and the **No Support Needed** reward, even when your companion helped you up {not original}. The support MVP is not paid: your companion never needs help.',
       'A clear counts as a quest clear for the missions, and for the Union Cross missions: the Beginner «Complete Union Cross quest x 10» and, inside a party (**Other › Party**), the Weekly ones.',
       '## Cross Coins',
       'The **Cross Coins** of every event go to **one balance** that never expires {not original}. In the original each event had coins of its own, spent on its own Cross Boards during that event only.',

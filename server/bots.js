@@ -14,14 +14,12 @@ const NAMES = ['Ansel', 'Brisa', 'Cadoc', 'Delphi', 'Eamon', 'Faye', 'Garrick', 
 const CHAT_LINES = ['Welcome to the party!', 'Nice to see you!', 'Good luck on your quests!', 'Thanks!',
   'Let us take on a raid soon.', 'Great work today!', 'May your heart be your guiding key.',
   'I am grinding Lux this week.', 'Anyone up for Union Cross?', 'See you later!'];
-const DEFAULT_ON = ['support', 'ranking', 'profile', 'party', 'chat', 'raid', 'relief'];
-const SURFACES = [...DEFAULT_ON, 'cross'];
+const SURFACES = ['support', 'ranking', 'profile', 'party', 'chat', 'raid', 'relief', 'cross'];
 
 function on(surface, env = process.env) {
   const value = env.KHUX_BOTS;
-  if (value === '0') return false;
-  if (!value || value === '1') return DEFAULT_ON.includes(surface);
-  return SURFACES.includes(surface) && value.split(',').some((s) => s.trim() === surface);
+  if (value === '0' || !SURFACES.includes(surface)) return false;
+  return !value || value === '1' || value.split(',').some((s) => s.trim() === surface);
 }
 
 function isBot(userId) {

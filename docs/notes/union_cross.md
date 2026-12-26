@@ -390,10 +390,61 @@ Decoded JoinGame properties:
 - `248` room: `250` array; `255`, `T9fo` numbers; `ubct`, `Kf2K`, `YinI` booleans; `uT8e` string; `5XsE`, `zA3m` objects.
 - `249` player: `m7Tm`, `QPEA`, `Qt1D` objects; `LL4A` boolean.
 
-Code 3 carries movement, not medal attacks. The first four 32-bit values in its 20-byte body are the position and destination in units of 1/256. Do not replay arbitrary events as a second player.
+Code 3 carries movement, not medal attacks. The first four 32-bit values in its 20-byte body are the position and destination in units of 1/256.
 
-**Companion test (X1): failed.** Cross stays off by default. The first version sent two Join events at operation 226 but copied the local player’s `Qt1D`. The client ignores a partner with its own user ID. The experimental `cross` option now picks a roster member at room creation and sends a distinct 64-bit user ID and name. The client looks up `JT8W` field state by user ID, not Photon actor number.
+## Companion
 
-On ReunionX_64GB, «Begin Now» reached battle. Neither an immediate Join nor a Join at the first `JT8W1` update produced a visible second player. Sending a partner field state and following one movement update behind also failed the visibility check. The server now sends only the experimental Join. It does not replay movement or field state. The final test exited through `/multi/retire`, not `/multi/clear`. No companion attack or co-op result is verified.
+The bot surface `cross` puts one generated player in the room: the leader of your party, else a party member, else the first bot
+of the roster. The 4.3.1 client has the whole co-op. It draws a partner, walks it and plays its attacks from the records the
+partner's own client sends. `photon.js` handles the protocol and `cross-companion.js` writes those records from the player's own.
 
-«Begin with Party» was available after joining a party. Two attempts stopped after JoinGame and before `/multi/start`. The game server logged two Join events on the first run and one on the second. Android recorded a rendering-thread crash for each game process. Both runs used the modified server, so this does not isolate the cause. Use «Begin Now» for solo play.
+**The actor list must be a typed array.** Until 25-12-2026 the server sent parameter 252 (the actors in the room) as Photon type
+`0x6e`. The client has no decoder for it: it skips no bytes and loses the parameters that follow, among them 254 (the actor
+number). No Join was readable, so no partner ever appeared, whatever its records said. The server now sends `0x79`, a 16-bit
+count and the element type `0x69`.
+
+| Record | Content | What the companion sends |
+| --- | --- | --- |
+| `Qt1D` | user ID, name, pet flag | its own ID and name, no pet; the client ignores a partner with the player's ID |
+| `QPEA` | avatar parts, Keyblade in hand | its own look, the player's Keyblade |
+| `JT8W<user ID>` | state, enemy, area, position, destination | the player's state and enemy, its own position |
+| event 3 | walk | a walk after the player that stops 100 units short |
+| `CGSB<base64 of user ID and enemy>` | damage total, attack ID | half the player's damage, attack 1 |
+| `vv54<user ID>` | total damage | half the player's, so that the player stays the damage MVP |
+| `tHgM<base64 of helper ID and player ID>` | knockout number, supports given for it | the knockout number twice with helper ID 0, five seconds after the player goes down |
+
+- **Attack 1, never 0.** The client plays an attack ID that is in no `burst` row as a Keyblade swing. The served table has an empty
+  row 0, so the client takes 0 for a Medal, plays no animation and waits for its end: the enemy turn never comes.
+- **The companion enters each area on the player's position**, the only one known to be walkable. Placed at a fixed distance it
+  could land inside a wall, and it could not leave it.
+- **Support.** `tLFJ<user ID>` holds the player's knockout number and flags (2 means down). The client waits about 30 seconds for a
+  partner, then opens its Continue window. The player gets up when the supports for that knockout reach the knockout number.
+- **The helper ID is 0, never the companion's.** For a helper in the room the client plays burst effect 15031
+  (`lwf/burst/effect/eff_15031/eff_15031.lwf`). It does not load from our resources and the client crashes: a null pointer at
+  `0x9fe9fc`, reached from the support handler `0xf2d63c` (crash dump of 25-12-2026). For an ID that belongs to nobody in the room
+  the client counts the support and skips the effect.
+- **The walk is reported only while a finger is on the screen** for at least one frame. `adb shell input tap` is shorter: the player
+  walks, no event 3 is sent and the companion stays behind. Use `input swipe` with the same start and end for 120 ms in bench scripts.
+- **Rewards stay the solo ones**: damage MVP rank 1 and «No Support Needed», even when the companion helped the player up.
+
+**Status on 25-12-2026: `cross` is on by default.** `KHUX_BOTS=0` turns every companion off; a list (`KHUX_BOTS=support,party`) keeps
+only the named ones. With `KHUX_PHOTON_PCHG=0` rooms stay solo, because the companion acts only through the property events.
+
+On ReunionX_64GB three quests ran from `/multi/create` to `/multi/clear` with the companion in the room: stage 17032303 with the
+enemies' attack at ten times the normal value (`KHUX_BENCH_ENEMY_ATK=10`), then stages 17032301 and 17032300 on the default settings.
+The player was knocked out 24, 16 and 24 times and got up every time, about five seconds later. The first results screen listed both
+players with 66.6 % and 33.3 % of the damage. Play Again opened the next room and started it with the companion. A companion with the
+other gender's avatar parts is drawn correctly. The logs have no `/system/errorlog` and no DISCONNECT with flags 2.
+
+## Begin with Party
+
+The button is enabled when `userParty.isJoin` is set and the party has two members, so joining a bot party enables it. Its lobby
+crashes the client, with or without a companion. `PartyMatchingRoom` looks for `Button_LockStart` under `HostButton`, then for
+`Txt_LockStart` inside it. The first lookup returns null and the second one crashes: three crash dumps stop at the same
+instruction with the same name in hand. The lobby layout we serve (`StartDeckMulti_PartyMatching_Base.json`) therefore has no
+`Button_LockStart`.
+
+The server cannot supply a widget, so it refuses the room before the lobby opens: `JoinRandomGame` (225) with a party ID (`T9fo`)
+gets a DISCONNECT, which the client treats as a connection error. To make the button work, graft the widget into the layout
+(`graft=Button_LockStart` in `jp_coco_layouts.txt`, see [risorse_layout](risorse_layout.md#jp-originali); it needs the JP 4.3.1 data)
+and build the resources again. Then remove the guard on operation 225 in `photon.js`.

@@ -54,16 +54,27 @@ run('off', () => {
 });
 run('cross_uses_the_current_roster', () => {
   const [first, second] = t.botProfiles();
-  assert.strictEqual(t.crossCompanion(), null);
-  process.env.KHUX_BOTS = 'cross';
   try {
-    assert.deepStrictEqual(t.crossCompanion(), { userId: first.userId, name: first.name });
+    assert.deepStrictEqual(t.crossCompanion(), { userId: first.userId, name: first.name, look: first.userAvatar });
     t.player.party = { members: [second.index] };
-    assert.deepStrictEqual(t.crossCompanion(), { userId: second.userId, name: second.name });
+    assert.deepStrictEqual(t.crossCompanion(), { userId: second.userId, name: second.name, look: second.userAvatar });
+    process.env.KHUX_BOTS = '0';
+    assert.strictEqual(t.crossCompanion(), null);
   } finally {
     delete t.player.party;
     delete process.env.KHUX_BOTS;
   }
+});
+// JoinGame dresses the companion while the room opens: a look it cannot read would keep every room closed
+run('every_bot_can_join_a_cross_room', () => {
+  const { createCompanion } = require('./cross-companion');
+  const record = (size) => { const b = Buffer.alloc(8 + size); b.writeUInt32LE(size, 4); return { bytes: b.toString('hex') }; };
+  const client = { Qt1D: record(42), QPEA: record(48), LL4A: false };
+  for (const p of t.botProfiles()) {
+    t.player.party = { members: [p.index] };
+    assert.ok(createCompanion(t.crossCompanion(), client), p.name);
+  }
+  delete t.player.party;
 });
 run('selected_profile', () => {
   t.player.lux = 1000000;
@@ -92,13 +103,8 @@ run('party_integration', () => {
   assert.strictEqual(t.player.chat.messages[0].userId, 200002);
   assert.strictEqual(t.player.chat.messages[0].messageData, 'Welcome to the party!');
   const members = request('/party/member/list').partyUserList;
-  process.env.KHUX_BOTS = 'cross';
-  try {
-    const leader = partyList[0].partyLeader;
-    assert.deepStrictEqual(t.crossCompanion(), { userId: leader.supportUserId, name: leader.userName });
-    process.env.KHUX_BOTS = '0';
-    assert.strictEqual(t.crossCompanion(), null);
-  } finally { delete process.env.KHUX_BOTS; }
+  const leader = partyList[0].partyLeader;
+  assert.deepStrictEqual(t.crossCompanion(), { userId: leader.supportUserId, name: leader.userName, look: leader.userAvatar });
   assert.ok(members.some((m) => m.supportUserId === t.botReply(2).userId));
   assert.strictEqual(request('/ranking/lux').luxRanking.rankingDatas[12].userData.user.userId, 1);
   request('/party/leave');
