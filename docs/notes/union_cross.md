@@ -458,7 +458,8 @@ damage and each companion with 14.2 %. Whenever the player stood still for 2.5 s
 
 ## Begin with Party
 
-The button is enabled when `userParty.isJoin` is set and the party has two members, so joining a bot party enables it. Its lobby
+The button is enabled when `userParty.isJoin` is set and the party has two members, so joining a bot party enables it. In the official
+version a party has only the player (`memberCount` 1): the button stays grey and nobody gets this far (emulator, 26-12-2026). Its lobby
 crashes the client, with or without a companion. `PartyMatchingRoom` looks for `Button_LockStart` under `HostButton`, then for
 `Txt_LockStart` inside it. The first lookup returns null and the second one crashes: three crash dumps stop at the same
 instruction with the same name in hand. The lobby layout we serve (`StartDeckMulti_PartyMatching_Base.json`) therefore has no
