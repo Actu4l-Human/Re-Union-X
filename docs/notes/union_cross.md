@@ -394,9 +394,10 @@ Code 3 carries movement, not medal attacks. The first four 32-bit values in its 
 
 ## Companion
 
-The bot surface `cross` puts one generated player in the room: the leader of your party, else a party member, else the first bot
-of the roster. The 4.3.1 client has the whole co-op. It draws a partner, walks it and plays its attacks from the records the
-partner's own client sends. `photon.js` handles the protocol and `cross-companion.js` writes those records from the player's own.
+The bot surface `cross` puts generated players in the room, as many as the player chose on the options page (`options.js`, 0 to 5,
+1 by default): the members of your party, its leader first, then the bots of the day. The 4.3.1 client has the whole co-op. It
+draws a partner, walks it and plays its attacks from the records the partner's own client sends. `photon.js` handles the protocol
+and seats them as actors 2 to 6. `cross-companion.js` writes their records from the player's own.
 
 **The actor list must be a typed array.** Until 25-12-2026 the server sent parameter 252 (the actors in the room) as Photon type
 `0x6e`. The client has no decoder for it: it skips no bytes and loses the parameters that follow, among them 254 (the actor

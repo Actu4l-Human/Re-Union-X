@@ -744,6 +744,11 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   not reset progress or pay the first reward again.
 - Bot profiles open from the Lux ranking by default. The client also requests `GET /board/user/follow` (211),
   which needs `boardUsers: []` even when the player follows nobody.
+- **Options page** (`options.js`, `GET /web/options`, opened from the Options row of Other > Notices): how many generated players each
+  surface gets. `cross` 0 to 5 (1 by default), `raid` 0 to 3, `support` 0 to 5, and `relief`, `party` and `ranking` on or off. A choice
+  is sent at once (`POST /web/options/<id>/<value>`) and kept in the save as `player.serverOptions`, so every save has its own.
+  `KHUX_BOTS` still wins: a surface the server was started without is not shown. To add an option, add a row to `OPTIONS` and read it
+  with `botCount(id)` in `server.js`.
 - **Single-player party** (15-10, tried): schemas worked out offline (agent, `D:\Progetto_Restauro_KH_UX\tmp\party_re\`
   REPORT.md). Create Party = `POST /party/create` (79) `{name, message, playStyle,
   agreeType}` -> `{userParty, party, firstReward int}`; `player.party` in the save. With `partyId` != 0 the chain

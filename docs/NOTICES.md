@@ -70,6 +70,8 @@ Re-Union X is a fan restoration that works **completely offline**: there are **n
 
 Where the original showed other players, you meet **generated companions** (not original): shared Medals before a quest, parties and their chat, Lux rankings, raids and Union Cross. This server makes them up; they are not real players.
 
+In the game, choose how many you meet under **Other › Notices › Options**.
+
 ### 📅 Your Story is your calendar — one week of your period at a time
 
 How far you are in the **Story** decides which part of the original game (2016-2021) you are playing in. Each group of Story Quests matches a **period** of the original calendar, and a period usually lasts **several weeks**.
@@ -132,7 +134,7 @@ Draw rates that the original game never published are (rebuilt): each banner's D
 
 VIP is no longer a paid pass: complete **all the Weekly Missions** of a week to get it for the rest of that week and the whole next one.
 
-The Weekly Missions are **party missions**: create a party (**Other › Party**), where you are the only member. With Union Cross back, all of them can be completed.
+The Weekly Missions are **party missions**: create or join a party (**Other › Party**), where the other members are generated. With Union Cross back, all of them can be completed.
 
 Originally they counted the whole party (up to 30 players); here the goals are for one player (not original): **1 / 5 / 15 Raid Bosses**, **4 / 8 / 16 Union Cross quests**, **0.5 / 5 / 10 / 30 million Lux** a week.
 
@@ -342,19 +344,19 @@ Two Special Attacks, "Blooming Shine +6" and "Invoked Flame +6", keep their anim
 
 **IMPORTANT** · 12/04
 
-**Union Cross** is back: the original events of 2017-2021, with a **generated companion** in your room (not original).
+**Union Cross** is back: the original events of 2017-2021, with **generated companions** in your room (not original).
 
 It opens after **Story Quest 24**. The event follows your **Story week**, open all day; keep one past event from the **Union Cross Catalog**.
 
 Cross Coins go to **one balance** that never expires (not original), spent on the **Cross Boards** of the event shown. Thanks to the **ReLux Team**.
 
-### Overview — original events, a generated companion
+### Overview — original events, generated companions
 
-**Union Cross** is back in **Quests**: the original events of 2017 to 2021 with their bosses, on their original maps, with their rewards and **Cross Coins**. There are no other players on this server, so a **generated companion** joins your room (not original).
+**Union Cross** is back in **Quests**: the original events of 2017 to 2021 with their bosses, on their original maps, with their rewards and **Cross Coins**. There are no other players on this server, so **generated companions** join your room (not original).
 
-### Rooms — you and a companion, a ReLux room server
+### Rooms — up to five companions, a ReLux room server
 
-Tap **Begin**, then **Begin Now** under your deck: the room opens, a **generated companion** joins you (not original) and the battle starts. It is the leader of your party, one of its members when you lead it, or another generated player when you have no party. The companion follows you, fights the same enemies for half of your damage, and helps you up about five seconds after a knockout.
+Tap **Begin**, then **Begin Now** under your deck: the room opens, **generated companions** join you (not original) and the battle starts. One comes along, unless you choose another number, from none to five, under **Other › Notices › Options**. The members of your party come first, then other generated players, who change every day. They follow you, each fights the same enemies for half of your damage, and they help you up about five seconds after a knockout.
 
 Nobody else can join: this restoration has a single player, so party play, public matching and invitations are not available (not original). **Begin with Party** can be pressed when you are in a party, but it only shows a connection error: its waiting room is incomplete in our data.
 
@@ -378,7 +380,7 @@ Keep **one past event**: the Union Cross panel then shows it, whatever your Stor
 
 ### Rewards — original stage rewards, you are the MVP
 
-A clear pays the original rewards of its stage, once: the completion mission, the time missions you achieved, the enemy and chest drops, the **damage MVP** reward of the first rank and the **No Support Needed** reward, even when your companion helped you up (not original). The support MVP is not paid: your companion never needs help.
+A clear pays the original rewards of its stage, once: the completion mission, the time missions you achieved, the enemy and chest drops, the **damage MVP** reward of the first rank and the **No Support Needed** reward, even when your companions helped you up (not original). The support MVP is not paid: your companions never need help.
 
 A clear counts as a quest clear for the missions, and for the Union Cross missions: the Beginner «Complete Union Cross quest x 10» and, inside a party (**Other › Party**), the Weekly ones.
 
@@ -1160,7 +1162,7 @@ The quest top shows the weekday AP; on Saturday and Sunday the yellow «Bonus Ti
 
 Raids are **solo for now**: no other player joins your fight. Every raid can be won alone with its original HP, over several attempts.
 
-**Generated companions** help (not original). After a fight you lose, they take **25%** of the HP of your boss, but never its last point. Once a day, after you defeat your own boss, the boss of a companion appears in the list with part of its HP already gone: a win pays like one of yours, but your boss level stays the same and no level rewards are given.
+**Generated companions** help (not original). After a fight you lose, up to three of them take **25%** of the HP of your boss together, but never its last point; fewer helpers take less. Once a day, after you defeat your own boss, the boss of a companion appears in the list with part of its HP already gone: a win pays like one of yours, but your boss level stays the same and no level rewards are given.
 
 A boss you do not defeat **keeps the damage** you dealt: it stays on the field with the HP it has left until you defeat it or its timer runs out and it escapes. The first fight costs 0 AP; each further attempt costs the AP shown.
 
@@ -1810,7 +1812,7 @@ Open the **scroll** under your avatar on the home screen to see your Beginner, D
 
 Daily Missions reset every day, Weekly Missions every Monday and Limited Missions with their campaign: the time left is shown on each tab.
 
-**Weekly Missions are party missions**, as in the original: create or join a party (**Other › Party**) to take them on. Here you are your party's only member, so the party total is your own progress from when you create or join the party. Each pays 100 Jewels once per week (reset every Monday at 08:00 UTC). The Weekly VIP needs all of them, the Union Cross ones included.
+**Weekly Missions are party missions**, as in the original: create or join a party (**Other › Party**) to take them on. Here the other members of your party are generated and add nothing, so the party total is your own progress from when you create or join the party. Each pays 100 Jewels once per week (reset every Monday at 08:00 UTC). The Weekly VIP needs all of them, the Union Cross ones included.
 
 Limited campaigns come back in turn. A campaign that gives a Medal joins the rotation only once your Story reaches the date it ran in the original game (for example the "Defeat 100 enemies!" campaign with SN++ - FF7R Aerith, April 2020).
 

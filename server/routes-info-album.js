@@ -672,6 +672,7 @@ const DIFFERENCES_BODY = [
 const RULES_NOTICE = { date: '11/13', tag: 'READ FIRST', title: 'Differences from the original game', pinned: 1,
   body: ['Re-Union X is a fan restoration that works **completely offline**: there are **no other players** and **nothing is sold**. Some rules of the original game had to change. Here they are in short; each topic has its own notice with every detail.',
     'Where the original showed other players, you meet **generated companions** {not original}: shared Medals before a quest, parties and their chat, Lux rankings, raids and Union Cross. This server makes them up; they are not real players.',
+    'In the game, choose how many you meet under **Other › Notices › Options**.',
     '## 📅 Your Story is your calendar',
     'How far you are in the **Story** decides which part of the original game (2016-2021) you are playing in. Each group of Story Quests matches a **period** of the original calendar, and a period usually lasts **several weeks**.',
     'The **Shop**, **Raids**, **Events** and **Special Quests** show **one week of your period at a time**: what the original game offered in that week.',
@@ -703,7 +704,7 @@ const RULES_NOTICE = { date: '11/13', tag: 'READ FIRST', title: 'Differences fro
     'Draw rates that the original game never published are {rebuilt}: each banner\'s Details say so.',
     '## 👑 VIP',
     'VIP is no longer a paid pass: complete **all the Weekly Missions** of a week to get it for the rest of that week and the whole next one.',
-    'The Weekly Missions are **party missions**: create a party (**Other › Party**), where you are the only member. With Union Cross back, all of them can be completed.',
+    'The Weekly Missions are **party missions**: create or join a party (**Other › Party**), where the other members are generated. With Union Cross back, all of them can be completed.',
     'Originally they counted the whole party (up to 30 players); here the goals are for one player {not original}: **1 / 5 / 15 Raid Bosses**, **4 / 8 / 16 Union Cross quests**, **0.5 / 5 / 10 / 30 million Lux** a week.',
     '## 🎁 Nothing is lost',
     'Campaign rewards start when your Story reaches them and **never end**.',
@@ -944,7 +945,7 @@ const RAW_NOTICES = [
       'The quest top shows the weekday AP; on Saturday and Sunday the yellow «Bonus Time: Raids cost 0 AP!» balloon shows that raid quests are free.',
       '## Playing alone',
       'Raids are **solo for now**: no other player joins your fight. Every raid can be won alone with its original HP, over several attempts.',
-      '**Generated companions** help {not original}. After a fight you lose, they take **25%** of the HP of your boss, but never its last point. Once a day, after you defeat your own boss, the boss of a companion appears in the list with part of its HP already gone: a win pays like one of yours, but your boss level stays the same and no level rewards are given.',
+      '**Generated companions** help {not original}. After a fight you lose, up to three of them take **25%** of the HP of your boss together, but never its last point; fewer helpers take less. Once a day, after you defeat your own boss, the boss of a companion appears in the list with part of its HP already gone: a win pays like one of yours, but your boss level stays the same and no level rewards are given.',
       'A boss you do not defeat **keeps the damage** you dealt: it stays on the field with the HP it has left until you defeat it or its timer runs out and it escapes. The first fight costs 0 AP; each further attempt costs the AP shown.',
       'Weak points you break stay down for **3 minutes** from the end of your latest fight, then come back with **half of their HP** ({rebuilt}: the sources only say weak points came back with part of their HP).',
       'Each Raid Boss you defeat counts for the Daily, Weekly and Beginner raid missions.',
@@ -1100,12 +1101,12 @@ const RAW_NOTICES = [
       '## Thanks',
       'The PvP weeks, their prizes and stage rows come from the **ReLux Team**, who shared their data with their permission: thank you.'] },
   // Union Cross Part 1 (04-12, I-056): spec docs/superpowers/specs/2026-12-04-union-cross-part1-design.md, notes docs/notes/union_cross.md;
-  // rooms (photon.js + multi.js, ReLux Team) with one companion (cross-companion.js), Story-week rotation open all day (multi-schedule.js), Union Cross Catalog + Keep
+  // rooms (photon.js + multi.js, ReLux Team) with up to five companions (cross-companion.js), Story-week rotation open all day (multi-schedule.js), Union Cross Catalog + Keep
   // (multi-pages.js), solo clear rewards (multi-rewards.js), one Cross Coin balance (user 04-12), stage counts from multi_report.json
   { date: '12/04', tag: 'IMPORTANT', title: 'Union Cross',
-    body: ['**Union Cross** is back in **Quests**: the original events of 2017 to 2021 with their bosses, on their original maps, with their rewards and **Cross Coins**. There are no other players on this server, so a **generated companion** joins your room {not original}.',
+    body: ['**Union Cross** is back in **Quests**: the original events of 2017 to 2021 with their bosses, on their original maps, with their rewards and **Cross Coins**. There are no other players on this server, so **generated companions** join your room {not original}.',
       '## Rooms',
-      'Tap **Begin**, then **Begin Now** under your deck: the room opens, a **generated companion** joins you {not original} and the battle starts. It is the leader of your party, one of its members when you lead it, or another generated player when you have no party. The companion follows you, fights the same enemies for half of your damage, and helps you up about five seconds after a knockout.',
+      'Tap **Begin**, then **Begin Now** under your deck: the room opens, **generated companions** join you {not original} and the battle starts. One comes along, unless you choose another number, from none to five, under **Other › Notices › Options**. The members of your party come first, then other generated players, who change every day. They follow you, each fights the same enemies for half of your damage, and they help you up about five seconds after a knockout.',
       'Nobody else can join: this restoration has a single player, so party play, public matching and invitations are not available {not original}. **Begin with Party** can be pressed when you are in a party, but it only shows a connection error: its waiting room is incomplete in our data.',
       'The room runs on a small **room server** inside this server, written by the **ReLux Team**: the game connects to it as it did to the original online service.',
       'Union Cross quests cost **0 AP**, as in the original data.',
@@ -1117,7 +1118,7 @@ const RAW_NOTICES = [
       'The **Union Cross Catalog** is {not original}: it is an addition of this server, like the other catalogs. Open it from the **Game Catalog** banner, the first of the Events tab (its **Details**, then **Union Cross Catalog**), or with **Details** on the Union Cross panel. It lists every event with its original banner, dates and your **Cross Board** progress, **one card per event**: an event that changed its banner during the day (its **Expert** «Beat the Challenge Boss» banner in the Bonus Time half hours, or one banner a day in 2017) has one card, and its page shows every banner. The year tabs and **Filters** find events by name, board, date, state and Cross Boards.',
       'Keep **one past event**: the Union Cross panel then shows it, whatever your Story week, until you remove it. Keeping another one replaces it. A kept event follows its original week: on each weekday and hour the panel shows the banner and rooms it had then (its Expert rooms in their Bonus Time half hours). On the event page you can instead **keep one banner** of it {not original}: the panel then shows only that banner and its rooms, every day and hour, so you can farm the medals its rooms drop (the page lists them per banner); keeping the whole event again replays its week.',
       '## Rewards',
-      'A clear pays the original rewards of its stage, once: the completion mission, the time missions you achieved, the enemy and chest drops, the **damage MVP** reward of the first rank and the **No Support Needed** reward, even when your companion helped you up {not original}. The support MVP is not paid: your companion never needs help.',
+      'A clear pays the original rewards of its stage, once: the completion mission, the time missions you achieved, the enemy and chest drops, the **damage MVP** reward of the first rank and the **No Support Needed** reward, even when your companions helped you up {not original}. The support MVP is not paid: your companions never need help.',
       'A clear counts as a quest clear for the missions, and for the Union Cross missions: the Beginner «Complete Union Cross quest x 10» and, inside a party (**Other › Party**), the Weekly ones.',
       '## Cross Coins',
       'The **Cross Coins** of every event go to **one balance** that never expires {not original}. In the original each event had coins of its own, spent on its own Cross Boards during that event only.',
@@ -1318,7 +1319,7 @@ const RAW_NOTICES = [
   { date: '10/16', tag: 'INFORMATION', title: 'Missions',
     body: ['Open the **scroll** under your avatar on the home screen to see your Beginner, Daily, Weekly and Limited Missions, then tap **Receive** to collect the rewards.',
       'Daily Missions reset every day, Weekly Missions every Monday and Limited Missions with their campaign: the time left is shown on each tab.',
-      '**Weekly Missions are party missions**, as in the original: create or join a party (**Other › Party**) to take them on. Here you are your party\'s only member, so the party total is your own progress from when you create or join the party. Each pays 100 Jewels once per week (reset every Monday at 08:00 UTC). The Weekly VIP needs all of them, the Union Cross ones included.',
+      '**Weekly Missions are party missions**, as in the original: create or join a party (**Other › Party**) to take them on. Here the other members of your party are generated and add nothing, so the party total is your own progress from when you create or join the party. Each pays 100 Jewels once per week (reset every Monday at 08:00 UTC). The Weekly VIP needs all of them, the Union Cross ones included.',
       'Limited campaigns come back in turn. A campaign that gives a Medal joins the rotation only once your Story reaches the date it ran in the original game (for example the "Defeat 100 enemies!" campaign with SN++ - FF7R Aerith, April 2020).',
       'Rewards that you can own only once (Medals, titles, Spirit parts) are given once: when their campaign comes back, the missions you already collected are not shown again. Missions you did not finish in time come back, and finished rewards you did not collect go to your Presents.',
       'Two **Beginner Missions** name Special Quests that ended on **May 25, 2018**: from that Story date, «Complete special quest for EXP Medals of all attributes x 5» also counts the **EXP & Evolve Medals** quests and «Day of the Weekly Quest: Get EXP Medals!» {not original}, and «Complete special quest for materials for all Keyblades x 5», which no quest can complete any more, is shown as completed: tap **Receive** {not original}.'] },
@@ -1507,7 +1508,11 @@ function noticesPage(realMs = Date.now(), opts = {}) {
     }
     return out + flushBrief() + close();
   };
-  const rows = notices.map((n, i) => `<a class="row${n.pinned === 1 ? ' pin' : n.pinned ? ' sub' : ''}" href="#n${i}" onclick="show(${i});return false">`
+  // below the pinned notices, the way into the options of this server (options.js); the project site has no server to change
+  const firstPlain = notices.findIndex((x) => !x.pinned);
+  const optionsRow = opts.web ? '' : '<a class="row" href="/web/options"><span class="d">&#9881;</span><span class="t" style="background:#2e9e3e">OPTIONS</span>'
+    + '<span class="x">Choose how many companions join you</span><span class="a"></span></a>';
+  const rows = notices.map((n, i) => `${i === firstPlain ? optionsRow : ''}<a class="row${n.pinned === 1 ? ' pin' : n.pinned ? ' sub' : ''}" href="#n${i}" onclick="show(${i});return false">`
     + (n.pinned === 1 ? `<span class="d">&#9733;</span><span class="x"><span class="cap">${esc(n.tag)}</span>${esc(n.title)}</span>`
       : n.pinned ? `<span class="d">&#8627;</span><span class="x">${esc(n.title)}</span>`
         : `<span class="d">${esc(n.date)}</span><span class="t" style="background:${TAG_COLOR[n.tag] || '#3f7fd0'}">${esc(n.tag)}</span><span class="x">${esc(n.title)}</span>`)

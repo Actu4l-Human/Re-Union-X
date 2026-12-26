@@ -28,7 +28,7 @@ const SUMMARY = {
     'Ticket Draws stay in the Shop; a few lost pictures are {rebuilt}. Thanks to the **ReLux Team**.',
   ],
   'Union Cross': [
-    '**Union Cross** is back: the original events of 2017-2021, with a **generated companion** in your room {not original}.',
+    '**Union Cross** is back: the original events of 2017-2021, with **generated companions** in your room {not original}.',
     'It opens after **Story Quest 24**. The event follows your **Story week**, open all day; keep one past event from the **Union Cross Catalog**.',
     'Cross Coins go to **one balance** that never expires {not original}, spent on the **Cross Boards** of the event shown. Thanks to the **ReLux Team**.',
   ],
@@ -135,8 +135,8 @@ const ONELINER = {
     'Thanks': 'ReLux Team',
   },
   'Union Cross': {
-    'Overview': 'original events, a generated companion',
-    'Rooms': 'you and a companion, a ReLux room server',
+    'Overview': 'original events, generated companions',
+    'Rooms': 'up to five companions, a ReLux room server',
     'The event': 'from Story Quest 24, follows your Story week',
     'Union Cross Catalog': 'list every event, keep one past event',
     'Rewards': 'original stage rewards, you are the MVP',

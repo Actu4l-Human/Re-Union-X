@@ -54,7 +54,7 @@ these models we could never have come this far in so little time, however much w
 | B | Minimal REST server → the client reaches the home screen | ✅ **unmodified original** APK 4.3.1 on LDPlayer 9 (Android 9): new player, Prologue, home |
 | C | Field schema of the 54 master tables | ✅ done — 106 tables, 1,739 fields |
 | D | Master data, quests and single-player combat | ✅ done — Story, Raids, Events, the Coliseum (PvE), Coliseum PvP and Union Cross (single player) complete; the generated event maps are still being reviewed — [details below](#phase-d-in-detail) |
-| E | Self-hosted Photon for Union Cross / raids / PvP | ✅ Union Cross on the ReLux Team's room server, with a generated companion in the room (December 2026); Re-Union X stays single player: no play with other people |
+| E | Self-hosted Photon for Union Cross / raids / PvP | ✅ Union Cross on the ReLux Team's room server, with generated companions in the room (December 2026); Re-Union X stays single player: no play with other people |
 
 Status as of 21 December 2026. Screens that the 4.3.1 client can no longer find in its
 resources (CocoStudio layouts, texts, animations) are **rebuilt**: from nearby originals,
@@ -93,7 +93,7 @@ from the widget names the client looks up, and from reference images of the time
   Coins, Tier Rewards, Coliseum Boards, ranking prizes as score thresholds and a Coliseum Catalog; a Game Catalog in the Events
   tab gathers every catalog.
 - **Coliseum PvP**, complete (December 1, 2026): all 158 original weeks, single player against generated opponents, point and ranking prizes by wins, rankings, the weekly parade, PvP missions and the Ticket Draws (the PvP notice lists every difference).
-- **Union Cross**, complete as single player (December 2026): the original events of 2017–2021 with their **1,038** stages, bosses, maps, rewards and **1,102** Cross Boards, played with a generated companion on the ReLux Team's room server (no party play, no other players), a Union Cross Catalog with one kept event, and Cross Coins in one balance that never expires.
+- **Union Cross**, complete as single player (December 2026): the original events of 2017–2021 with their **1,038** stages, bosses, maps, rewards and **1,102** Cross Boards, played with up to five generated companions (your choice, in the game under Other › Notices › Options) on the ReLux Team's room server (no party play, no other players), a Union Cross Catalog with one kept event, and Cross Coins in one balance that never expires.
 - **Generated maps under review:** **923** event quests whose original maps were never preserved play on maps rebuilt
   from the game's own rooms; the community checks each one against videos of the original game (**662** checked as of
   22 December), and every review is compared with its video before it goes into the game.

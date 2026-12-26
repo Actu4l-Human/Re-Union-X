@@ -53,26 +53,32 @@ run('off', () => {
   assert.strictEqual(child.status, 0, child.stderr?.toString());
 });
 run('cross_uses_the_current_roster', () => {
-  const [first, second] = t.botProfiles();
+  const second = t.botProfiles()[1];
   try {
-    assert.deepStrictEqual(t.crossCompanion(), { userId: first.userId, name: first.name, look: first.userAvatar });
+    assert.ok(t.botProfiles().some((p) => p.userId === t.crossCompanions()[0].userId));
     t.player.party = { members: [second.index] };
-    assert.deepStrictEqual(t.crossCompanion(), { userId: second.userId, name: second.name, look: second.userAvatar });
+    assert.deepStrictEqual(t.crossCompanions(), [{ userId: second.userId, name: second.name, look: second.userAvatar }]);
     process.env.KHUX_BOTS = '0';
-    assert.strictEqual(t.crossCompanion(), null);
+    assert.deepStrictEqual(t.crossCompanions(), []);
   } finally {
     delete t.player.party;
     delete process.env.KHUX_BOTS;
   }
 });
+run('the_client_puts_a_stray_companion_right_sooner', () => {
+  const served = t.servedMasterRows('battleMisc', Date.now()), original = t.masterRows('battleMisc');
+  const limit = (rows) => rows.find((r) => r.battleMiscId === 1309).value, others = (rows) => rows.filter((r) => r.battleMiscId !== 1309);
+  assert.deepStrictEqual([limit(original), limit(served)], [512, 300]);
+  assert.deepStrictEqual(others(served), others(original));
+});
 // JoinGame dresses the companion while the room opens: a look it cannot read would keep every room closed
 run('every_bot_can_join_a_cross_room', () => {
-  const { createCompanion } = require('./cross-companion');
+  const { createCompanions } = require('./cross-companion');
   const record = (size) => { const b = Buffer.alloc(8 + size); b.writeUInt32LE(size, 4); return { bytes: b.toString('hex') }; };
   const client = { Qt1D: record(42), QPEA: record(48), LL4A: false };
   for (const p of t.botProfiles()) {
     t.player.party = { members: [p.index] };
-    assert.ok(createCompanion(t.crossCompanion(), client), p.name);
+    assert.ok(createCompanions(t.crossCompanions(), client), p.name);
   }
   delete t.player.party;
 });
@@ -104,7 +110,7 @@ run('party_integration', () => {
   assert.strictEqual(t.player.chat.messages[0].messageData, 'Welcome to the party!');
   const members = request('/party/member/list').partyUserList;
   const leader = partyList[0].partyLeader;
-  assert.deepStrictEqual(t.crossCompanion(), { userId: leader.supportUserId, name: leader.userName, look: leader.userAvatar });
+  assert.deepStrictEqual(t.crossCompanions(), [{ userId: leader.supportUserId, name: leader.userName, look: leader.userAvatar }]);
   assert.ok(members.some((m) => m.supportUserId === t.botReply(2).userId));
   assert.strictEqual(request('/ranking/lux').luxRanking.rankingDatas[12].userData.user.userId, 1);
   request('/party/leave');
