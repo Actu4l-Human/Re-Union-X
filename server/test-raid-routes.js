@@ -49,7 +49,7 @@ function world(opts = {}) {
     stageResumptionData: () => ({ resumptionStatus: 0, stageId: 0, raidId: 0, colosseumStageId: 0 }),
     inventoryBlocks: () => ({ userSkills: [{ userSkillId: 1 }], userMedals: [{ userMedalId: 9 }], userMaterials: [], userKeyblades: [{ userKeybladeId: 1 }], userAvatarParts: [],
       userTitles: (w.player.titles || []).map((titleId, i) => ({ userTitleId: i + 1, titleId })) }),
-    inventorySnapshot: () => null, send: (res, code, body) => { w.sentCode = code; w.sent = body; }, ret: () => ({ ok: 1 }), clock: { weekEnd: (ms) => ms + 1000, monthIndex: (ms) => { const d = new Date(ms - 8 * 3600e3); return d.getUTCFullYear() * 12 + d.getUTCMonth(); } },
+    inventorySnapshot: () => null, send: (res, code, body) => { w.sentCode = code; w.sent = body; }, ret: () => ({ ok: 1 }), clock: { dayIndex: require('./clock').dayIndex, weekEnd: (ms) => ms + 1000, monthIndex: (ms) => { const d = new Date(ms - 8 * 3600e3); return d.getUTCFullYear() * 12 + d.getUTCMonth(); } },
     apNow: () => w.ap, changeAp: (d) => { w.ap += d; }, raidUser: () => USER, supportUsers: (id) => (id ? [{ supportUserId: id }] : []),
     guiltLists: () => ({ guiltBurstFirstUserMedalIds: [], guiltBurstMaxUserMedalIds: [] }),
     battlePoints: (getPoint, burst, factor = 1) => { const lux = (Number(getPoint?.lux) || 0) * factor; w.lux += lux; w.burst = burst; w.luxFactor = factor; return lux; }, beginBattle: (k) => { w.keyblade = k; },
@@ -95,6 +95,15 @@ const tests = {
     w.now += 86400000;
     win();
     assert.strictEqual(w.call('list').raids[0].isRelief, 1);
+  },
+  relief_comes_back_with_the_day_of_the_game() {
+    const w = world({ reliefHost: () => helpers()[0] }), offered = () => { w.spawn(); w.start(); w.clearParts([0, 0, 0]); const n = w.call('list').raids.length; w.now += 21 * 60000; w.call('list'); return n; };
+    w.now = Date.UTC(2026, 9, 6, 9);
+    assert.strictEqual(offered(), 1);
+    w.now = Date.UTC(2026, 9, 7, 7, 30); // another day in UTC, the same day in the game: it ends at 08:00
+    assert.strictEqual(offered(), 0);
+    w.now = Date.UTC(2026, 9, 7, 8, 30);
+    assert.strictEqual(offered(), 1);
   },
   relief_fight() {
     const host = helpers()[0];

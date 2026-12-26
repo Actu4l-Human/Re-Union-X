@@ -46,6 +46,14 @@ run('on_by_default', () => {
   assert.strictEqual(start(last.userId)[0].isParty, 1);
   delete t.player.party;
 });
+run('the_companions_of_the_day_change_with_the_day_of_the_game', () => {
+  const real = Date.now, at = (...utc) => { Date.now = () => Date.UTC(...utc); return t.supportBots().map((p) => p.index); };
+  try {
+    const day = at(2026, 9, 6, 9);
+    assert.deepStrictEqual(at(2026, 9, 7, 7, 30), day); // another day in UTC, the same day in the game: it ends at 08:00
+    assert.notDeepStrictEqual(at(2026, 9, 7, 8, 30), day);
+  } finally { Date.now = real; }
+});
 run('off', () => {
   const child = require('child_process').spawnSync(process.execPath,
     ['-e', "process.exit(require('./server')._test.supportBots().length === 0 ? 0 : 1)"],

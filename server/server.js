@@ -2643,7 +2643,7 @@ const DAY_BOTS = 5; // the day's rotation: as many as an option can ask for, so 
 function closestBots(count, chosen = []) {
   const mine = new Set(player.party?.members || []);
   const party = botProfiles().filter((p) => mine.has(p.index)), others = botProfiles().filter((p) => !mine.has(p.index));
-  return [...new Set([...chosen, ...party, ...bots.daily(others, Math.floor(realNow() / 86400000), DAY_BOTS)])].slice(0, count);
+  return [...new Set([...chosen, ...party, ...bots.daily(others, clock.dayIndex(realNow()), DAY_BOTS)])].slice(0, count);
 }
 // a list of the options page (options.js CREWS): the companions the player wants first
 const chosenCompanions = (list) => options.crewOf(player.serverOptions, list).map((index) => botProfiles().find((p) => p.index === index)).filter(Boolean);

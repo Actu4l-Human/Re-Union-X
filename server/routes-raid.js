@@ -277,7 +277,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       r.relief = null;
     } else {
       r.boss = null;
-      const day = Math.floor(nowMs / 86400000);
+      const day = clock.dayIndex(nowMs);
       const host = r.reliefDay !== day && reliefHost();
       if (host) {
         const next = fight.reliefBoss(boss, nowMs);
