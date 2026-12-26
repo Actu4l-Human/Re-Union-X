@@ -356,7 +356,9 @@ Cross Coins go to **one balance** that never expires (not original), spent on th
 
 ### Rooms — up to five companions, a ReLux room server
 
-Tap **Begin**, then **Begin Now** under your deck: the room opens, **generated companions** join you (not original) and the battle starts. One comes along, unless you choose another number, from none to five, under **Other › Notices › Options**. The members of your party come first, then other generated players, who change every day. They follow you, each fights the same enemies for half of your damage, and they help you up about five seconds after a knockout.
+Tap **Begin**, then **Begin Now** under your deck: the room opens, **generated companions** join you (not original) and the battle starts. They follow you, fight the same enemies and help you up after a knockout.
+
+Under **Other › Notices › Options** you choose how many come along, from none to five, who joins, how hard they hit and how fast they help you up. Until you change it, one comes along: a member of your party, or another generated player who changes every day. A companion then deals half of your damage and helps you up after about five seconds.
 
 Nobody else can join: this restoration has a single player, so party play, public matching and invitations are not available (not original). **Begin with Party** can be pressed when you are in a party, but it only shows a connection error: its waiting room is incomplete in our data.
 

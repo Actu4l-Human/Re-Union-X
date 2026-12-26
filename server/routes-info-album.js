@@ -1106,7 +1106,8 @@ const RAW_NOTICES = [
   { date: '12/04', tag: 'IMPORTANT', title: 'Union Cross',
     body: ['**Union Cross** is back in **Quests**: the original events of 2017 to 2021 with their bosses, on their original maps, with their rewards and **Cross Coins**. There are no other players on this server, so **generated companions** join your room {not original}.',
       '## Rooms',
-      'Tap **Begin**, then **Begin Now** under your deck: the room opens, **generated companions** join you {not original} and the battle starts. One comes along, unless you choose another number, from none to five, under **Other › Notices › Options**. The members of your party come first, then other generated players, who change every day. They follow you, each fights the same enemies for half of your damage, and they help you up about five seconds after a knockout.',
+      'Tap **Begin**, then **Begin Now** under your deck: the room opens, **generated companions** join you {not original} and the battle starts. They follow you, fight the same enemies and help you up after a knockout.',
+      'Under **Other › Notices › Options** you choose how many come along, from none to five, who joins, how hard they hit and how fast they help you up. Until you change it, one comes along: a member of your party, or another generated player who changes every day. A companion then deals half of your damage and helps you up after about five seconds.',
       'Nobody else can join: this restoration has a single player, so party play, public matching and invitations are not available {not original}. **Begin with Party** can be pressed when you are in a party, but it only shows a connection error: its waiting room is incomplete in our data.',
       'The room runs on a small **room server** inside this server, written by the **ReLux Team**: the game connects to it as it did to the original online service.',
       'Union Cross quests cost **0 AP**, as in the original data.',
@@ -1512,7 +1513,7 @@ function noticesPage(realMs = Date.now(), opts = {}) {
   // site has no server and no save
   const firstPlain = notices.findIndex((x) => !x.pinned);
   const pageRow = (href, sign, color, tag, text) => `<a class="row" href="${href}"><span class="d">${sign}</span><span class="t" style="background:${color}">${tag}</span><span class="x">${text}</span><span class="a"></span></a>`;
-  const pageRows = opts.web ? '' : pageRow('/web/options', '&#9881;', '#2e9e3e', 'OPTIONS', 'Choose how many companions join you')
+  const pageRows = opts.web ? '' : pageRow('/web/options', '&#9881;', '#2e9e3e', 'OPTIONS', 'Choose your companions and how they help')
     + pageRow('/web/save', '&#9998;', '#8a4fbf', 'SAVE EDITOR', 'Change your level, Medals, items, story and more');
   const rows = notices.map((n, i) => `${i === firstPlain ? pageRows : ''}<a class="row${n.pinned === 1 ? ' pin' : n.pinned ? ' sub' : ''}" href="#n${i}" onclick="show(${i});return false">`
     + (n.pinned === 1 ? `<span class="d">&#9733;</span><span class="x"><span class="cap">${esc(n.tag)}</span>${esc(n.title)}</span>`

@@ -32,13 +32,13 @@ function seal(body) {
   head.writeUInt32LE(body.length, 4);
   return { bytes: Buffer.concat([head, mask(seed, body)]).toString('hex') };
 }
-const halve = (body, at) => body.writeBigUInt64LE(body.readBigUInt64LE(at) / 2n, at);
 
 /**
- * bots: [{ userId, name, look }] (look: the userAvatar fields); player: the actor properties the client joined with.
- * null when there is no bot or those are not readable: the room stays solo.
+ * crew: [{ userId, name, look }] (look: the userAvatar fields); power: the percentage of the player's damage each one deals; help: the
+ * seconds until they help a knocked-out player, 0 = never; player: the actor properties the client joined with.
+ * null when there is no companion or those are not readable: the room stays solo.
  */
-function createCompanions(bots, player) {
+function createCompanions({ crew: bots, power, help }, player) {
   if (!bots.length) return null;
   const self = open(player?.Qt1D, 42), worn = open(player?.QPEA, 48);
   if (!self || !worn || typeof player.LL4A !== 'boolean') return null;
@@ -105,10 +105,17 @@ function createCompanions(bots, player) {
     return true;
   });
   const writeWalk = (body, { at, to }, offset) => [...at, ...to].forEach((v, i) => body.writeInt32LE(v, offset + i * 4));
+  /** turns the player's damage at `at` into a companion's: below the player's own, who stays the damage MVP */
+  function share(body, at) {
+    const mine = body.readBigUInt64LE(at), part = mine * BigInt(power) / 100n;
+    body.writeBigUInt64LE(part && part === mine ? mine - 1n : part, at);
+  }
 
   return {
     /** [{ actor, properties }]: the companions in the order they join */
     joins,
+    /** ms until support() is to be sent */
+    helpAfter: help * 1000,
 
     /** [{ actor, props }]: the companions' room properties after the player's; empty when there are none */
     changes(props) {
@@ -120,24 +127,24 @@ function createCompanions(bots, player) {
           place(body);
           body[32] = 1;
           crew.forEach((c, i) => { writeWalk(body, c, 16); out[i].props[`JT8W${c.id}`] = seal(body); });
-        } else if (key === `vv54${playerId}`) {   // u64 total damage: half, so the player stays the damage MVP
+        } else if (key === `vv54${playerId}`) {   // u64 total damage
           const body = open(value, 8);
           if (!body) continue;
-          halve(body, 0);
-          const half = seal(body);
-          crew.forEach((c, i) => { out[i].props[`vv54${c.id}`] = half; });
+          share(body, 0);
+          const total = seal(body);
+          crew.forEach((c, i) => { out[i].props[`vv54${c.id}`] = total; });
         } else if (key.startsWith('CGSB')) {
           // CGSB<base64 of u64 user id, i32 enemy>, 20 bytes: u32 enemy generation, u64 total damage, u32 attack (burstId), u32.
           // The client plays the increase as the partner's next attack.
           const body = open(value, 20), target = Buffer.from(key.slice(4), 'base64');
           if (!body || target.length !== 12) continue;
-          halve(body, 4);
+          share(body, 4);
           body.writeUInt32LE(SWING, 12);
           body.writeUInt32LE(0, 16);
-          const half = seal(body);
+          const damage = seal(body);
           crew.forEach((c, i) => {
             target.writeBigUInt64LE(c.id, 0);
-            out[i].props[`CGSB${target.toString('base64')}`] = half;
+            out[i].props[`CGSB${target.toString('base64')}`] = damage;
           });
         }
       }
@@ -152,13 +159,13 @@ function createCompanions(bots, player) {
      * does not load from our resources, and crashes. This one record covers the whole knockout number, however many companions there are.
      */
     support(props) {
-      const body = open(props[`tLFJ${playerId}`], 12);
+      const body = help && open(props[`tLFJ${playerId}`], 12);
       if (!body || !(body[11] & 2)) return null;
-      const knockout = body.readInt32LE(0), pair = Buffer.alloc(16), help = Buffer.alloc(8);
+      const knockout = body.readInt32LE(0), pair = Buffer.alloc(16), given = Buffer.alloc(8);
       pair.writeBigUInt64LE(playerId, 8);
-      help.writeInt32LE(knockout, 0);
-      help.writeInt32LE(knockout, 4);
-      return { [`tHgM${pair.toString('base64')}`]: seal(help) };
+      given.writeInt32LE(knockout, 0);
+      given.writeInt32LE(knockout, 4);
+      return { [`tHgM${pair.toString('base64')}`]: seal(given) };
     },
 
     /**

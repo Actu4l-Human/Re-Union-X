@@ -781,7 +781,7 @@ for (const x of n.NOTICES) {
   const fs = require('fs'), path = require('path');
   const u = n.NOTICES.find((x) => x.title === 'Union Cross'), t = u ? u.body.join(' ') : '';
   check(u && u.tag === 'IMPORTANT' && /^12\/0[0-9]$/.test(u.date), 'Union Cross: IMPORTANT notice');
-  check(/\*\*generated companions\*\* join you \{not original\}/.test(t) && /from none to five, under \*\*Other › Notices › Options\*\*/.test(t) && !/alone in the room/.test(t) && /party play, public matching and invitations are not available \{not original\}/.test(t), 'Union Cross: generated companions, as many as chosen, no party play');
+  check(/\*\*generated companions\*\* join you \{not original\}/.test(t) && /Under \*\*Other › Notices › Options\*\* you choose how many come along, from none to five, who joins, how hard they hit and how fast they help you up/.test(t) && !/alone in the room/.test(t) && /party play, public matching and invitations are not available \{not original\}/.test(t), 'Union Cross: generated companions, as many as chosen, no party play');
   check(/ReLux Team/.test(t) && /room server/.test(t) && /original maps/.test(t) && /2021 worldwide data/.test(t), 'Union Cross: original data and maps, ReLux Team credit');
   check(/\*\*Story week\*\*/.test(t) && /time of day/.test(t) && /nearest/.test(t) && /\*\*open all day\*\* \{not original\}/.test(t), 'Union Cross: rotation and all day');
   let first = 'June 26, 2017';

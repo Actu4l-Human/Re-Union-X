@@ -98,7 +98,7 @@ run('without_the_companions_hook_rooms_are_solo', () => {
   const r = rig({ startPhoton: () => ({ setCompanions: (list) => rooms.push(list) }) });
   r.m.startPhoton();
   r.call('multicreate', { multiId: 11 });
-  assert.deepStrictEqual(rooms, [[]]);
+  assert.deepStrictEqual(rooms, [null]);
 });
 
 run('status_banner_absolute', () => {

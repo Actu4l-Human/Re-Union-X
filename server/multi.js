@@ -71,7 +71,7 @@ function talkIdsOf(known, talkStart, unlocked) {
 //        schedule () -> {events, first} | null (game_data/multi_events.json), storyDay () -> 'YYYY-MM-DD' (Story week),
 //        keptKey () -> eventKey | null (player.multiKept), keptBanner? () -> bannerKey | null (player.multiKeptBanner), endTime () -> the Story week's end (server clock),
 //        stageTreasures (multiStageId) -> userTreasures, rnd? () -> [0,1), startPhoton? (port, log, address),
-//        companions? () -> [{userId, name, look}] (the companions of the next room, [] = solo),
+//        companions? () -> { crew, power, help } (the next room's, cross-companion.js; without the hook rooms are solo),
 //        boards? () -> game_data/multi_boards.json | null (talkStart), realNow? () -> the real moment (ms, UTC) }
 function makeMulti(ctx) {
   let photon;
@@ -211,7 +211,7 @@ function makeMulti(ctx) {
     // the enemies' Cross Coin bags (bench 06-12: the ReLux flow sent none, the original rows give every enemy one)
     const userEnemyDropItems = ctx.stageEnemyDrops ? ctx.stageEnemyDrops(multiStageId) : [];
     ctx.savePlayer();
-    photon?.setCompanions(ctx.companions?.() ?? []);
+    photon?.setCompanions(ctx.companions?.() ?? null);
     console.log(`[multi] room ${roomId}${prev ? ` (replaces ${prev})` : ''}: multiId ${multiId}, event ${event?.eventKey || '-'}, `
       + `multiStageId ${multiStageId} (the client now connects to Photon, UDP ${PHOTON_PORT})`);
     return {

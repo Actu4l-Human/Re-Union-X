@@ -131,6 +131,8 @@ function record(body) {
 const companion = { userId: 200007, name: 'Hollis', look: { gender: 1, hairPartsId: 31, hairColorPartsId: 32, facePartsId: 33, bodyPartsId: 34,
   skinPartsId: 35, accessoriesPartsIds: [36, 37] } };
 const crew = ['Hollis', 'Linnea', 'Faye', 'Marek', 'Nyra', 'Osric'].map((name, i) => ({ userId: 200007 + i, name, look: { ...companion.look, hairPartsId: 41 + i } }));
+// what a room gets (server.js crossCompany): the companions, their share of the player's damage in percent, the seconds until they help
+const company = (bots, rules) => ({ crew: bots, power: 50, help: 5, ...rules });
 const local = Buffer.alloc(42);
 local.writeBigUInt64LE(1n); local.write('Local', 8); local[41] = 1;
 const words = (...n) => { const b = Buffer.alloc(4 * n.length); n.forEach((v, i) => b.writeInt32LE(v, i * 4)); return b; };
@@ -200,7 +202,7 @@ const walksIn = (messages) => messages.map((m) => {
 // a room with these companions, the player at 400, 700. report: the player's walk, sent once a second while a finger is on the screen;
 // rest: what follows when no other report comes
 const withWalks = (bots, check) => withRoom((r, join) => withTimers((timers) => {
-  r.h.setCompanions(bots); join();
+  r.h.setCompanions(company(bots)); join();
   publishedBy(r, { JT8W1: field({ x: 400, y: 700 }) });
   const report = (...at) => { timers.length = 0; return walksIn(r.ask(253, { 244: 3, 245: walk(...at) })); };
   const rest = () => {
@@ -225,7 +227,7 @@ run('no_companion_keeps_room_solo', () => withRoom((r, join) => {
 }));
 
 run('companion_joins_with_its_own_identity_and_look', () => withRoom((r, join) => {
-  r.h.setCompanions([companion]);
+  r.h.setCompanions(company([companion]));
   const [response, self, bot, ...rest] = join();
   assert.deepStrictEqual(rest, []);
   assert.deepStrictEqual([response.params[252], response.params[249]], [[1], { 1: player }]);
@@ -239,7 +241,7 @@ run('companion_joins_with_its_own_identity_and_look', () => withRoom((r, join) =
 }));
 
 run('three_companions_join_one_after_the_other', () => withRoom((r, join) => {
-  r.h.setCompanions(crew.slice(0, 3));
+  r.h.setCompanions(company(crew.slice(0, 3)));
   const [response, ...joins] = join();
   assert.deepStrictEqual([response.params[252], response.params[249]], [[1], { 1: player }]);
   assert.deepStrictEqual(joins.map((m) => [m.code, m.params[254], m.params[252]]), [[255, 1, [1]], [255, 2, [1, 2]], [255, 3, [1, 2, 3]], [255, 4, [1, 2, 3, 4]]]);
@@ -250,11 +252,11 @@ run('three_companions_join_one_after_the_other', () => withRoom((r, join) => {
 }));
 
 run('the_room_size_limits_the_companions', () => withRoom((r, join) => {
-  r.h.setCompanions(crew.slice(0, 5));
+  r.h.setCompanions(company(crew.slice(0, 5)));
   const actors = (room) => join(player, room).slice(1).map((m) => m.params[254]);
   assert.deepStrictEqual(actors({ 255: { byte: 4 } }), [1, 2, 3, 4]);
   assert.deepStrictEqual(actors({ 255: { byte: 2 } }), [1, 2]);
-  r.h.setCompanions(crew);
+  r.h.setCompanions(company(crew));
   assert.deepStrictEqual(actors({}), [1, 2, 3, 4, 5, 6]); // no limit given: five companions
   assert.deepStrictEqual(actors({ 255: { byte: 0 } }), [1, 2, 3, 4, 5, 6]);
   solo(join(player, { 255: { byte: 1 } }));
@@ -264,20 +266,20 @@ run('the_room_size_limits_the_companions', () => withRoom((r, join) => {
 }));
 
 run('each_room_takes_the_current_companions', () => withRoom((r, join) => {
-  r.h.setCompanions([companion]);
+  r.h.setCompanions(company([companion]));
   assert.strictEqual(join().length, 3);
-  r.h.setCompanions([{ ...companion, userId: 200011, name: 'Linnea' }]);
+  r.h.setCompanions(company([{ ...companion, userId: 200011, name: 'Linnea' }]));
   const bot = body(join()[2].params[249].Qt1D);
   assert.strictEqual(bot.readBigUInt64LE(0), 200011n);
   assert.strictEqual(bot.toString('utf8', 8, 14), 'Linnea');
-  r.h.setCompanions([]);
+  r.h.setCompanions(company([]));
   solo(join());
   assert.strictEqual(published(r, { JT8W1: field({ x: 400, y: 700 }) }), null);
 }));
 
 // the player's own spot is the only one known to be walkable: a companion put inside a wall cannot leave it
 run('companion_enters_every_area_on_the_players_spot_and_steps_ahead', () => withRoom((r, join) => {
-  r.h.setCompanions([companion]); join();
+  r.h.setCompanions(company([companion])); join();
   const place = (at) => readField(published(r, { JT8W1: field(at) }).JT8W200007);
   assert.deepStrictEqual(place({ state: 4, x: 400, y: 700 }), { state: 4, target: -1, area: 0, boss: 0, from: [400, 700], to: [500, 700], walking: 1 });
   assert.deepStrictEqual(place({ x: 400, y: 700 }), { state: 2, target: -1, area: 0, boss: 0, from: [400, 700], to: [500, 700], walking: 1 });
@@ -331,7 +333,7 @@ run('companions_do_not_close_up_on_a_place_the_player_cannot_reach', () => withW
 }));
 
 run('companions_enter_an_area_side_by_side', () => withRoom((r, join) => {
-  r.h.setCompanions(crew.slice(0, 3)); join();
+  r.h.setCompanions(company(crew.slice(0, 3))); join();
   const place = (at) => publishedBy(r, { JT8W1: field(at) }).map(([actor, props], i) => {
     assert.deepStrictEqual(Object.keys(props), [`JT8W${crew[i].userId}`]);
     const { from, to } = readField(Object.values(props)[0]);
@@ -342,14 +344,14 @@ run('companions_enter_an_area_side_by_side', () => withRoom((r, join) => {
 }));
 
 run('every_companion_deals_half_of_the_players_damage', () => withRoom((r, join) => {
-  r.h.setCompanions(crew.slice(0, 3)); join();
+  r.h.setCompanions(company(crew.slice(0, 3))); join();
   const out = publishedBy(r, { [hit(1n, 12)]: record(damage(3, 9001n, 10566)), vv541: record(total(9001n)) });
   assert.deepStrictEqual(out.map(([actor, props]) => [actor, Object.fromEntries(Object.entries(props).map(([k, v]) => [k, body(v)]))]),
     [[2, 200007n], [3, 200008n], [4, 200009n]].map(([actor, id]) => [actor, { [hit(id, 12)]: damage(3, 4500n, 1), [`vv54${id}`]: total(4500n) }]));
 }));
 
 run('companion_fights_the_same_enemy_for_half_the_damage', () => withRoom((r, join) => {
-  r.h.setCompanions([companion]); join();
+  r.h.setCompanions(company([companion])); join();
   published(r, { JT8W1: field({ x: 400, y: 700 }) });
   assert.deepStrictEqual(readField(published(r, { JT8W1: field({ state: 1, target: 12, boss: 1, x: 420, y: 700 }) }).JT8W200007),
     { state: 1, target: 12, area: 0, boss: 1, from: [420, 700], to: [500, 700], walking: 1 });
@@ -365,7 +367,7 @@ run('companion_fights_the_same_enemy_for_half_the_damage', () => withRoom((r, jo
 // The client waits 30 s for a partner, then opens its Continue window. The player gets up when the supports for this knockout reach the
 // knockout number.
 run('companion_helps_a_knocked_out_player_up', () => withRoom((r, join) => {
-  r.h.setCompanions([companion]); join();
+  r.h.setCompanions(company([companion])); join();
   withTimers((timers) => {
     const helpAfter = (props) => {
       assert.strictEqual(published(r, props), null); // not at once
@@ -383,14 +385,14 @@ run('companion_helps_a_knocked_out_player_up', () => withRoom((r, join) => {
     assert.strictEqual(timers.length, 0);
     assert.deepStrictEqual(helpAfter(knockout(2, true)), [{ [helpKey]: words(2, 2) }]);
     published(r, knockout(3, true));
-    r.h.setCompanions([]); join(); // another room before the help arrives
+    r.h.setCompanions(null); join(); // another room before the help arrives
     r.sent.length = 0; timers.pop().fn();
     assert.deepStrictEqual(r.sent, []);
   });
 }));
 
 run('three_companions_send_one_support', () => withRoom((r, join) => {
-  r.h.setCompanions(crew.slice(0, 3)); join();
+  r.h.setCompanions(company(crew.slice(0, 3))); join();
   withTimers((timers) => {
     assert.deepStrictEqual(publishedBy(r, knockout(2, true)), []);
     r.sent.length = 0;
@@ -400,8 +402,27 @@ run('three_companions_send_one_support', () => withRoom((r, join) => {
     assert.deepStrictEqual(body(help[0].params[251][helpKey]), words(2, 2));
   });
 }));
+
+run('the_chosen_strength_of_the_companions', () => {
+  // [percent, the player's damage, a companion's]: always less than the player, who stays the damage MVP
+  for (const [power, mine, theirs] of [[25, 9001n, 2250n], [75, 9001n, 6750n], [100, 9001n, 9000n], [100, 1n, 0n], [100, 0n, 0n]]) withRoom((r, join) => {
+    r.h.setCompanions(company([companion], { power })); join();
+    const out = published(r, { [hit(1n, 12)]: record(damage(3, mine)), vv541: record(total(mine)) });
+    assert.deepStrictEqual([body(out[hit(200007n, 12)]), body(out.vv54200007)], [damage(3, theirs, 1), total(theirs)], `${power}% of ${mine}`);
+  });
+});
+
+run('the_chosen_time_until_the_companions_help', () => withRoom((r, join) => withTimers((timers) => {
+  for (const [help, after] of [[1, [1000]], [20, [20000]], [0, []]]) { // 0: never
+    timers.length = 0;
+    r.h.setCompanions(company([companion], { help })); join();
+    assert.strictEqual(published(r, knockout(1, true)), null);
+    assert.deepStrictEqual(timers.map(({ ms }) => ms), after);
+  }
+})));
+
 run('other_room_traffic_stays_the_players', () => withRoom((r, join) => {
-  r.h.setCompanions([companion]); join();
+  r.h.setCompanions(company([companion])); join();
   assert.strictEqual(published(r, { YinI: true, JV3j: record(Buffer.alloc(12)), hoKGAQAAAAAAAAABAAAA: record(Buffer.alloc(12)) }), null);
   assert.strictEqual(published(r, { JT8W1: 'bad', vv541: { bytes: 'ff' }, CGSBxx: record(Buffer.alloc(20)) }), null);
   published(r, { JT8W1: field({ x: 400, y: 700 }) });
@@ -409,12 +430,12 @@ run('other_room_traffic_stays_the_players', () => withRoom((r, join) => {
 }));
 
 run('unreadable_player_keeps_room_solo', () => withRoom((r, join) => {
-  r.h.setCompanions([companion]);
+  r.h.setCompanions(company([companion]));
   for (const props of [null, 'unknown', {}, { ...player, Qt1D: record(local.subarray(1)) }, { ...player, QPEA: 'unknown' }, { ...player, LL4A: 1 }]) solo(join(props));
 }));
 
 run('one_seat_keeps_room_solo', () => withRoom((r, join) => {
-  r.h.setCompanions([companion]);
+  r.h.setCompanions(company([companion]));
   solo(join(player, { 255: { byte: 1 } }));
   solo(join(player, { 255: '6' }));
   process.env.KHUX_PHOTON_MAXP = '1';
@@ -424,7 +445,7 @@ run('one_seat_keeps_room_solo', () => withRoom((r, join) => {
 
 // KHUX_PHOTON_PCHG=0 turns the property events off, and the companion acts only through them
 run('no_property_events_keeps_room_solo', () => withRoom((r, join) => {
-  r.h.setCompanions([companion]);
+  r.h.setCompanions(company([companion]));
   process.env.KHUX_PHOTON_PCHG = '0';
   try { solo(join()); } finally { delete process.env.KHUX_PHOTON_PCHG; }
 }));
@@ -567,7 +588,7 @@ async function listenerCompanionTest(thread) {
         if (line?.startsWith('listening on udp://')) client.send(packet, port, '127.0.0.1');
       }, '127.0.0.1:' + port);
       assert.strictEqual(listener instanceof require('worker_threads').Worker, thread);
-      listener.setCompanions(crew.slice(0, 3));
+      listener.setCompanions(company(crew.slice(0, 3)));
     });
     assert.deepStrictEqual(joins.map((m) => m.params[254]), [1, 2, 3, 4]);
     assert.deepStrictEqual(joins.slice(1).map((m) => body(m.params[249].Qt1D).readBigUInt64LE(0)), [200007n, 200008n, 200009n]);

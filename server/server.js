@@ -2630,11 +2630,11 @@ function botRank(p) {
 // how many bots a surface gets: none without its KHUX_BOTS switch, else the player's choice on the options page
 const botCount = (surface) => (bots.on(surface) ? options.valueOf(player.serverOptions, surface) : 0);
 const DAY_BOTS = 5; // the day's rotation: as many as an option can ask for, so a higher count adds bots to those of a lower one
-// the bots that come along: the members of the player's party (its leader first), then those of the day
-function closestBots(count) {
+// the bots that come along: the chosen ones, the members of the player's party (its leader first), then those of the day
+function closestBots(count, chosen = []) {
   const mine = new Set(player.party?.members || []);
   const party = botProfiles().filter((p) => mine.has(p.index)), others = botProfiles().filter((p) => !mine.has(p.index));
-  return [...party, ...bots.daily(others, Math.floor(realNow() / 86400000), DAY_BOTS)].slice(0, count);
+  return [...new Set([...chosen, ...party, ...bots.daily(others, Math.floor(realNow() / 86400000), DAY_BOTS)])].slice(0, count);
 }
 const supportBots = () => closestBots(botCount('support'));
 function supportUsersFor(id, now) {
@@ -2648,20 +2648,45 @@ function supportUsersFor(id, now) {
 const raidHelpers = () => closestBots(botCount('raid')).map(bots.raidUser);
 const reliefHost = () => closestBots(botCount('relief')).map(bots.raidUser)[0] || null;
 
-// GET /web/options (options.js) and POST /web/options/<id>/<value>, a choice of the player
+const chosenCompanions = () => options.crewOf(player.serverOptions).map((index) => botProfiles().find((p) => p.index === index)).filter(Boolean);
+// the picture of an outfit: the card of an avatar board that gives it, null when none of its boards has one
+var outfitCardMemo = null;
+function outfitCard(bodyPartsId) {
+  const cards = avatarCards();
+  if (outfitCardMemo?.cards !== cards) {
+    const boards = new Map();
+    for (const { sphereBoardId, rewardSelect, rewardId } of cards.ids.size ? masterRows('sphereMasu') : []) {
+      if (cards.ids.has(sphereBoardId)) rewardSelect.forEach((kind, i) => { if (kind === 23) boards.set(rewardId[i], sphereBoardId); });
+    }
+    outfitCardMemo = { cards, boards };
+  }
+  const board = outfitCardMemo.boards.get(bodyPartsId);
+  return board ? `/web/avatar/img/v${cards.version}/${board}.png` : null;
+}
+function companionChoices() {
+  const mine = new Set(player.party?.members || []), outfits = new Map(masterRows('avatarParts').map((p) => [p.avatarPartsId, p.name]));
+  return botProfiles().map(({ index, name, userAvatar: { bodyPartsId } }) => ({ index, name, outfit: outfits.get(bodyPartsId), card: outfitCard(bodyPartsId), party: mine.has(index) }));
+}
+
+// GET /web/options and /web/options/crew (options.js); POST /web/options/<id>/<value> or /web/options/crew/<index>/<0|1>: a choice
 function respondOptionsWeb(res, req) {
   const p = req.url.split('?')[0];
   const reply = (code, type, text) => { const b = Buffer.from(text, 'utf8'); res.writeHead(code, { 'Content-Type': type, 'Content-Length': b.length }); res.end(b); };
   if (req.method === 'POST') {
-    const choice = options.parse(p);
-    if (!choice) return reply(400, 'application/json', JSON.stringify({ ok: false, why: 'unknown option or value' }));
-    player.serverOptions = options.choose(player.serverOptions, choice);
+    const change = options.parse(p);
+    if (!change) return reply(400, 'application/json', JSON.stringify({ ok: false, why: 'unknown option or value' }));
+    const chosen = options.choose(player.serverOptions, change);
+    if (!chosen) return reply(409, 'application/json', JSON.stringify({ ok: false, tell: options.CREW_FULL }));
+    player.serverOptions = chosen;
     savePlayer();
-    console.log(`[options] ${choice.id} = ${choice.value}`);
-    return reply(200, 'application/json', JSON.stringify({ ok: true }));
+    const crew = options.crewOf(chosen);
+    console.log(`[options] ${change.id} = ${change.id === 'crew' ? crew : change.value}`);
+    return reply(200, 'application/json', JSON.stringify({ ok: true, ...(change.id === 'crew' && { crew }) }));
   }
-  if (p !== '/web/options') return reply(404, 'text/html; charset=utf-8', 'not found');
-  return reply(200, 'text/html; charset=utf-8', withPhone(options.optionsPage(player.serverOptions, bots.on)));
+  let page = null;
+  if (p === '/web/options') page = options.optionsPage(player.serverOptions, chosenCompanions().map((c) => c.name), bots.on);
+  else if (p === '/web/options/crew' && bots.on('cross')) page = options.crewPage(player.serverOptions, companionChoices());
+  return page ? reply(200, 'text/html; charset=utf-8', withPhone(page)) : reply(404, 'text/html; charset=utf-8', 'not found');
 }
 
 // GET / POST /web/save[/<area>[/<item>]] (save-editor.js)
@@ -7470,14 +7495,16 @@ function multiScheduleData() {
   return multiSchedule;
 }
 let multiInstance = null;
-const crossCompanions = () => closestBots(botCount('cross')).map((p) => ({ userId: p.userId, name: p.name, look: p.userAvatar }));
+const crossCompanions = () => closestBots(botCount('cross'), chosenCompanions()).map((p) => ({ userId: p.userId, name: p.name, look: p.userAvatar }));
+// what the next Union Cross room gets (multi.js -> photon.js -> cross-companion.js)
+const crossCompany = () => ({ crew: crossCompanions(), power: options.valueOf(player.serverOptions, 'power'), help: options.valueOf(player.serverOptions, 'help') });
 
 function multi() {
   return multiInstance ??= makeMulti({
     ret, send, serverTime, masterRows, userPointData, userKeybladesData, schemaResponse, player, savePlayer,
     publicHost: () => (/^https?:\/\/([^/:]+)/.exec(PUBLIC_URL) || [])[1] || '127.0.0.1',
     schedule: multiScheduleData,
-    companions: crossCompanions,
+    companions: crossCompany,
     storyDay: () => storyCtx().storyDay, // the Story week, as the other event modes
     keptKey: () => multiKeep().keptKey(), // written by the Union Cross Catalog (Keep); only while it is a past event of the Story
     keptBanner: () => multiKeep().keptBanner(), // one banner of the kept event kept on its own (user 07-12): always shown
@@ -7836,7 +7863,7 @@ module.exports._test = {
   moogleshopBought, moogleshopListed, respondMoogleshopBuy, servedMasterRows, // server/test-moogleshop.js (I-021)
   route, respondAvatarUpdate, userAvatarData, userAvatarsData, userAvatarPartsData, // server/test-avatar-update.js
   pvpOpponentCtx, // server/test-pvp-ctx.js (PvP Part 4)
-  botProfiles, botById, botElement, supportBots, respondUserProfile, partyDeps, botReply, crossCompanions, raidHelpers, reliefHost, respondOptionsWeb, // server/test-bots-server.js, test-options.js
+  botProfiles, botById, botElement, supportBots, respondUserProfile, partyDeps, botReply, crossCompanions, crossCompany, raidHelpers, reliefHost, respondOptionsWeb, // server/test-bots-server.js, test-options.js
   respondSaveEditor, saveEditorCtx, // server/test-save-editor.js
   player, respondMedalEnhance, respondMedalShuffleSkill, respondUser, respondMedalEvolve, userMedalList, userMedalElement, userPointData, isGuiltUnlocked, userSkillsData,
   stackedMedalList, // server/test-medal-enhance.js (I-205 Evolve with a stack)

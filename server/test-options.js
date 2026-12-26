@@ -21,18 +21,20 @@ function web(method, url) {
   return out;
 }
 const choose = (id, value) => web('POST', `/web/options/${id}/${value}`);
+const pick = (index, on = 1) => choose(`crew/${index}`, on);
 const saved = () => JSON.parse(fs.readFileSync(process.env.KHUX_SAVE, 'utf8')).serverOptions;
 // what the page shows: { option: [choices, chosen] }
 function shown() {
   const groups = {};
-  for (const [, id, value, on] of web('GET', '/web/options').body.matchAll(/<input type="radio" name="([a-z]+)" value="(\d)"( checked)?>/g)) {
+  for (const [, id, value, on] of web('GET', '/web/options').body.matchAll(/<input type="radio" name="([a-z]+)" value="(\d+)"( checked)?>/g)) {
     groups[id] ||= [[], null];
     groups[id][0].push(Number(value));
     if (on) groups[id][1] = Number(value);
   }
   return groups;
 }
-const DEFAULTS = { cross: [[0, 1, 2, 3, 4, 5], 1], raid: [[0, 1, 2, 3], 3], support: [[0, 1, 2, 3, 4, 5], 5],
+const DEFAULTS = { cross: [[0, 1, 2, 3, 4, 5], 1], power: [[25, 50, 75, 100], 50], help: [[1, 5, 10, 20, 0], 5],
+  raid: [[0, 1, 2, 3], 3], support: [[0, 1, 2, 3, 4, 5], 5],
   relief: [[0, 1], 1], party: [[0, 1], 1], ranking: [[0, 1], 1] };
 const reset = () => { delete t.player.serverOptions; delete t.player.party; };
 
@@ -42,14 +44,15 @@ run('page_shows_every_option_with_its_default', () => {
 });
 
 run('a_choice_is_saved_and_shown_again', () => {
-  assert.deepStrictEqual([choose('cross', 4).code, choose('ranking', 0).code], [200, 200]);
-  assert.deepStrictEqual(saved(), { cross: 4, ranking: 0 });
-  assert.deepStrictEqual(shown(), { ...DEFAULTS, cross: [DEFAULTS.cross[0], 4], ranking: [[0, 1], 0] });
+  assert.deepStrictEqual([choose('cross', 4).code, choose('ranking', 0).code, choose('power', 100).code, choose('help', 0).code], [200, 200, 200, 200]);
+  assert.deepStrictEqual(saved(), { cross: 4, ranking: 0, power: 100, help: 0 });
+  assert.deepStrictEqual(shown(), { ...DEFAULTS, cross: [DEFAULTS.cross[0], 4], power: [DEFAULTS.power[0], 100], help: [DEFAULTS.help[0], 0], ranking: [[0, 1], 0] });
   reset();
 });
 
 run('a_bad_request_changes_nothing', () => {
-  for (const url of ['cross/6', 'raid/4', 'party/2', 'cross/-1', 'cross/x', 'cross/', 'cross', 'unknown/1', 'constructor/1', '__proto__/1', 'cross/1/1']) {
+  for (const url of ['cross/6', 'raid/4', 'party/2', 'cross/-1', 'cross/x', 'cross/', 'cross', 'unknown/1', 'constructor/1', '__proto__/1', 'cross/1/1',
+    'cross/05', 'power/30', 'power/0', 'help/7', 'crew', 'crew/3', 'crew/0/1', 'crew/25/1', 'crew/3/2', 'crew/x/1', 'crew/03/1']) {
     const { code, body } = web('POST', `/web/options/${url}`);
     assert.deepStrictEqual([code, JSON.parse(body).ok], [400, false], url);
   }
@@ -60,7 +63,7 @@ run('a_bad_request_changes_nothing', () => {
 // the page's own script, with requests that are answered by hand
 run('the_page_shows_what_the_server_saved', () => {
   const html = web('GET', '/web/options').body, on = {}, sent = [];
-  const radios = [...html.matchAll(/<input type="radio" name="([a-z]+)" value="(\d)"( checked)?>/g)].map(([, name, value, checked]) => {
+  const radios = [...html.matchAll(/<input type="radio" name="([a-z]+)" value="(\d+)"( checked)?>/g)].map(([, name, value, checked]) => {
     const el = { name, value, parentNode: { parentNode: { getAttribute: () => '' } }, get checked() { return on[name] === el; }, set checked(v) { if (v) on[name] = el; } };
     el.checked = Boolean(checked);
     return el;
@@ -79,10 +82,14 @@ run('the_page_shows_what_the_server_saved', () => {
   assert.strictEqual(answer(tap(2), 200), 2);
 });
 run('a_damaged_save_falls_back_to_the_defaults', () => {
-  for (const bad of [{ cross: 9, raid: -1, support: '5', relief: null, party: 0.5, ranking: true }, 'x', null, []]) {
+  for (const bad of [{ cross: 9, raid: -1, support: '5', relief: null, party: 0.5, ranking: true, power: 60, help: 3, crew: 'x' }, 'x', null, [], { crew: { 0: 1 } }]) {
     t.player.serverOptions = bad;
     assert.deepStrictEqual(shown(), DEFAULTS);
+    assert.strictEqual(t.crossCompanions().length, 1);
+    assert.deepStrictEqual(chosen(), []);
   }
+  t.player.serverOptions = { crew: [4, 4, 0, 25, '2', 2.5, null, 9, 10, 11, 12, 13] };
+  assert.deepStrictEqual(chosen(), [4, 9, 10, 11, 12]);
   reset();
   t.player.serverOptions = 'x';
   assert.strictEqual(choose('cross', 2).code, 200);
@@ -106,6 +113,90 @@ run('the_number_of_union_cross_companions', () => {
   assert.strictEqual(new Set(names()).size, 5);
   for (const c of t.crossCompanions()) assert.ok(c.userId > 200000 && Array.isArray(c.look.accessoriesPartsIds));
   reset();
+});
+
+// the companions ticked on the page of all 24, and what a room gets
+function chosen() {
+  const all = [...web('GET', '/web/options/crew').body.matchAll(/<input type="checkbox" name="crew\/(\d+)"( checked)?>/g)];
+  assert.strictEqual(all.length, 24);
+  return all.filter(([, , on]) => on).map(([, index]) => Number(index));
+}
+
+run('chosen_companions_join_first_in_the_order_chosen', () => {
+  const names = () => t.crossCompanions().map((c) => c.name), all = t.botProfiles(), name = (index) => all.find((p) => p.index === index).name;
+  choose('cross', 5);
+  const before = names(), [a, b, c] = all.filter((p) => !before.includes(p.name)).map((p) => p.index);
+  assert.deepStrictEqual([JSON.parse(pick(b).body), JSON.parse(pick(a).body), JSON.parse(pick(b).body)],
+    [{ ok: true, crew: [b] }, { ok: true, crew: [b, a] }, { ok: true, crew: [b, a] }]);
+  assert.deepStrictEqual(saved(), { cross: 5, crew: [b, a] });
+  assert.deepStrictEqual(names(), [name(b), name(a), ...before.slice(0, 3)], 'the others stay the same and move up');
+  t.player.party = { members: [a, c] };
+  assert.deepStrictEqual(names().slice(0, 3), [name(b), name(a), name(c)], 'then the party');
+  delete t.player.party;
+  choose('cross', 1);
+  assert.deepStrictEqual(names(), [name(b)], 'how many join is the other option');
+  assert.deepStrictEqual(chosen().sort((x, y) => x - y), [a, b].sort((x, y) => x - y));
+  pick(b, 0);
+  assert.deepStrictEqual([names(), saved()], [[name(a)], { cross: 1, crew: [a] }]);
+  pick(a, 0); pick(a, 0);
+  assert.deepStrictEqual(saved(), { cross: 1 });
+  reset();
+});
+
+run('the_next_room_gets_the_chosen_rules', () => {
+  const rules = () => { const { crew, ...rest } = t.crossCompany(); return [crew.length, rest]; };
+  assert.deepStrictEqual(rules(), [1, { power: 50, help: 5 }]);
+  choose('cross', 3); choose('power', 100); choose('help', 0);
+  assert.deepStrictEqual(rules(), [3, { power: 100, help: 0 }]);
+  reset();
+});
+
+run('at_most_five_companions_are_chosen', () => {
+  for (const index of [3, 9, 12, 20, 24]) assert.strictEqual(pick(index).code, 200);
+  const refused = pick(7);
+  assert.deepStrictEqual([refused.code, JSON.parse(refused.body).ok], [409, false]);
+  assert.deepStrictEqual(saved(), { crew: [3, 9, 12, 20, 24] });
+  assert.deepStrictEqual([pick(3, 0).code, pick(7).code, saved().crew], [200, 200, [9, 12, 20, 24, 7]]);
+  reset();
+});
+
+run('the_page_names_every_companion', () => {
+  const [first, second] = t.botProfiles();
+  t.player.party = { members: [first.index] };
+  const page = web('GET', '/web/options/crew').body;
+  const row = (index) => page.split(`name="crew/${index}"`)[1].split('</label>')[0];
+  assert.ok(row(first.index).includes(first.name) && row(first.index).includes('in your party'));
+  assert.ok(row(second.index).includes(second.name) && !row(second.index).includes('in your party'));
+  assert.ok(web('GET', '/web/options').body.includes('href="/web/options/crew"'));
+  pick(second.index);
+  assert.ok(web('GET', '/web/options').body.includes(second.name), 'the options page says who was chosen');
+  reset();
+});
+
+// the page's own script: a tick that is not saved goes away again, the numbers follow the order the server saved
+run('the_page_shows_the_saved_choice', () => {
+  const html = web('GET', '/web/options/crew').body, sent = [], node = {};
+  const boxes = [3, 9].map((index) => ({ type: 'checkbox', name: `crew/${index}`, checked: false, parentNode: { parentNode: { getAttribute: () => '' } } }));
+  require('vm').runInNewContext(/<script>([\s\S]*?)<\/script>/.exec(html)[1], {
+    document: { getElementById: (id) => (node[id] ||= { style: {}, appendChild() {} }), querySelectorAll: () => boxes, createElement: () => ({}) },
+    XMLHttpRequest: function () { this.open = (method, url) => { this.url = url; }; this.send = () => sent.push(this); }, setTimeout() {}, clearTimeout() {}, JSON, Number,
+  });
+  const tap = (box) => { box.checked = !box.checked; box.onchange(); return sent[sent.length - 1]; };
+  const answer = (x, status, reply) => { x.status = status; x.responseText = JSON.stringify(reply); x.onload(); };
+  const marks = () => [3, 9].map((index) => node[`no-${index}`].textContent);
+  const nine = tap(boxes[1]);
+  assert.strictEqual(nine.url, '/web/options/crew/9/1');
+  answer(nine, 200, { ok: true, crew: [9] });
+  answer(tap(boxes[0]), 200, { ok: true, crew: [9, 3] });
+  assert.deepStrictEqual([marks(), boxes.map((b) => b.checked)], [[2, 1], [true, true]]);
+  const out = tap(boxes[1]);
+  assert.strictEqual(out.url, '/web/options/crew/9/0');
+  answer(out, 200, { ok: true, crew: [3] });
+  assert.deepStrictEqual(marks(), [1, '']);
+  answer(tap(boxes[1]), 409, { ok: false, tell: 'five' });
+  assert.deepStrictEqual([marks(), boxes[1].checked], [[1, ''], false]);
+  sent.length = 0; tap(boxes[0]); sent[0].onerror();
+  assert.deepStrictEqual([marks(), boxes[0].checked], [[1, ''], true]);
 });
 
 run('the_number_of_supporters_and_raid_helpers', () => {
@@ -144,8 +235,11 @@ run('khux_bots_wins_over_the_page', () => {
   choose('cross', 5);
   process.env.KHUX_BOTS = 'cross,raid';
   try {
-    assert.deepStrictEqual(Object.keys(shown()), ['cross', 'raid']);
+    assert.deepStrictEqual(Object.keys(shown()), ['cross', 'power', 'help', 'raid']);
     assert.deepStrictEqual([t.crossCompanions().length, t.supportBots().length], [5, 0]);
+    process.env.KHUX_BOTS = 'raid';
+    assert.deepStrictEqual([Object.keys(shown()), web('GET', '/web/options/crew').code], [['raid'], 404]);
+    assert.ok(!web('GET', '/web/options').body.includes('/web/options/crew'));
     process.env.KHUX_BOTS = '0';
     assert.deepStrictEqual(shown(), {});
     assert.deepStrictEqual([t.crossCompanions().length, t.raidHelpers().length, t.reliefHost()], [0, 0, null]);

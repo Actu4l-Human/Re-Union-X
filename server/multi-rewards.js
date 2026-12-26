@@ -2,7 +2,7 @@
 // with or without companions in the room. Origin: the ReLux Team's multiClearCoins (donated and authorized for reuse; the multiStage / multiTimemission
 // field reading is theirs), reduced to the rulings of the plan:
 // - completion mission (clearmission*), the time missions done (rows of the room's timeMissionIds the client reported);
-// - damage MVP rank 1 (damagemvp*[0]: each companion deals half of the player's damage, cross-companion.js);
+// - damage MVP rank 1 (damagemvp*[0]: a companion deals less damage than the player, cross-companion.js);
 // - «No Support Needed» (nohelpmvp*), even after the companions' support; the support MVP (helpmvp*) is not paid, they need none.
 // Cross Coins (type 32) are summed into `coins` (one balance, player.multiPoint); every other prize is an item with its skill
 // (as the first-clear medals of I-392).

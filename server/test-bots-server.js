@@ -78,7 +78,7 @@ run('every_bot_can_join_a_cross_room', () => {
   const client = { Qt1D: record(42), QPEA: record(48), LL4A: false };
   for (const p of t.botProfiles()) {
     t.player.party = { members: [p.index] };
-    assert.ok(createCompanions(t.crossCompanions(), client), p.name);
+    assert.ok(createCompanions(t.crossCompany(), client), p.name);
   }
   delete t.player.party;
 });
