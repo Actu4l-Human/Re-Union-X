@@ -191,6 +191,25 @@ const publishedBy = (r, props) => {
     return [m.params[254], m.params[251]];
   });
 };
+// the companions' walks among messages: [actor, from, to]
+const walksIn = (messages) => messages.map((m) => {
+  const { from, to, walking } = readWalk(m.params[245]);
+  assert.deepStrictEqual([m.kind, m.code, walking], ['EVENT', 3, 1]);
+  return [m.params[254], from, to];
+});
+// a room with these companions, the player at 400, 700. report: the player's walk, sent once a second while a finger is on the screen;
+// rest: what follows when no other report comes
+const withWalks = (bots, check) => withRoom((r, join) => withTimers((timers) => {
+  r.h.setCompanions(bots); join();
+  publishedBy(r, { JT8W1: field({ x: 400, y: 700 }) });
+  const report = (...at) => { timers.length = 0; return walksIn(r.ask(253, { 244: 3, 245: walk(...at) })); };
+  const rest = () => {
+    r.sent.length = 0;
+    timers.splice(0).forEach(({ fn, ms }) => { assert.ok(ms > 1000 && ms < 2000, `after ${ms} ms`); fn(); });
+    return walksIn(r.msgs(r.sent.flatMap((s) => parse(s.buf))));
+  };
+  check({ r, report, rest, timers });
+}));
 // the same for a room with one companion: its properties (null: nothing)
 const published = (r, props) => {
   const all = publishedBy(r, props);
@@ -265,32 +284,60 @@ run('companion_enters_every_area_on_the_players_spot_and_steps_ahead', () => wit
   assert.deepStrictEqual(place({ area: 1, x: 2700, y: 500, facing: 1 }), { state: 2, target: -1, area: 1, boss: 0, from: [2700, 500], to: [2600, 500], walking: 1 });
 }));
 
-run('companion_walks_after_the_player_and_stops_short', () => withRoom((r, join) => {
-  r.h.setCompanions([companion]); join();
-  published(r, { JT8W1: field({ x: 400, y: 700 }) });
-  const follow = (...at) => r.ask(253, { 244: 3, 245: walk(...at) }).map((m) => [m.kind, m.code, m.params[254], readWalk(m.params[245])]);
-  assert.deepStrictEqual(follow(400, 700, 900, 700), []); // already at that distance
-  assert.deepStrictEqual(follow(900, 700, 1400, 700), [['EVENT', 3, 2, { from: [500, 700], to: [800, 700], area: 0, walking: 1, facing: -1 }]]);
-  assert.deepStrictEqual(follow(800, 400, 700, 400), [['EVENT', 3, 2, { from: [800, 700], to: [800, 500], area: 0, walking: 1, facing: 1 }]]);
-  assert.deepStrictEqual(follow(2000, 400, 2100, 400, 1), []); // the other area's state has not arrived yet
+// Straight to the player a companion walks into walls, and the client puts a partner right only when it is 512 units off
+run('companions_keep_to_the_players_path', () => withWalks(crew.slice(0, 3), ({ report }) => {
+  assert.deepStrictEqual(report(400, 700, 900, 700), []); // the player has not left yet
+  assert.deepStrictEqual(report(1400, 700, 1500, 700), [[2, [500, 700], [1300, 700]], [3, [480, 700], [1240, 700]], [4, [460, 700], [1180, 700]]]);
+  // round a corner: 100, 160 and 220 units behind along the path, not across it
+  assert.deepStrictEqual(report(1400, 850, 1400, 1500), [[2, [1300, 700], [1400, 750]], [3, [1240, 700], [1390, 700]], [4, [1180, 700], [1330, 700]]]);
+  assert.deepStrictEqual(report(1400, 1450, 1400, 1500), [[2, [1400, 750], [1400, 1350]], [3, [1390, 700], [1400, 1290]], [4, [1330, 700], [1400, 1230]]]);
+  assert.deepStrictEqual(report(2000, 400, 2100, 400, 1), []); // the other area's state has not arrived yet
 }));
 
-run('companions_spread_out', () => withRoom((r, join) => {
+// A tap is one report. After the last one the player still walks to its destination, up to a screen away.
+run('companions_close_up_when_the_player_stops', () => withWalks(crew.slice(0, 2), ({ r, report, rest, timers }) => {
+  assert.deepStrictEqual(report(400, 700, 1200, 700), []);
+  assert.deepStrictEqual(rest(), [[2, [500, 700], [1100, 700]], [3, [480, 700], [1040, 700]]]);
+  assert.deepStrictEqual(report(1200, 700, 1200, 1500), []); // the player got there, and so did they
+  assert.deepStrictEqual(rest(), [[2, [1100, 700], [1200, 1400]], [3, [1040, 700], [1200, 1340]]]);
+  // it did not: they go to their places behind where it is, and no longer count on that destination
+  assert.deepStrictEqual(report(1200, 1000, 1200, 1500), [[2, [1200, 900], [1200, 900]], [3, [1200, 840], [1200, 840]]]);
+  const [older] = timers;
+  assert.deepStrictEqual(report(1200, 1300, 1200, 1500), [[2, [1200, 900], [1200, 1200]], [3, [1200, 840], [1200, 1140]]]);
+  r.sent.length = 0; older.fn();
+  assert.deepStrictEqual(r.sent, [], 'only the last report counts');
+}));
+
+// facing -1 looks right. After a correction the server does not know where they come from: they look where the player does
+run('companions_look_where_they_walk', () => withWalks([companion], ({ r, rest, timers }) => {
+  const looks = (...at) => { timers.length = 0; return r.ask(253, { 244: 3, 245: walk(...at) }).map((m) => readWalk(m.params[245]).facing); };
+  assert.deepStrictEqual(looks(900, 700, 1200, 700), [-1]);
+  assert.strictEqual(rest().length, 1); // on to the destination
+  assert.deepStrictEqual(looks(1000, 700, 1200, 700), [-1]); // the player is not there yet
+  assert.deepStrictEqual(looks(600, 700, 500, 700), [1]);
+}));
+
+run('companions_do_not_close_up_on_a_place_the_player_cannot_reach', () => withWalks([companion], ({ r, report, rest }) => {
+  report(900, 700, 1600, 700);
+  // it has not moved in a second: a wall. The companion is reminded of its place, where the client puts it if a corner stopped it
+  assert.deepStrictEqual(report(900, 700, 1610, 700), [[2, [800, 700], [800, 700]]]);
+  assert.deepStrictEqual(rest(), []);
+  report(1000, 700, 1800, 700);
+  const fought = (state, x) => readField(published(r, { JT8W1: field({ state, target: 3, x, y: 700 }) }).JT8W200007);
+  assert.deepStrictEqual(fought(1, 1200).to, [1100, 700]);
+  assert.deepStrictEqual(rest(), []); // a fight ended the walk
+  const { from, to } = fought(2, 1350);
+  assert.deepStrictEqual([from, to], [[1350, 700], [1250, 700]]); // after it the companion comes from beside the player
+}));
+
+run('companions_enter_an_area_side_by_side', () => withRoom((r, join) => {
   r.h.setCompanions(crew.slice(0, 3)); join();
   const place = (at) => publishedBy(r, { JT8W1: field(at) }).map(([actor, props], i) => {
     assert.deepStrictEqual(Object.keys(props), [`JT8W${crew[i].userId}`]);
     const { from, to } = readField(Object.values(props)[0]);
     return [actor, from, to];
   });
-  const follow = (...at) => r.ask(253, { 244: 3, 245: walk(...at) }).map((m) => {
-    const { from, to } = readWalk(m.params[245]);
-    return [m.code, m.params[254], from, to];
-  });
   assert.deepStrictEqual(place({ x: 400, y: 700 }), [[2, [400, 700], [500, 700]], [3, [400, 700], [480, 700]], [4, [400, 700], [460, 700]]]);
-  assert.deepStrictEqual(follow(1400, 700, 1500, 700),
-    [[3, 2, [500, 700], [1300, 700]], [3, 3, [480, 700], [1240, 700]], [3, 4, [460, 700], [1180, 700]]]);
-  assert.deepStrictEqual(follow(1150, 700, 1100, 700), [[3, 2, [1300, 700], [1250, 700]]]); // the others are near enough
-  assert.deepStrictEqual(follow(1200, 700, 1100, 700), []);
   assert.deepStrictEqual(place({ area: 1, x: 2700, y: 500, facing: 1 }), [[2, [2700, 500], [2600, 500]], [3, [2700, 500], [2620, 500]], [4, [2700, 500], [2640, 500]]]);
 }));
 
@@ -305,7 +352,7 @@ run('companion_fights_the_same_enemy_for_half_the_damage', () => withRoom((r, jo
   r.h.setCompanions([companion]); join();
   published(r, { JT8W1: field({ x: 400, y: 700 }) });
   assert.deepStrictEqual(readField(published(r, { JT8W1: field({ state: 1, target: 12, boss: 1, x: 420, y: 700 }) }).JT8W200007),
-    { state: 1, target: 12, area: 0, boss: 1, from: [400, 700], to: [500, 700], walking: 1 });
+    { state: 1, target: 12, area: 0, boss: 1, from: [420, 700], to: [500, 700], walking: 1 });
   const out = published(r, { [hit(1n, 12)]: record(damage(3, 9001n, 10566)), [hit(1n, 13)]: record(damage(0, 50n)), vv541: record(total(9051n)) });
   assert.deepStrictEqual(Object.keys(out).sort(), [hit(200007n, 12), hit(200007n, 13), 'vv54200007'].sort());
   // a Keyblade swing, never the player's Medal: attack 1 is in no burst table. Attack 0 is an empty row there, which hangs the client's turn

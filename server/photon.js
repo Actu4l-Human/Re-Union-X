@@ -118,7 +118,7 @@ function cmd(type, channel, flags, seq, payload, reserved = 0) {
 }
 
 // Operation responders, by code: function(peer, params, raw, bots) -> {rc, dbg, params, events} | null (log only).
-// No rc: the operation has no response, only events. disconnect: the server drops the client. later: an event sent after SUPPORT_DELAY.
+// No rc: the operation has no response, only events. disconnect: the server drops the client. later: { after (ms), events() } sent then.
 // To be completed from captures: 230 Authenticate, 227 CreateGame, 226 JoinGame, 229 JoinLobby, 253 RaiseEvent...
 const RESPONDERS = {
   // JoinGame on the GAME SERVER (226, role 'game'): response with player number, player list, room/player properties,
@@ -157,8 +157,10 @@ const RESPONDERS = {
   226: (peer, prm) => peer.role === 'game' ? null : ({ op: process.env.KHUX_PHOTON_OP226 === '226' ? 226 : 227, rc: 0, params: { 255: prm[255], 230: GAME_ADDRESS, 221: 'reluxtoken' } }),
   // RaiseEvent (253): code 3 is the player walking (244 code, 245 data)
   253: (peer, prm) => {
-    if (prm[244] !== 3 || !peer.companions) return null;
-    return { events: peer.companions.walk(prm[245]).map(({ actor, data }) => ({ code: 3, params: { 245: data, 254: actor } })) };
+    const step = prm[244] === 3 && peer.companions?.walk(prm[245]);
+    if (!step) return null;
+    const events = (walks) => walks.map(({ actor, data }) => ({ code: 3, params: { 245: data, 254: actor } }));
+    return { events: events(step.now), later: { after: WALK_END, events: () => events(step.rest()) } };
   },
   // SetProperties (252): the client also sends them with an expected comparison (231, CAS): OK response like a Photon server (one room, one player)
   252: (peer, prm, raw) => {
@@ -174,7 +176,7 @@ const RESPONDERS = {
           if (companions) {
             for (const { actor, props } of companions.changes(prm[251])) out.events.push({ code: 253, params: { 253: 0, 254: actor, 251: { hash: props } } });
             const support = companions.support(prm[251]);
-            if (support) out.later = { code: 253, params: { 253: 0, 254: companions.joins[0].actor, 251: { hash: support } } };
+            if (support) out.later = { after: SUPPORT_DELAY, events: () => [{ code: 253, params: { 253: 0, 254: companions.joins[0].actor, 251: { hash: support } } }] };
           }
         }
       }
@@ -256,6 +258,7 @@ const FRAG_TTL = 30000;               // ms: a message whose fragments stop comi
 const MAX_PEERS = 64;
 const PEER_TTL = 10 * 60000;          // ms without a datagram: the peer is forgotten
 const SUPPORT_DELAY = 5000;           // ms before the companions help a knocked-out player: the client opens its Continue window after 30 s
+const WALK_END = 1200;                // ms without a report of the player's walk (one a second): the finger is off the screen
 // reliable message to the client: beyond ~1000 bytes it is split into SendFragment commands (the client receives 1200-byte MTU datagrams)
 function relCmds(peer, ch, msg) {
   const MAX = 1000;
@@ -441,8 +444,9 @@ function createHandler(logOut, transmit, address) {
               const { companions } = peer;
               setTimeout(() => {
                 if (peer.closed || peer.companions !== companions) return;
-                send(peer, relCmds(peer, c.channel, eventMsg(r.later.code, r.later.params)), challenge);
-              }, SUPPORT_DELAY).unref();
+                const cmds = r.later.events().flatMap((ev) => relCmds(peer, c.channel, eventMsg(ev.code, ev.params)));
+                if (cmds.length) send(peer, cmds, challenge);
+              }, r.later.after).unref();
             }
           }
         }

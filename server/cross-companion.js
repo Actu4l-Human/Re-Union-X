@@ -4,9 +4,12 @@
 'use strict';
 
 const UNIT = 256;         // positions are sent in 1/256 of a map unit
-// Formation, by the companion's index from 0: the distance it keeps from the player, and its step ahead when it enters an area
+// Formation, by the companion's index from 0: how far behind the player it keeps on its path, and its step ahead when it enters an area
 const gapOf = (place) => (100 + 60 * place) * UNIT;
 const stepOf = (place) => (100 - 20 * place) * UNIT;
+// How far off its place (map units) the client lets a partner be before it puts it there: battleMisc 1309, as server.js serves it.
+// Originally 512, too much for a companion: one that a corner stopped stayed behind while the player stood on the next landing.
+const STRAY = 300;
 // An attack in no burst table: the client swings the partner's Keyblade. Not 0: the served table has an empty row 0, the client takes
 // it for a Medal, plays no animation and waits for its end (the enemy turn never comes).
 const SWING = 1;
@@ -41,7 +44,10 @@ function createCompanions(bots, player) {
   if (!self || !worn || typeof player.LL4A !== 'boolean') return null;
   const playerId = self.readBigUInt64LE(0);
 
-  let area = -1;   // the player's, for every companion
+  // The player's path through the area: where it was at each report. The companions keep to it: straight to the player they walk into walls.
+  let area = -1, path = [];
+  let assumed = false; // the end of the path is where the player was going, not a place it reported
+  let last = null;     // the player's last report of the walk it is on: { x, y }
   // the player is actor 1; at, to: where the companion walks from and to
   const crew = bots.map(({ userId }, place) => ({ actor: place + 2, id: BigInt(userId), gap: gapOf(place), step: stepOf(place), at: [0, 0], to: [0, 0] }));
 
@@ -59,17 +65,45 @@ function createCompanions(bots, player) {
 
   // JT8W<user id>, 34 bytes: i32 state (0 leaving the area, 1 in battle, 2 on the field, 3 at the goal, 4 loading), i32 enemy,
   // i32 enemy generation, u16 area, u8, u8 boss, i32 x, y, x and y of the walk, u8 walking, i8 facing (-1 looks right).
-  // A companion does what the player does, from its own place. It enters an area on the player's spot, the only one known to be
-  // walkable (put inside a wall it could not leave), and steps ahead.
-  function enter(body) {
-    if (body.readUInt16LE(12) === area) return;
-    area = body.readUInt16LE(12);
-    const x = body.readInt32LE(16), y = body.readInt32LE(20), facing = body.readInt8(33);
+  // A companion does what the player does, from its own place. It enters an area and comes out of a fight on the player's spot, the only
+  // one known to be walkable (put inside a wall it could not leave). In a new area, with no path behind the player yet, it steps ahead.
+  function place(body) {
+    const spot = [body.readInt32LE(16), body.readInt32LE(20)], facing = body.readInt8(33);
+    last = null;
+    if (body.readUInt16LE(12) !== area) {
+      area = body.readUInt16LE(12);
+      path = [];
+      assumed = false;
+      for (const c of crew) c.to = [spot[0] - facing * c.step, spot[1]];
+    }
+    extend(spot);
     for (const c of crew) {
-      c.at = [x, y];
-      c.to = [x - facing * c.step, y];
+      c.at = spot;
+      c.to = behind(c.gap) || c.to;
     }
   }
+  function extend(spot, isAssumed = false) {
+    if (assumed) path.pop();
+    assumed = isAssumed;
+    path.push(spot);
+  }
+  /** the point of the path `gap` before its end, null while the path is shorter */
+  function behind(gap) {
+    for (let i = path.length - 1; i > 0; i--) {
+      const [x, y] = path[i], dx = path[i - 1][0] - x, dy = path[i - 1][1] - y, leg = Math.hypot(dx, dy);
+      if (leg >= gap) return [x + Math.round(dx * gap / leg), y + Math.round(dy * gap / leg)];
+      gap -= leg;
+    }
+    return null;
+  }
+  /** sends the companions on to their places on the path; those that move, or all that have one */
+  const follow = (all = false) => crew.filter((c) => {
+    const to = behind(c.gap);
+    if (!to || (!all && to[0] === c.to[0] && to[1] === c.to[1])) return false;
+    c.at = c.to;
+    c.to = to;
+    return true;
+  });
   const writeWalk = (body, { at, to }, offset) => [...at, ...to].forEach((v, i) => body.writeInt32LE(v, offset + i * 4));
 
   return {
@@ -83,7 +117,7 @@ function createCompanions(bots, player) {
         if (key === `JT8W${playerId}`) {
           const body = open(value, 34);
           if (!body) continue;
-          enter(body);
+          place(body);
           body[32] = 1;
           crew.forEach((c, i) => { writeWalk(body, c, 16); out[i].props[`JT8W${c.id}`] = seal(body); });
         } else if (key === `vv54${playerId}`) {   // u64 total damage: half, so the player stays the damage MVP
@@ -128,26 +162,34 @@ function createCompanions(bots, player) {
     },
 
     /**
-     * event 3, 20 bytes: i32 x, y, x and y of the walk, u16 area, u8 walking, i8 facing. [{ actor, data }]: the walks after the player's
-     * of the companions it left behind.
+     * event 3, 20 bytes: i32 x, y, x and y of the walk, u16 area, u8 walking, i8 facing. The client reports a walk once a second, only
+     * while a finger is on the screen. null, or the companions' own walks, [{ actor, data }]: `now`, and `rest()` when no other report
+     * comes: the player goes on to its destination, up to a screen away, unless a wall holds it.
      */
     walk(value) {
-      const body = open(value, 20), out = [];
-      if (!body || body.readUInt16LE(16) !== area) return out;
-      const x = body.readInt32LE(0), y = body.readInt32LE(4);
-      for (const c of crew) {
-        const dx = x - c.to[0], dy = y - c.to[1];
-        const far = Math.hypot(dx, dy);
-        if (far <= c.gap) continue;
-        c.at = c.to;
-        c.to = [c.at[0] + Math.round(dx * (far - c.gap) / far), c.at[1] + Math.round(dy * (far - c.gap) / far)];
+      const body = open(value, 20);
+      if (!body || body.readUInt16LE(16) !== area) return null;
+      const report = { x: body.readInt32LE(0), y: body.readInt32LE(4) }, goal = [body.readInt32LE(8), body.readInt32LE(12)];
+      const held = last?.x === report.x && last?.y === report.y, corrected = assumed, facing = body.readInt8(19);
+      last = report;
+      const walks = (moved) => moved.map((c) => {
         writeWalk(body, c, 0);
-        body.writeInt8(dx > 0 ? -1 : 1, 19);
-        out.push({ actor: c.actor, data: seal(body) });
-      }
-      return out;
+        body.writeInt8(Math.sign(c.at[0] - c.to[0]) || facing, 19); // not to a side: as the player looks
+        return { actor: c.actor, data: seal(body) };
+      });
+      extend([report.x, report.y]);
+      const moved = follow(held); // the player stands, its finger still down: remind them all, a corner may have stopped some
+      if (corrected) for (const c of moved) c.at = c.to; // where they were going may be out of reach
+      return {
+        now: walks(moved),
+        rest() {
+          if (held || last !== report) return [];
+          extend(goal, true);
+          return walks(follow());
+        },
+      };
     },
   };
 }
 
-module.exports = { createCompanions };
+module.exports = { createCompanions, STRAY };

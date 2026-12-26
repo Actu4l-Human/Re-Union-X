@@ -403,20 +403,33 @@ partner's own client sends. `photon.js` handles the protocol and `cross-companio
 number). No Join was readable, so no partner ever appeared, whatever its records said. The server now sends `0x79`, a 16-bit
 count and the element type `0x69`.
 
-| Record | Content | What the companion sends |
+| Record | Content | What each companion sends |
 | --- | --- | --- |
 | `Qt1D` | user ID, name, pet flag | its own ID and name, no pet; the client ignores a partner with the player's ID |
 | `QPEA` | avatar parts, Keyblade in hand | its own look, the player's Keyblade |
 | `JT8W<user ID>` | state, enemy, area, position, destination | the player's state and enemy, its own position |
-| event 3 | walk | a walk after the player that stops 100 units short |
+| event 3 | walk | a walk along the player's path that stops 100 units short, and 60 more for each companion before it |
 | `CGSB<base64 of user ID and enemy>` | damage total, attack ID | half the player's damage, attack 1 |
 | `vv54<user ID>` | total damage | half the player's, so that the player stays the damage MVP |
-| `tHgM<base64 of helper ID and player ID>` | knockout number, supports given for it | the knockout number twice with helper ID 0, five seconds after the player goes down |
+| `tHgM<base64 of helper ID and player ID>` | knockout number, supports given for it | the knockout number twice with helper ID 0, five seconds after the player goes down, once for the whole room |
 
 - **Attack 1, never 0.** The client plays an attack ID that is in no `burst` row as a Keyblade swing. The served table has an empty
   row 0, so the client takes 0 for a Medal, plays no animation and waits for its end: the enemy turn never comes.
 - **The companion enters each area on the player's position**, the only one known to be walkable. Placed at a fixed distance it
   could land inside a wall, and it could not leave it.
+- **The companions keep to the player's path.** Until 25-12-2026 a companion walked straight at the player. With five of them, four
+  stayed behind a staircase for the rest of the area: a partner that meets a wall slides along it, and the client puts it on the
+  position it is sent only when it is further away from it than `battleMisc` 1309 (read in `0xf29ed8`), 512 units in the original
+  table. The server sent the positions it assumed, so it never noticed. Now each report of the player's walk extends a path, and
+  every companion goes to its own distance behind the end of that path.
+- **`battleMisc` 1309 is served as 300** (`STRAY` in `cross-companion.js`). A corner can still stop a companion: on stage 17032302
+  three of them stayed on the stairs, 436 to 484 units from the player on the next landing, inside the original limit. While the
+  player stands still with a finger on the screen, every report also reminds the companions of their places. The client downloads
+  the table again only when the master revision changes, so raise `KHUX_REVISION` with the package.
+- **After a fight they start from the player's spot**, as when they enter an area, and walk to their places behind it.
+- **They close up when the player stops.** The last report of a walk comes up to a second before the finger leaves the screen, and
+  the player then walks on to its destination, up to a screen away. When no report follows for 1.2 seconds, the companions go on to
+  that destination too, unless the player was held by a wall (two reports from the same spot).
 - **Support.** `tLFJ<user ID>` holds the player's knockout number and flags (2 means down). The client waits about 30 seconds for a
   partner, then opens its Continue window. The player gets up when the supports for that knockout reach the knockout number.
 - **The helper ID is 0, never the companion's.** For a helper in the room the client plays burst effect 15031
@@ -435,6 +448,10 @@ enemies' attack at ten times the normal value (`KHUX_BENCH_ENEMY_ATK=10`), then 
 The player was knocked out 24, 16 and 24 times and got up every time, about five seconds later. The first results screen listed both
 players with 66.6 % and 33.3 % of the damage. Play Again opened the next room and started it with the companion. A companion with the
 other gender's avatar parts is drawn correctly. The logs have no `/system/errorlog` and no DISCONNECT with flags 2.
+
+A quest with five companions ran to `/multi/clear` as well: stage 17032306, with the enemies' attack at ten times the normal value.
+The player was knocked out six times and got up every time. The results screen listed six players, the local one with 28.5 % of the
+damage and each companion with 14.2 %. Whenever the player stood still for 2.5 seconds, all five were within 206 units of it.
 
 ## Begin with Party
 
