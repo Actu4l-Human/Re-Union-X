@@ -53,7 +53,8 @@ const routesPvp = require('./routes-pvp'); // Coliseum PvP (PvP Part 1 Task 3)
 const pvpRules = require('./pvp-rules');
 const pvpOpponents = require('./pvp-opponents'); // PvP opponent generator (Part 4)
 const bots = require('./bots'); // companion bots (KHUX_BOTS=0 off)
-const options = require('./options'); // the player's options page: how many companions
+const options = require('./options'); // the player's options page: how many companions, who and how
+const { medalKind } = require('./detail-cards');
 const saveEditor = require('./save-editor');
 const { STRAY } = require('./cross-companion');
 const { eventsTabOrder } = require('./events-tab-order'); // Events tab order (user 10-11)
@@ -2644,7 +2645,9 @@ function closestBots(count, chosen = []) {
   const party = botProfiles().filter((p) => mine.has(p.index)), others = botProfiles().filter((p) => !mine.has(p.index));
   return [...new Set([...chosen, ...party, ...bots.daily(others, Math.floor(realNow() / 86400000), DAY_BOTS)])].slice(0, count);
 }
-const supportBots = () => closestBots(botCount('support'));
+// a list of the options page (options.js CREWS): the companions the player wants first
+const chosenCompanions = (list) => options.crewOf(player.serverOptions, list).map((index) => botProfiles().find((p) => p.index === index)).filter(Boolean);
+const supportBots = () => closestBots(botCount('support'), chosenCompanions('lenders'));
 function supportUsersFor(id, now) {
   if (!id) return [];
   const p = botCount('support') && botById(id);
@@ -2653,10 +2656,8 @@ function supportUsersFor(id, now) {
   return medal ? [selfPlayerElement(now, medal)] : [];
 }
 
-const raidHelpers = () => closestBots(botCount('raid')).map(bots.raidUser);
-const reliefHost = () => closestBots(botCount('relief')).map(bots.raidUser)[0] || null;
-
-const chosenCompanions = () => options.crewOf(player.serverOptions).map((index) => botProfiles().find((p) => p.index === index)).filter(Boolean);
+const raidHelpers = () => closestBots(botCount('raid'), chosenCompanions('helpers')).map(bots.raidUser);
+const reliefHost = () => closestBots(botCount('relief'), chosenCompanions('helpers')).map(bots.raidUser)[0] || null;
 // the picture of an outfit: the card of an avatar board that gives it, null when none of its boards has one
 var outfitCardMemo = null;
 function outfitCard(bodyPartsId) {
@@ -2673,10 +2674,15 @@ function outfitCard(bodyPartsId) {
 }
 function companionChoices() {
   const mine = new Set(player.party?.members || []), outfits = new Map(masterRows('avatarParts').map((p) => [p.avatarPartsId, p.name]));
-  return botProfiles().map(({ index, name, userAvatar: { bodyPartsId } }) => ({ index, name, outfit: outfits.get(bodyPartsId), card: outfitCard(bodyPartsId), party: mine.has(index) }));
+  const medals = new Map(masterRows('medal').map((r) => [r.medalId, r])), attacks = new Map(masterRows('burst').map((r) => [r.burstId, r]));
+  return botProfiles().map(({ index, name, userAvatar: { bodyPartsId }, userMedal }) => {
+    const medal = medals.get(userMedal.medalId);
+    return { index, name, outfit: outfits.get(bodyPartsId), card: outfitCard(bodyPartsId), party: mine.has(index),
+      medal: { name: `${medal.name}\u00a0${medal.rare}\u2605`, kind: medalKind(medal), effect: attacks.get(medal.burstId)?.description || '' } };
+  });
 }
 
-// GET /web/options and /web/options/crew (options.js); POST /web/options/<id>/<value> or /web/options/crew/<index>/<0|1>: a choice
+// GET /web/options and /web/options/<list> (options.js); POST /web/options/<option>/<value> or /web/options/<list>/<index>/<0|1>: a choice
 function respondOptionsWeb(res, req) {
   const p = req.url.split('?')[0];
   const reply = (code, type, text) => { const b = Buffer.from(text, 'utf8'); res.writeHead(code, { 'Content-Type': type, 'Content-Length': b.length }); res.end(b); };
@@ -2684,16 +2690,17 @@ function respondOptionsWeb(res, req) {
     const change = options.parse(p);
     if (!change) return reply(400, 'application/json', JSON.stringify({ ok: false, why: 'unknown option or value' }));
     const chosen = options.choose(player.serverOptions, change);
-    if (!chosen) return reply(409, 'application/json', JSON.stringify({ ok: false, tell: options.CREW_FULL }));
+    if (!chosen) return reply(409, 'application/json', JSON.stringify({ ok: false, tell: options.crewFull(change.id) }));
     player.serverOptions = chosen;
     savePlayer();
-    const crew = options.crewOf(chosen);
-    console.log(`[options] ${change.id} = ${change.id === 'crew' ? crew : change.value}`);
-    return reply(200, 'application/json', JSON.stringify({ ok: true, ...(change.id === 'crew' && { crew }) }));
+    const crew = change.index && options.crewOf(chosen, change.id);
+    console.log(`[options] ${change.id} = ${crew || change.value}`);
+    return reply(200, 'application/json', JSON.stringify({ ok: true, crew }));
   }
+  const list = options.CREWS.find((c) => p === `/web/options/${c.id}`);
   let page = null;
-  if (p === '/web/options') page = options.optionsPage(player.serverOptions, chosenCompanions().map((c) => c.name), bots.on);
-  else if (p === '/web/options/crew' && bots.on('cross')) page = options.crewPage(player.serverOptions, companionChoices());
+  if (p === '/web/options') page = options.optionsPage(player.serverOptions, (id) => chosenCompanions(id).map((c) => c.name), bots.on);
+  else if (list && bots.on(list.of)) page = options.crewPage(list, player.serverOptions, companionChoices());
   return page ? reply(200, 'text/html; charset=utf-8', withPhone(page)) : reply(404, 'text/html; charset=utf-8', 'not found');
 }
 
@@ -7503,7 +7510,7 @@ function multiScheduleData() {
   return multiSchedule;
 }
 let multiInstance = null;
-const crossCompanions = () => closestBots(botCount('cross'), chosenCompanions()).map((p) => ({ userId: p.userId, name: p.name, look: p.userAvatar }));
+const crossCompanions = () => closestBots(botCount('cross'), chosenCompanions('crew')).map((p) => ({ userId: p.userId, name: p.name, look: p.userAvatar }));
 // what the next Union Cross room gets (multi.js -> photon.js -> cross-companion.js)
 const crossCompany = () => ({ crew: crossCompanions(), power: options.valueOf(player.serverOptions, 'power'), help: options.valueOf(player.serverOptions, 'help') });
 

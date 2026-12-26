@@ -70,7 +70,7 @@ Re-Union X is a fan restoration that works **completely offline**: there are **n
 
 Where the original showed other players, you meet **generated companions** (not original): shared Medals before a quest, parties and their chat, Lux rankings, raids and Union Cross. This server makes them up; they are not real players.
 
-In the game, choose how many you meet under **Other › Notices › Options**.
+Under **Other › Notices › Options** you choose how many you meet, and who joins your rooms, helps in raids and lends you a Medal.
 
 ### 📅 Your Story is your calendar — one week of your period at a time
 
@@ -1164,7 +1164,7 @@ The quest top shows the weekday AP; on Saturday and Sunday the yellow «Bonus Ti
 
 Raids are **solo for now**: no other player joins your fight. Every raid can be won alone with its original HP, over several attempts.
 
-**Generated companions** help (not original). After a fight you lose, up to three of them take **25%** of the HP of your boss together, but never its last point; fewer helpers take less. Once a day, after you defeat your own boss, the boss of a companion appears in the list with part of its HP already gone: a win pays like one of yours, but your boss level stays the same and no level rewards are given.
+**Generated companions** help (not original). After a fight you lose, up to three of them take **25%** of the HP of your boss together, but never its last point; fewer helpers take less. You choose how many help, and who, under **Other › Notices › Options**. Once a day, after you defeat your own boss, the boss of a companion appears in the list with part of its HP already gone: a win pays like one of yours, but your boss level stays the same and no level rewards are given.
 
 A boss you do not defeat **keeps the damage** you dealt: it stays on the field with the HP it has left until you defeat it or its timer runs out and it escapes. The first fight costs 0 AP; each further attempt costs the AP shown.
 

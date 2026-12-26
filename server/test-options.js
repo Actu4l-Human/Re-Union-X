@@ -21,7 +21,7 @@ function web(method, url) {
   return out;
 }
 const choose = (id, value) => web('POST', `/web/options/${id}/${value}`);
-const pick = (index, on = 1) => choose(`crew/${index}`, on);
+const pick = (index, on = 1, list = 'crew') => choose(`${list}/${index}`, on);
 const saved = () => JSON.parse(fs.readFileSync(process.env.KHUX_SAVE, 'utf8')).serverOptions;
 // what the page shows: { option: [choices, chosen] }
 function shown() {
@@ -52,7 +52,8 @@ run('a_choice_is_saved_and_shown_again', () => {
 
 run('a_bad_request_changes_nothing', () => {
   for (const url of ['cross/6', 'raid/4', 'party/2', 'cross/-1', 'cross/x', 'cross/', 'cross', 'unknown/1', 'constructor/1', '__proto__/1', 'cross/1/1',
-    'cross/05', 'power/30', 'power/0', 'help/7', 'crew', 'crew/3', 'crew/0/1', 'crew/25/1', 'crew/3/2', 'crew/x/1', 'crew/03/1']) {
+    'cross/05', 'power/30', 'power/0', 'help/7', 'crew', 'crew/3', 'crew/0/1', 'crew/25/1', 'crew/3/2', 'crew/x/1', 'crew/03/1',
+    'helpers/3', 'helpers/0/1', 'lenders/25/1', 'raid/1/1']) {
     const { code, body } = web('POST', `/web/options/${url}`);
     assert.deepStrictEqual([code, JSON.parse(body).ok], [400, false], url);
   }
@@ -82,14 +83,15 @@ run('the_page_shows_what_the_server_saved', () => {
   assert.strictEqual(answer(tap(2), 200), 2);
 });
 run('a_damaged_save_falls_back_to_the_defaults', () => {
-  for (const bad of [{ cross: 9, raid: -1, support: '5', relief: null, party: 0.5, ranking: true, power: 60, help: 3, crew: 'x' }, 'x', null, [], { crew: { 0: 1 } }]) {
+  for (const bad of [{ cross: 9, raid: -1, support: '5', relief: null, party: 0.5, ranking: true, power: 60, help: 3, crew: 'x', helpers: 3 }, 'x', null, [], { crew: { 0: 1 } }]) {
     t.player.serverOptions = bad;
     assert.deepStrictEqual(shown(), DEFAULTS);
     assert.strictEqual(t.crossCompanions().length, 1);
-    assert.deepStrictEqual(chosen(), []);
+    assert.deepStrictEqual([chosen(), chosen('helpers'), chosen('lenders')], [[], [], []]);
   }
-  t.player.serverOptions = { crew: [4, 4, 0, 25, '2', 2.5, null, 9, 10, 11, 12, 13] };
-  assert.deepStrictEqual(chosen(), [4, 9, 10, 11, 12]);
+  const odd = [4, 4, 0, 25, '2', 2.5, null, 9, 10, 11, 12, 13];
+  t.player.serverOptions = { crew: odd, helpers: odd };
+  assert.deepStrictEqual([chosen(), chosen('helpers')], [[4, 9, 10, 11, 12], [4, 9, 10]]);
   reset();
   t.player.serverOptions = 'x';
   assert.strictEqual(choose('cross', 2).code, 200);
@@ -115,11 +117,11 @@ run('the_number_of_union_cross_companions', () => {
   reset();
 });
 
-// the companions ticked on the page of all 24, and what a room gets
-function chosen() {
-  const all = [...web('GET', '/web/options/crew').body.matchAll(/<input type="checkbox" name="crew\/(\d+)"( checked)?>/g)];
-  assert.strictEqual(all.length, 24);
-  return all.filter(([, , on]) => on).map(([, index]) => Number(index));
+// the companions ticked on a page of all 24
+function chosen(list = 'crew') {
+  const all = [...web('GET', `/web/options/${list}`).body.matchAll(/<input type="checkbox" name="([a-z]+)\/(\d+)"( checked)?>/g)];
+  assert.deepStrictEqual([all.length, new Set(all.map(([, name]) => name))], [24, new Set([list])]);
+  return all.filter(([, , , on]) => on).map(([, , index]) => Number(index));
 }
 
 run('chosen_companions_join_first_in_the_order_chosen', () => {
@@ -143,6 +145,44 @@ run('chosen_companions_join_first_in_the_order_chosen', () => {
   reset();
 });
 
+run('chosen_raid_helpers_and_lenders_come_first_too', () => {
+  const all = t.botProfiles(), name = (index) => all.find((p) => p.index === index).name;
+  const now = { crew: () => t.crossCompanions().map((c) => c.name), helpers: () => t.raidHelpers().map((h) => h.name), lenders: () => t.supportBots().map((p) => p.name) };
+  for (const [list, count] of [['helpers', 'raid'], ['lenders', 'support']]) {
+    const others = Object.keys(now).filter((k) => k !== list), rest = () => others.map((k) => now[k]());
+    const before = now[list](), untouched = rest(), [a, b, c] = all.filter((p) => !before.includes(p.name)).map((p) => p.index);
+    assert.deepStrictEqual([JSON.parse(pick(b, 1, list).body), JSON.parse(pick(a, 1, list).body)], [{ ok: true, crew: [b] }, { ok: true, crew: [b, a] }]);
+    assert.deepStrictEqual(saved(), { [list]: [b, a] });
+    assert.deepStrictEqual(now[list](), [name(b), name(a), ...before].slice(0, before.length));
+    assert.deepStrictEqual(rest(), untouched, 'each list counts for its own kind of help');
+    t.player.party = { members: [a, c] };
+    assert.deepStrictEqual(now[list]().slice(0, 3), [name(b), name(a), name(c)], 'then the party');
+    delete t.player.party;
+    choose(count, 1);
+    assert.deepStrictEqual(now[list](), [name(b)], 'how many come is the other option');
+    assert.ok(web('GET', '/web/options').body.includes(`${name(b)}, ${name(a)} first`), 'the options page says who was chosen');
+    pick(b, 0, list);
+    assert.deepStrictEqual([now[list](), saved()], [[name(a)], { [count]: 1, [list]: [a] }]);
+    reset();
+  }
+});
+
+run('the_first_chosen_helper_brings_the_second_raid_boss', () => {
+  const { index, name } = t.botProfiles().find((p) => p.name !== t.reliefHost().name);
+  pick(index, 1, 'helpers'); choose('raid', 0);
+  assert.strictEqual(t.reliefHost().name, name);
+  reset();
+});
+
+run('the_lender_page_describes_each_medal', () => {
+  const page = web('GET', '/web/options/lenders').body, medals = new Map(t.masterRows('medal').map((r) => [r.medalId, r])), text = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  for (const { index, name, userMedal } of t.botProfiles()) {
+    const row = page.split(`name="lenders/${index}"`)[1].split('</label>')[0], medal = medals.get(userMedal.medalId);
+    for (const part of [name, `${medal.name}\u00a0${medal.rare}\u2605`, ['', 'Power', 'Speed', 'Magic'][medal.attribute], ['', 'Upright', 'Reversed'][medal.darklight]]) assert.ok(row.includes(text(part)), `${name}: ${part}`);
+  }
+  assert.ok(!web('GET', '/web/options/helpers').body.includes('Upright'));
+});
+
 run('the_next_room_gets_the_chosen_rules', () => {
   const rules = () => { const { crew, ...rest } = t.crossCompany(); return [crew.length, rest]; };
   assert.deepStrictEqual(rules(), [1, { power: 50, help: 5 }]);
@@ -155,8 +195,15 @@ run('at_most_five_companions_are_chosen', () => {
   for (const index of [3, 9, 12, 20, 24]) assert.strictEqual(pick(index).code, 200);
   const refused = pick(7);
   assert.deepStrictEqual([refused.code, JSON.parse(refused.body).ok], [409, false]);
+  assert.match(JSON.parse(refused.body).tell, /five/);
   assert.deepStrictEqual(saved(), { crew: [3, 9, 12, 20, 24] });
   assert.deepStrictEqual([pick(3, 0).code, pick(7).code, saved().crew], [200, 200, [9, 12, 20, 24, 7]]);
+  reset();
+  for (const index of [3, 9, 12]) assert.strictEqual(pick(index, 1, 'helpers').code, 200);
+  const fourth = pick(7, 1, 'helpers');
+  assert.strictEqual(fourth.code, 409);
+  assert.match(JSON.parse(fourth.body).tell, /three/); // a raid has three helpers at most
+  assert.deepStrictEqual(saved(), { helpers: [3, 9, 12] });
   reset();
 });
 
@@ -238,8 +285,8 @@ run('khux_bots_wins_over_the_page', () => {
     assert.deepStrictEqual(Object.keys(shown()), ['cross', 'power', 'help', 'raid']);
     assert.deepStrictEqual([t.crossCompanions().length, t.supportBots().length], [5, 0]);
     process.env.KHUX_BOTS = 'raid';
-    assert.deepStrictEqual([Object.keys(shown()), web('GET', '/web/options/crew').code], [['raid'], 404]);
-    assert.ok(!web('GET', '/web/options').body.includes('/web/options/crew'));
+    assert.deepStrictEqual([Object.keys(shown()), ...['crew', 'helpers', 'lenders'].map((list) => web('GET', `/web/options/${list}`).code)], [['raid'], 404, 200, 404]);
+    assert.deepStrictEqual(web('GET', '/web/options').body.match(/\/web\/options\/[a-z]+(?=")/g), ['/web/options/helpers']);
     process.env.KHUX_BOTS = '0';
     assert.deepStrictEqual(shown(), {});
     assert.deepStrictEqual([t.crossCompanions().length, t.raidHelpers().length, t.reliefHost()], [0, 0, null]);

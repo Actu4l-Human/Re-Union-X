@@ -752,11 +752,13 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   surface gets, and how the Union Cross companions act. `cross` 0 to 5 (1 by default), `power` 25, 50, 75 or 100 (% of the player's
   damage, 50 by default), `help` 1, 5, 10 or 20 (seconds until they help a knocked-out player, 5 by default) or 0 (never), `raid` 0 to 3,
   `support` 0 to 5, and `relief`, `party` and `ranking` on or off. A choice is sent at once (`POST /web/options/<id>/<value>`) and kept in
-  the save as `player.serverOptions`, so every save has its own. **Who joins** (`/web/options/crew`) lists the 24 companions with the card
-  of their outfit where an avatar board has one: up to five are kept in the order they were chosen
-  (`POST /web/options/crew/<index>/<0|1>`, `player.serverOptions.crew`) and join before anyone else. `KHUX_BOTS` still wins: a surface the
-  server was started without is not shown. To add an option, add a row to `OPTIONS` and read it in `server.js`, with `botCount(id)` when it
-  is a number of generated players.
+  the save as `player.serverOptions`, so every save has its own. Three lists name the companions that come before anyone else: **Who joins**
+  (`crew`, Union Cross rooms), **Who helps** (`helpers`, raids; the first one also hosts the raid boss of a companion) and **Who lends a
+  Medal** (`lenders`, the supporter list). The page of a list (`/web/options/<list>`) shows all 24 with the card of their outfit where an
+  avatar board has one, and for `lenders` the Medal each of them lends at this point of the story. It keeps as many as its number option can
+  ask for, in the order they were chosen (`POST /web/options/<list>/<index>/<0|1>`, `player.serverOptions.<list>`). `closestBots` puts them
+  first, then the player's party, then the companions of the day. `KHUX_BOTS` still wins: a surface the server was started without is not
+  shown. To add an option or a list, add a row to `SECTIONS` and read it in `server.js`, with `botCount(id)` or `chosenCompanions(id)`.
 - **Save editor** (`save-editor.js`, `GET /web/save`, opened from the Save editor row of Other > Notices): the player changes the save
   by the game's own rules. An area (`save-edit-*.js`) describes its pages as data: each field says what it accepts and how to set it, so
   the page offers exactly that and the server refuses the rest. What follows from a value changes with it, through the function the game

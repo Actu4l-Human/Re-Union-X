@@ -5,9 +5,9 @@ const { Refused, number } = require('./save-editor');
 const { guiltRange } = require('./medal-guilt');
 const { expToReach } = require('./medal-skill');
 const { isCutinAlias } = require('./make-cutin-alias');
+const { ATTRIBUTE, medalKind } = require('./detail-cards');
 
 const INTERNAL = 7; // medalId 1-7: the empty slot and the attacks of Nova and the Spirit
-const ATTRIBUTE = { 1: ['Power', 'p'], 2: ['Speed', 'g'], 3: ['Magic', 'm'] }, SIDE = { 1: 'Upright', 2: 'Reversed' };
 const TAGS = [['7', '7\u2605'], ['6', '6\u2605'], ['5', '5\u2605'], ['low', '1-4\u2605'], ['use', 'To use up']];
 const ATTACK = 1; // medal.type of the ones that fight
 const BONUS_STEP = 5; // Chip and Dale give 5 or a multiple of it
@@ -25,7 +25,7 @@ module.exports = (ctx) => {
     return memo = { rows, before, real: list.filter((r) => r.medalId > INTERNAL && !isCutinAlias(r, rows)), bursts: new Map(masterRows('burst').map((b) => [b.burstId, b])) };
   }
   const row = (id) => table().rows.get(id);
-  const kind = (r) => [ATTRIBUTE[r.attribute]?.[0], SIDE[r.darklight], r.type === ATTACK && `STR ${number(r.maxAttack)}`, r.groupId && 'Boosted'].filter(Boolean).join(', ');
+  const kind = (r) => [medalKind(r), r.type === ATTACK && `STR ${number(r.maxAttack)}`, r.groupId && 'Boosted'].filter(Boolean).join(', ');
   const look = (r) => ({ name: r.name, badge: `${r.rare}\u2605`, tone: ATTRIBUTE[r.attribute]?.[1], tag: r.type === ATTACK ? (r.rare >= 5 ? String(r.rare) : 'low') : 'use' });
   const patch = (id, values) => { player.medalState = { ...player.medalState, [id]: { ...player.medalState?.[id], ...values } }; };
 

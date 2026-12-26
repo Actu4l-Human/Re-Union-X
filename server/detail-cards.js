@@ -19,6 +19,10 @@ const NG = '<span class="ng">NOT ORIGINAL</span>';
 const LOCATION_ICON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff7a5c" stroke="#fff" stroke-width="1.2" '
   + 'd="M12 2.5a6.8 6.8 0 0 0-6.8 6.8c0 4.9 6.8 12.2 6.8 12.2s6.8-7.3 6.8-12.2A6.8 6.8 0 0 0 12 2.5z"/><circle cx="12" cy="9.3" r="2.6" fill="#fff"/></svg>';
 
+// a Medal in words; ATTRIBUTE: [name, its colour in the pages' p g m]
+const ATTRIBUTE = { 1: ['Power', 'p'], 2: ['Speed', 'g'], 3: ['Magic', 'm'] }, SIDE = { 1: 'Upright', 2: 'Reversed' };
+const medalKind = (r) => [ATTRIBUTE[r.attribute]?.[0], SIDE[r.darklight]].filter(Boolean).join(', ');
+
 const val = (t) => `<span class="v">${t}</span>`;
 const cyan = (t) => `<span class="rd">${t}</span>`;
 const yes = (t) => `<span class="yes">${t}${CROWN}</span>`;
@@ -161,4 +165,4 @@ const HEAD_CSS = '.hdr.chd{flex-wrap:nowrap}.chd h1{display:inline-flex;align-it
   + '.ab:first-child{border-top:0}.ab>.ic{width:20px;height:20px;flex:none;margin:0;display:inline-block;max-width:none}.ab .v{color:#ffcd4a;font-weight:bold}.ab .rd{color:#00d4ed;font-weight:bold}'
   + `@media ${HEAD_MQ}{.chd h1{font-size:19px;margin:2px 0;gap:6px}.intro{font-size:12px;line-height:1.4;padding:3px 10px;margin:2px 0 6px}.ab{font-size:12px;padding:3px 0;gap:8px}.ab>.ic{width:16px;height:16px}}`;
 
-module.exports = { catalogHead, HEAD_CSS, LOCATION_ICON, CHEV, KEEP_BTN_CSS, KEEP_LABEL_ICON, section, cardSections, CARD_CSS, NG, CROWN, val, cyan, yes, mu, tn, iconFor, esc, boardTable, questBlock, NB };
+module.exports = { catalogHead, HEAD_CSS, LOCATION_ICON, CHEV, KEEP_BTN_CSS, KEEP_LABEL_ICON, section, cardSections, CARD_CSS, NG, CROWN, val, cyan, yes, mu, tn, iconFor, esc, boardTable, questBlock, NB, ATTRIBUTE, medalKind };
