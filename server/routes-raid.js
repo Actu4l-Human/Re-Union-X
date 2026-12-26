@@ -12,7 +12,9 @@ const { raidAp0Ids } = require('./make-ev-campaign');
 const windows = require('./raid-windows');
 
 const USER_ID = 1; // the only player: same id as userObject and supportUserId of server.js
-const HELP_SHARE = 0.25, HELP_SPLIT = [0.5, 0.3, 0.2];
+// three helpers take HELP_SHARE of the boss's HP after a lost fight, each its percentage of that; fewer helpers take less
+const HELP_SHARE = 0.25, HELP_SPLIT = [50, 30, 20];
+const helpOf = (team) => HELP_SPLIT.slice(0, team.length).reduce((a, b) => a + b, 0);
 const SPAWN_POINTS = 8600, SPAWN_POINTS_BONUS = 6000; // misc 110; bonus time: 2 eggs of 3000 (inferred, plan decision 3)
 const BONUS_HOURS = new Set([2, 8, 14, 20]); // PT, one hour each, on the real clock (plan decision 4)
 // Bonus-time level step (notices #44500 2018-09-17 .. #55884 2019-08-01: «The raid boss will gain an increased 2 levels upon
@@ -267,7 +269,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       r.levels[lk] = Math.min(MAX_LEVEL, boss.level + levelStep(boss, nowMs, entryOf));
       (r.levelOcc ||= {})[lk] = boss.occ;
     }
-    r.lastFight = { raidId: boss.raidId, damage: boss.damage || 0, helped: boss.helped || 0 };
+    r.lastFight = { raidId: boss.raidId, damage: boss.damage || 0, helpers: boss.helpers };
     const parts = fight.listView(boss, boss.endsAt - 1, serverTimeAt).raid.parts; // read as alive: a win past the timer counts
     if (rel) {
       r.lastFight.host = rel.host;
@@ -306,6 +308,19 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
     for (const it of rewards.entryItems(entry, rows)) if (it.type === 7) grantItem(it);
   }
 
+  // After a lost fight. boss.helpers keeps who took how much: the results come later, when others may be on the options page or on duty
+  function helpersStrike(boss) {
+    const team = helpers(), taken = fight.helpFight(boss, HELP_SHARE * helpOf(team) / 100);
+    if (!taken) return;
+    boss.helpers ||= [];
+    team.forEach((user, i) => {
+      const damage = Math.floor(taken * HELP_SPLIT[i] / helpOf(team));
+      const known = boss.helpers.find((h) => h.user.userId === user.userId);
+      if (known) known.damage += damage;
+      else boss.helpers.push({ user, damage });
+    });
+  }
+
   function clear(res, body) {
     const r = state(), nowMs = realNow(), now = serverTime();
     const rel = r.relief?.boss.fighting ? reliefOf(r) : null;
@@ -322,9 +337,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       const parts = usableParts(body?.parts);
       boss.damage = (boss.damage || 0) + damageOf(parts);
       const out = fight.clearFight(boss, parts, nowMs);
-      if (!rel && !out.victory && out.raidTimeStatus !== fight.RAID_TIME_ESCAPED && helpers().length) {
-        boss.helped = (boss.helped || 0) + fight.helpFight(boss, HELP_SHARE);
-      }
+      if (!rel && !out.victory && out.raidTimeStatus !== fight.RAID_TIME_ESCAPED) helpersStrike(boss);
       raidTimeStatus = out.raidTimeStatus;
       getLux = battlePoints(body?.getPoint, body?.burst, luxFactorOf(boss, entryOfKey(boss.key), nowMs, rules));
       if (out.victory) bossDefeated(r, boss, out.allPoints, nowMs, rel);
@@ -378,11 +391,8 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
   function member(res, body) {
     const r = state(), id = Number(body?.raidId);
     const result = [r.boss, r.lastFight].find((b) => b && (!id || b.raidId === id));
-    const { damage = 0, helped = 0 } = result || {};
-    const cooperators = [{ user: raidUser(), damage }];
-    const host = result?.host && reliefHost() && result.host;
-    if (host) cooperators.push({ user: host, damage: result.hostDamage });
-    else if (helped > 0) helpers().slice(0, 3).forEach((user, i) => cooperators.push({ user, damage: Math.floor(helped * HELP_SPLIT[i]) }));
+    const { damage = 0, helpers: struck = [], host, hostDamage } = result || {};
+    const cooperators = [{ user: raidUser(), damage }, ...(host ? [{ user: host, damage: hostDamage }] : struck)];
     send(res, 200, { ret: ret(), cooperators, discovererUserId: host ? host.userId : USER_ID, mvpUserId: USER_ID });
   }
 

@@ -171,6 +171,35 @@ const tests = {
     assert.strictEqual(out.mvpUserId, 1);
     assert.strictEqual(out.discovererUserId, 1);
   },
+  fewer_helpers_strike_less() {
+    for (const [n, hp, split] of [[1, 775, [[200001, 125]]], [2, 700, [[200001, 125], [200002, 75]]]]) {
+      const w = world({ helpers: () => helpers().slice(0, n) });
+      const { raidId } = w.spawn();
+      w.start(); w.clearParts([900, 100, 200]);
+      assert.strictEqual(w.call('list').selfRaid.raid.parts[0].hp, hp);
+      assert.deepStrictEqual(w.call('member', { raidId }).cooperators.slice(1).map((c) => [c.user.userId, c.damage]), split);
+    }
+  },
+  // the player can change the options, or a new day the helpers, between the fight and its results
+  results_name_who_struck() {
+    let team = helpers(), host = helpers()[0];
+    const w = world({ helpers: () => team, reliefHost: () => host });
+    const { raidId } = w.spawn();
+    const others = (id) => w.call('member', { raidId: id }).cooperators.slice(1).map((c) => [c.user.userId, c.damage]);
+    w.start(); w.clearParts([900, 100, 200]);
+    team = team.slice(0, 1);
+    w.start(); w.clearParts([600, 100, 200]);
+    team = [];
+    assert.deepStrictEqual(others(raidId), [[200001, 250], [200002, 75], [200003, 50]]);
+    w.start(); w.clearParts([0, 100, 200]);
+    assert.deepStrictEqual(others(raidId), [[200001, 250], [200002, 75], [200003, 50]]);
+    const relief = w.call('list').raids[0].raid.raidId;
+    w.call('start', { raidId: relief });
+    w.call('clear', { parts: [{ partsId: 1, hp: 0, damage: 600 }] });
+    host = null;
+    assert.deepStrictEqual(others(relief), [[200001, 520]]);
+    assert.strictEqual(w.call('member', { raidId: relief }).discovererUserId, 200001);
+  },
   no_helpers_unchanged() {
     const w = world();
     const { raidId } = w.spawn(); w.start();

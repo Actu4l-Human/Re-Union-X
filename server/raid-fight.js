@@ -81,7 +81,7 @@ function helpFight(boss, share) {
 
 function reliefBoss(boss, nowMs, share = 0.6) {
   return { ...boss, raidId: nowMs + 1, endsAt: nowMs + (boss.endsAt - boss.raidId), fights: 0, status: STATUS.ACTIVE,
-    damage: 0, helped: 0, fighting: false,
+    damage: 0, helpers: [], fighting: false,
     parts: boss.parts.map((p) => ({ ...p, hp: Math.max(1, Math.ceil(p.maxHp * share)), downAt: 0 })) };
 }
 
