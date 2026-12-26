@@ -98,7 +98,8 @@ module.exports = (ctx) => {
 
   function questField(set, row) {
     const value = stateOf(set, row), all = objectivesOf(row).length;
-    return { id: `q${row.stageId}`, kind: 'choice', name: row.name, text: value === 'cleared' ? `${row.mapName}. ${set.done(row.stageId).length} of ${all} objectives` : row.mapName,
+    const place = /^sMpn_\d+$/.test(row.mapName) ? '' : row.mapName; // 352 event quests have only the internal name of their map
+    return { id: `q${row.stageId}`, kind: 'choice', name: row.name, text: [place, value === 'cleared' && `${set.done(row.stageId).length} of ${all} objectives`].filter(Boolean).join('. '),
       value, choices: all ? STATES : STATES.filter((s) => s.id !== 'cleared'),
       set(v) {
         if (v === 'complete') complete(set, row);

@@ -26,6 +26,7 @@ const STAGES = JSON.parse(fs.readFileSync(path.join(MASTER, 'stage.json'), 'utf8
 const quests = (from, to, ok = () => true) => STAGES.filter((r) => r.stageId >= from && r.stageId < to && ok(r)).map((r) => r.stageId);
 const [COINS] = quests(4000000, 4010000, (r) => r.validClearGetItem === 1 && r.clearGetItemType[0] === 2 && r.submissionRewardType.slice(0, 3).every((x) => x === 15));
 const [ONE, TWO, SCORE, TIME, UNION, FIRST, DATED, DAILY, NEXT] = quests(4000000, 4010000, (r) => !r.validClearGetItem && r.submissionRewardType.slice(0, 3).join() === '2,3,3');
+const [NOWHERE] = quests(4000000, 4010000, (r) => /^sMpn_\d+$/.test(r.mapName) && r.submissionRewardType.slice(0, 2).every(Boolean));
 const event = (censusId, start, end, stageIds, more) => ({ censusId, evStageId: stageIds[0], name: censusId, start, end, available: true, stageIds, quests: stageIds.map((stageId) => ({ stageId, served: true })), ...more });
 const jewels = (num) => [{ type: 2, id: 0, num }];
 const ranks = (key, values) => ({ brackets: values.map((v, i) => ({ startRank: 3 - i, endRank: 3 - i, rewards: jewels(100 * (i + 1)) })), thresholds: values.map((v, i) => ({ startRank: 3 - i, endRank: 3 - i, [key]: v })) });
@@ -40,6 +41,7 @@ fs.writeFileSync(process.env.KHUX_EVENT_INDEX, JSON.stringify({ boardSets: { pas
   event('EV-WEEKS', '2016-04-07', '2016-04-27', [FIRST, DATED, DAILY, NEXT], {
     rows: [['2016-04-07', '2016-04-20', [FIRST, DATED, DAILY]], ['2016-04-21', '2016-04-27', [NEXT]]].map(([start, end, stageIds]) => ({ evStageId: stageIds[0], start, end, available: true, stageIds })),
     quests: [{ stageId: FIRST }, { stageId: DATED, openFrom: '2016-04-14' }, { stageId: DAILY, days: ['2016-04-15'] }, { stageId: NEXT }].map((q) => ({ ...q, served: true })) }),
+  event('EV-NOWHERE', '2016-04-01', '2016-04-05', [NOWHERE]),
   event('EV-LATER', '2018-01-01', '2018-01-07', [ONE]),
 ] }));
 const CID = [970010, 970020], [GIFT] = quests(970000, 980000, (r) => r.validClearGetItem === 1 && r.clearGetItemType[0] === 2);
@@ -356,6 +358,12 @@ run('a_quest_is_finished_as_in_the_game', () => {
   assert.ok(sameAsPlayed(() => play(CID[0]), () => set('special/970010', `q${CID[0]}`, 'complete')).medals.length > 0);
 });
 
+run('a_map_without_a_name_is_left_out', () => {
+  const page = () => request('GET', 'events/EV-NOWHERE').text;
+  assert.ok(!page().includes('sMpn'));
+  set('events/EV-NOWHERE', `q${NOWHERE}`, 'cleared');
+  assert.match(page(), />0 of \d objectives</);
+});
 run('a_cleared_quest_keeps_its_objectives_for_later', () => {
   for (const [at, id] of [['events/EV-NOW', COINS], [`special/${GIFT}`, GIFT]]) {
     sameAsPlayed(() => play(id, { clearMissionIds: [] }), () => set(at, `q${id}`, 'cleared'));
@@ -434,7 +442,7 @@ run('only_what_the_story_has_reached', () => {
     for (const [id] of items) assert.strictEqual(request('GET', `${to}${id}`.replace('/web/save/', '')).code, 200, `${to}${id}`);
     return items;
   }
-  assert.deepStrictEqual(listed('events').map((x) => x[0]).sort(), ['EV-BONUS', 'EV-NOW', 'EV-PAST', 'EV-SCORE', 'EV-TIME', 'EV-UNION', 'EV-WEEKS', 'WW-1']);
+  assert.deepStrictEqual(listed('events').map((x) => x[0]).sort(), ['EV-BONUS', 'EV-NOW', 'EV-NOWHERE', 'EV-PAST', 'EV-SCORE', 'EV-TIME', 'EV-UNION', 'EV-WEEKS', 'WW-1']);
   assert.strictEqual(request('GET', 'events/EV-LATER').code, 404);
   assert.deepStrictEqual(Object.keys(fields('events/EV-WEEKS')), [`q${FIRST}`]); // the others open in a later week
   assert.deepStrictEqual(listed('special').map((x) => x[0]), ['7000', ...CID, GIFT].map(String)); // each quest once
