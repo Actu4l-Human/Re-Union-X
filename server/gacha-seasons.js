@@ -65,9 +65,16 @@ const seasonBanners = (banners, realMs, isUnlockedDrawable) => {
   return out;
 };
 
+// the moments after fromMs, up to toMs, from which other seasons are on
+const seasonChanges = (fromMs, toMs) => {
+  const out = [], to = new Date(toMs).getUTCFullYear();
+  for (const s of SEASONS) for (let y = new Date(fromMs).getUTCFullYear() - 1; y <= to; y++) { const { start, end } = occurrence(s, y); out.push(start, end + 1); }
+  return out.filter((ms) => ms > fromMs && ms <= toMs);
+};
+
 // testo della finestra («December 22 – January 17»), condiviso da Notices e Details
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const mmdd = (s) => { const [m, d] = s.split('-').map(Number); return MONTHS[m - 1] + ' ' + d; };
 const windowText = (key) => { const s = SEASONS.find((x) => x.key === key); return s ? mmdd(s.from) + ' – ' + mmdd(s.to) : ''; };
 
-module.exports = { SEASONS, seasonOf, activeSeasons, editionOf, seasonBanners, mmdd, windowText };
+module.exports = { SEASONS, seasonOf, activeSeasons, editionOf, seasonBanners, seasonChanges, mmdd, windowText };

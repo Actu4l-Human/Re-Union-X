@@ -845,10 +845,17 @@ got in. Now (`gacha-data.shopWindow`, `server.js storyCtx`, `gacha.shopBanners`)
 - Countdown under the button (19-10, user's request from the video Z_JRaJF7GbQ): the plate's original label
   `Plate_Limit` (if `displayTimeLeft` of the drawMedalType row is not 0, time until
   `endDate`; with payType 7-9 the label `Plate_Limit_LimitDraw` under 100 days). The server (`servedMasterRows`)
-  sets `displayTimeLeft: 1` and `endDate` = the Monday 08:00 on which the rotation removes the banner from the Shop
-  (`gacha.shopLeaveWeeks`), in fake time like the quests; banners that stay for the whole tranche period
-  have no countdown. The master revision also counts the story tranche (`storyTranche`), so the client
-  downloads drawMedalType again at login after a tranche change (within a session the master stays the login one).
+  sets `displayTimeLeft: 1` and `endDate` = the moment the deal leaves the Shop (`gacha.shopEnds`), in fake time like the
+  quests. The list changes on Mondays at 08:00 (the rotation) and when a season begins or ends, on any day: a deal ends at the
+  first of these without it. One that stays has no countdown. The master revision also counts the story tranche
+  (`storyTranche`), so the client downloads drawMedalType again at login after a tranche change (within a session the master
+  stays the login one).
+- The countdowns are the same for a whole tranche (`shopEnds` in server.js, 25-12): the revision does not count its quests, so
+  the table has the dates before the tranche's last quest and after it. Before, a login ahead of the quest that unlocks the
+  newer edition of a season left that deal without a date (New Year Deal, quest 945) until the next download. Checked with the
+  real catalog on 128 login days, every tranche and week: 0 wrong dates out of 257,198, 1,528 before. What remains: at quests
+  936-939 the Ticket Draws show the date on which they leave from quest 940 on; keeping an old Draw Ticket deal can move the
+  date of another ticket deal, which is right again from the next Monday's download.
 
 Slow Notices at login (follow-up): experiment with 3 re-entries with a minimal page and 3 with the real page, all 1.2-1.4 s; the
 slow cases (~9 s) are intermittent and coincide with a failing Google Play Services font update
@@ -871,7 +878,8 @@ slow cases (~9 s) are intermittent and coincide with a failing Google Play Servi
 
 - **What sub-project 3 does** (20-10, tested on the bench with `prove525`):
   - seasonal banners on the real calendar (`server/gacha-seasons.js`, 8 fixed windows in UTC, most recent edition
-    unlocked), countdown to the end of the window, master revision that changes with the seasons;
+    unlocked), countdown to the end of the window (later if the rotation still has the deal), master revision that changes
+    with the seasons;
   - one old pinned banner (`player.gacha.pinned`, `POST /web/gacha/pin/<id>` and `/web/gacha/unpin`), from the Details or
     from the Catalog list; Free Deals, 1 Jewel and seasonal ones excluded; in the Shop right below the Catalog, above the
     seasonal ones (the precedence of the payType 8 currencies stays season > pinned > rotation); plate with
@@ -883,8 +891,7 @@ slow cases (~9 s) are intermittent and coincide with a failing Google Play Servi
   - the draw also accepts the banners of the last `/gacha/list` sent to the client (Shop page not reloaded).
 - **Test save `prove525`**: `prove.json` with `stageScores` of all 525 quests (created on 20-10 with a
   node script). It is used for seasonal, pinnable banners and thresholds; `prove.json` is at quest ~132.
-- Postponed (plan's register): rotation countdown off by one week at the edges of a season
-  or after pinning; a season starting within a session (countdown from the next login); boosted rows of
+- Postponed (plan's register): a season starting within a session (countdown from the next login); boosted rows of
   Axel Art [EX] / KH II Kairi [EX+] in the master (B0238, B0362, B0363 without boost); summer only with size 4.
 
 ## VIP Draws <a id="vip-draws"></a>

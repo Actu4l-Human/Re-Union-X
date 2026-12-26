@@ -760,13 +760,12 @@ const VIP_COIN_WEEKLY = new Map([[3030, 0], [3031, 1]]);
 const weeklySeriesOf = (row) => (VIP_COIN_WEEKLY.has(row.id) ? VIP_COIN_WEEKLY.get(row.id) : row.id >= 3011 ? 1 : 0);
 const weeklyActive = (row, realMs) => clock.weekIndex(realMs) % 2 === weeklySeriesOf(row);
 
-// Settimana reale in cui ogni banner dello Shop esce con la rotazione (stessa scelta di /gacha/list alla data realMs)
-function shopLeave(realMs) {
-  const g = player.gacha || {};
-  const storyQuest = stageNumber(lastStoryStageId()), week = clock.weekIndex(realMs);
-  const w = gachaData.shopWindow(gachaCatalog(), storyQuest, week, g.rot);
-  return gacha.shopLeaveWeeks(gachaCatalog(), { storyQuest, week,
-    rot: g.rot, sizes: GACHA_SIZES, show: GACHA_SHOW, ...seasonCtx(realMs), seasonalAt: (ms) => seasonCtx(ms).seasonal, pinned: pinnedNow(storyQuest, w) });
+// When each deal leaves the Shop (gacha.shopEnds). The client keeps this table until the data version changes, and that counts the release of the
+// story, not its quests. So it is the table of the whole release: with the deals its last quest unlocks, and those they take the place of.
+function shopEnds(realMs) {
+  const catalog = gachaCatalog(), rot = player.gacha?.rot, w = gachaData.shopWindow(catalog, stageNumber(lastStoryStageId()), clock.weekIndex(realMs), rot);
+  const at = (storyQuest) => gacha.shopEnds(catalog, { storyQuest, realMs, rot, sizes: GACHA_SIZES, show: GACHA_SHOW, pinned: pinnedNow(storyQuest, w) });
+  return new Map([...at(w.qFrom), ...at(w.qTo)]);
 }
 // Tranche della storia del giocatore (indice della data in catalog.story): entra nella revisione del master, cosi'
 // il client riscarica drawMedalType (conti alla rovescia dello Shop) al login dopo un cambio di tranche
@@ -820,14 +819,13 @@ function servedMasterRowsBase(name, realMs) {
   }
   // drawMedalType: bannerUrl/detailUrl sono percorsi (server/make-banners.js); l'indirizzo http si
   // aggiunge qui (max 128 byte, strncpy del client)
-  // displayTimeLeft/endDate: conto alla rovescia fino al lunedi' in cui la rotazione toglie il banner dallo Shop
-  // (gacha.shopLeaveWeeks), in ora finta come le missioni; gli altri banner restano senza (displayTimeLeft 0)
+  // displayTimeLeft/endDate: conto alla rovescia fino a quando il banner esce dallo Shop (shopEnds), in ora finta come le missioni;
+  // gli altri banner restano senza (displayTimeLeft 0)
   if (name === 'drawMedalType') {
-    const leave = shopLeave(realMs), off = clock.twinOffset(realMs), ends = seasonCtx(realMs).seasonEnds;
+    const ends = shopEnds(realMs), off = clock.twinOffset(realMs);
     return rows.map((r) => ({ ...r, bannerUrl: String(r.bannerUrl || '').startsWith('/') ? WEB_BASE + r.bannerUrl : r.bannerUrl,
       detailUrl: String(r.detailUrl || '').startsWith('/') ? WEB_BASE + r.detailUrl : r.detailUrl,
-      ...(ends.has(r.drawMedalTypeId) ? { displayTimeLeft: 1, endDate: clock.fakeString(ends.get(r.drawMedalTypeId), off) }
-        : leave.has(r.drawMedalTypeId) ? { displayTimeLeft: 1, endDate: clock.fakeString(clock.weekStartOf(leave.get(r.drawMedalTypeId)), off) } : {}) }));
+      ...(ends.get(r.drawMedalTypeId) ? { displayTimeLeft: 1, endDate: clock.fakeUntilString(ends.get(r.drawMedalTypeId), off) } : {}) }));
   }
   // evStage (banner Special, make-special.js): come per drawMedalType bannerUrl/detailUrl sono percorsi
   // drawPetType (Spirit Blind Box, pet-draw.js): same paths; the client opens detailUrl as given (a path = «file not found»)
@@ -2197,15 +2195,6 @@ function reloadGachaBanners() { gachaCatalogMemo = null; gachaBoostMemo = null; 
 // tranche della storia, cosi' la rotazione parte dalla sua prima settimana.
 // Le stagioni dello Shop si decidono all'ora reale del login (sessionRealMs, come il conto alla rovescia del master servito):
 // una stagione compare al primo login dentro la finestra e sparisce al primo login dopo la fine.
-// Stagionali attive alla data reale (spec Shop sp3 4.2): banner dell'edizione piu' recente sbloccata di ogni stagione,
-// nell'ordine della tabella, e la fine della finestra (ms) di ciascuno per il conto alla rovescia. Senza effetti collaterali.
-function seasonCtx(realMs) {
-  const storyQuest = stageNumber(lastStoryStageId());
-  const seasons = gachaSeasons.seasonBanners(gachaCatalog().banners, realMs, (b) => b.unlockQuest <= storyQuest && gacha.drawable(b, GACHA_SIZES));
-  const seasonEnds = new Map();
-  for (const s of seasons) for (const b of s.banners) if (!seasonEnds.has(b.drawMedalTypeId)) seasonEnds.set(b.drawMedalTypeId, s.end);
-  return { seasonal: seasons.flatMap((s) => s.banners), seasonEnds };
-}
 // Banner fissato del giocatore (spec Shop sp3 6.2) se e' ancora fissabile; w = finestra dello Shop (w.day = inizio del periodo)
 const pinnedNow = (storyQuest, w) => gacha.pinnedBanner(gachaCatalog().banners, player, { storyQuest, sizes: GACHA_SIZES, show: GACHA_SHOW, periodStart: w.day });
 function storyCtx() {
@@ -2215,7 +2204,7 @@ function storyCtx() {
   const w = gachaData.shopWindow(gachaCatalog(), storyQuest, week, g.rot);
   if (!g.rot || g.rot.day !== w.day) { g.rot = { day: w.day, week }; savePlayer(); }
   const pinned = pinnedNow(storyQuest, w);
-  return { storyQuest, storyDay: w.from, shopFrom: w.from, shopTo: w.to, shopWeek: w, ...seasonCtx(sessionRealMs()), pinned,
+  return { storyQuest, storyDay: w.from, shopFrom: w.from, shopTo: w.to, shopWeek: w, seasonal: gacha.seasonalDeals(gachaCatalog().banners, sessionRealMs(), { storyQuest, sizes: GACHA_SIZES }), pinned,
     periodStart: w.day, pinnedRowId: pinned?.rowId, pinnedName: pinned?.name };
 }
 // Pool del banner alla data di riferimento (i PERMANENT seguono la storia); undefined per i banner

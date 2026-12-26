@@ -16,7 +16,7 @@ const clock = require('./clock');
 const { DETAIL_KEEP } = require('./phone-css'); // the compact Keep / Remove of the detail pages on phones
 const cards = require('./detail-cards'); // section cards and colour roles of the detail pages
 const gd = require('./gacha-data');
-const { seasonOf, windowText } = require('./gacha-seasons');
+const { seasonOf, windowText, activeSeasons, seasonBanners, seasonChanges } = require('./gacha-seasons');
 const BOOST_PCT = gd.BOOST_SMALL_CHANCE * 100;
 const { SKILL_TABLES } = gd;
 
@@ -154,6 +154,8 @@ function pinnedBanner(banners, player, ctx) {
   return b && pinnable(b, ctx) ? b : null;
 }
 const activeOn = (b, day) => b.start <= day && day <= (b.end || '2099-12-31');
+// Stagionali attive alla data reale (spec Shop sp3 4.2): banner dell'edizione piu' recente sbloccata di ogni stagione, nell'ordine della tabella
+const seasonalDeals = (banners, realMs, { storyQuest, sizes }) => seasonBanners(banners, realMs, (b) => b.unlockQuest <= storyQuest && drawable(b, sizes)).flatMap((s) => s.banners);
 
 // shopFrom/shopTo: settimana della rotazione (gacha-data.shopWindow, I-165): entra ogni banner attivo in almeno un
 // giorno della finestra; senza finestra, il solo storyDay (comportamento di prima, test)
@@ -195,30 +197,25 @@ function shopBanners(banners, { storyQuest, storyDay, shopFrom, shopTo, sizes, s
 }
 
 // Conto alla rovescia sotto il pulsante (richiesta dell'utente 19-10; etichetta originale Plate_Limit del client,
-// displayTimeLeft != 0 della riga drawMedalType -> tempo fino a endDate). Per ogni banner dello Shop
-// della settimana `week`: la prima settimana reale in cui la rotazione (gd.shopWindow) lo toglie dallo Shop, entro il
-// periodo della tranche (n settimane); null se resta in tutte (nessun conto alla rovescia).
-// -> Map drawMedalTypeId -> indice della settimana reale in cui esce (clock.weekStartOf = lunedi' 08:00 UTC).
-// seasonal: stagionali della settimana `week`; seasonalAt (opzionale): ms reali -> stagionali attive in quel momento, usata
-// per le settimane future (inizio settimana, clock.weekStartOf) cosi' una stagione che comincia o finisce nel periodo
-// cambia posti liberi e valuta payType 8 della simulazione; senza, le stagionali restano quelle di `week`.
-function shopLeaveWeeks(catalog, { storyQuest, week, rot: rot0, sizes, show, seasonal = [], seasonalAt = null, pinned = null }) {
-  const w0 = gd.shopWindow(catalog, storyQuest, week, rot0);
+// displayTimeLeft != 0 della riga drawMedalType -> tempo fino a endDate).
+// -> Map drawMedalTypeId -> real ms from which a deal now in the Shop is no longer in it, null if it stays. The list changes on Mondays (the
+// rotation, gd.shopWindow, which starts over after its n weeks) and when a season begins or ends: a deal ends at the first of these without it.
+function shopEnds(catalog, { storyQuest, realMs, rot: rot0, sizes, show, pinned = null }) {
+  const { banners } = catalog, week = clock.weekIndex(realMs), w0 = gd.shopWindow(catalog, storyQuest, week, rot0);
   const rot = rot0 && rot0.day === w0.day ? rot0 : { day: w0.day, week }; // come storyCtx: la rotazione parte da qui
-  const fixed = new Set([...seasonal, ...(pinned ? [pinned] : [])].map((b) => b.drawMedalTypeId));
-  const at = (w) => {
-    const x = gd.shopWindow(catalog, storyQuest, w, rot);
-    const sea = w > week && seasonalAt ? seasonalAt(clock.weekStartOf(w)) : seasonal;
-    for (const b of sea) fixed.add(b.drawMedalTypeId);
-    return new Set(shopBanners(catalog.banners, { storyQuest, storyDay: x.from, shopFrom: x.from, shopTo: x.to, sizes, show, seasonal: sea, pinned }).map((b) => b.drawMedalTypeId));
+  const listed = (ms) => {
+    const { from, to } = gd.shopWindow(catalog, storyQuest, clock.weekIndex(ms), rot);
+    return new Set(shopBanners(banners, { storyQuest, storyDay: from, shopFrom: from, shopTo: to, sizes, show, seasonal: seasonalDeals(banners, ms, { storyQuest, sizes }), pinned }).map((b) => b.drawMedalTypeId));
   };
-  const n = w0.n;
-  // stagionali (di ogni settimana simulata) e fissato non escono con la rotazione (la stagione ha il suo conto alla rovescia): fuori dalla mappa
-  const nowAll = at(week), nexts = [];
-  for (let j = 1; j < n; j++) nexts.push(at(week + j)); // riempie `fixed` con le stagionali di tutte le settimane
-  const now = new Set([...nowAll].filter((id) => !fixed.has(id))), out = new Map();
-  nexts.forEach((next, i) => { for (const id of now) if (!out.has(id) && !next.has(id)) out.set(id, week + i + 1); });
-  return out;
+  // once round the rotation, from the end of the seasons that are on
+  const last = clock.weekIndex(Math.max(realMs, ...activeSeasons(realMs).map((a) => a.end))) + w0.n;
+  const mondays = Array.from({ length: last - week }, (_, i) => clock.weekStartOf(week + 1 + i));
+  const ends = new Map([...listed(realMs)].map((id) => [id, null]));
+  for (const ms of [...mondays, ...seasonChanges(realMs, clock.weekStartOf(last))].sort((a, b) => a - b)) {
+    const then = listed(ms);
+    for (const [id, end] of ends) if (end === null && !then.has(id)) ends.set(id, ms);
+  }
+  return ends;
 }
 
 // Piastra «Banner Catalog» (spec 4.1): paid Jewels (CATALOG_PAY_TYPE 3, payStone always 0) price 1; the list greys the button (catalogPlate);
@@ -1073,6 +1070,6 @@ function vipCoinsOf(banner) {
 module.exports = { spanDays, vipCoinsOf,
   KIND_OPTS, niceRange, PAY_ICON, MEDAL_GALLERY_HREF,
   KEPT_STYLE, CATALOG_PLATE_STYLE, CATALOG_PAY_TYPE, PAY_ICON_KEYS, page, PIN_JS, esc,
-  TUTORIAL_BANNER, tutorialOpen, tutorialRow, SHOP_MAX, WALLET, withTicketDraws, shopLeaveWeeks, TICKET_CURRENCIES, ticketCurrency, walletKey, addTickets, ticketsOf, walletName, balance, priceFor, drawable, ticketUnlockQuest, shopBanners, listedCurrency, catalogRow, catalogPlate,
+  TUTORIAL_BANNER, tutorialOpen, tutorialRow, SHOP_MAX, WALLET, withTicketDraws, seasonalDeals, shopEnds, TICKET_CURRENCIES, ticketCurrency, walletKey, addTickets, ticketsOf, walletName, balance, priceFor, drawable, ticketUnlockQuest, shopBanners, listedCurrency, catalogRow, catalogPlate,
   dayLeft, drawsLeft, gachaListData, warrantFields, guardWarrant, warrantDedupe, warrantStripBytes, WARRANT_LIST_MAX, WARRANT_HARD_MAX, checkDraw, payDraw, drawState, drawEffect, drawResultFields, detailPage, oddsPage, catalogPage, gameYearOf, GAME_YEARS, hereYear, hereMark, hereRow, HERE_CSS, payGroupOf, isVip, medalSearch, stateOf, RESTORED_QUEST, isFreeLike, isFreeDaily, pinnable, pinnedBanner,
 };

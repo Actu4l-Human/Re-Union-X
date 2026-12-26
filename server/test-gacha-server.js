@@ -732,6 +732,27 @@ try {
   writeCatalog(catalog); t.reloadGachaBanners(); at('2026-10-16T15:00:00Z');
 }
 
+// the game keeps the end dates until the data version changes, and that counts the release of the story (here quests 1 to 200), not its quests. So
+// they are there before its last quest unlocks the newer deal of a season, and still there for the deal this takes the place of
+{
+  const clock = require('./clock'), used = new Set(banners.map((b) => b.drawMedalTypeId)), free = t.masterRows('drawMedalType').filter((r) => r.drawMedalTypeId !== 9001 && !used.has(r.drawMedalTypeId));
+  const deals = [['B0106', 1, '2017-04-06', '2017-04-24'], ['B0272', 200, '2018-04-07', '2018-04-30']].map(([rowId, unlockQuest, start, end], i) => mk({ rowId, unlockQuest, start, end,
+    drawMedalTypeId: free[i].drawMedalTypeId, pool: { mode: 'sets', sets: ['1.1'], names: [], featured: [], filter: [] } }));
+  writeCatalog({ ...catalog, banners: [...banners, ...deals] });
+  t.reloadGachaBanners();
+  at('2026-04-10T12:00:00Z');
+  const login = (q) => {
+    setQuest(q);
+    call(t.respondLogin, {});
+    const list = call(t.respondGachaList), rows = t.servedMasterRows('drawMedalType', t.sessionRealMs());
+    return { version: t.sessionRevision(), listed: deals.map((b) => !!plate(list, b.drawMedalTypeId)), ends: deals.map((b) => { const r = rows.find((x) => x.drawMedalTypeId === b.drawMedalTypeId); return r.displayTimeLeft ? r.endDate : null; }) };
+  };
+  const before = login(199), after = login(200), end = clock.fakeUntilString(Date.parse('2026-05-01T00:00:00Z'), clock.twinOffset(Date.now()));
+  check(before.version === after.version && before.listed.join() === 'true,false' && after.listed.join() === 'false,true', `release: ${JSON.stringify([before, after])}`);
+  check([...before.ends, ...after.ends].every((x) => x === end), `release: the dates of quest 199 ${before.ends} and of quest 200 ${after.ends} instead of ${end}`);
+  writeCatalog(catalog); t.reloadGachaBanners(); at('2026-10-16T15:00:00Z');
+}
+
 // catalogo assente: solo la piastra Catalog, estrazione rifiutata
 writeCatalog('non json');
 t.reloadGachaBanners();

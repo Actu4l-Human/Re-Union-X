@@ -481,49 +481,54 @@ try {
   check(g.detailPage(g6({ guarantee: { pityMode: 'every' } }), ex6, medalNames, sctx).includes('guaranteed every 5 draws (original): the count does not restart'), 'every: riga dei Details');
 } catch (err) { errors.push(`T7: eccezione ${err.stack}`); }
 
-// conto alla rovescia dello Shop (shopLeaveWeeks): la settimana in cui la rotazione toglie il banner, sul catalogo vero
+// the countdown of the Shop (shopEnds) on the real catalog: every deal is there until its end, and is gone then
 try {
-  const cat = require('./game_data/gacha_catalog.json'), sizes = new Set([1, 3, 10]), show = new Set();
-  let seen = 0;
-  for (const q of [200, 525]) {
-    const rot = { day: gd.storyDay(cat, q), week: 1000 };
-    for (const week of [1000, 1001, 1002]) {
-      const m = g.shopLeaveWeeks(cat, { storyQuest: q, week, rot, sizes, show });
-      const shopAt = (w) => { const x = gd.shopWindow(cat, q, w, rot); return g.shopBanners(cat.banners, { storyQuest: q, storyDay: x.from, shopFrom: x.from, shopTo: x.to, sizes, show }).map((b) => b.drawMedalTypeId); };
-      for (const [id, w] of m) {
-        seen++;
-        check(w > week && shopAt(week).includes(id) && !shopAt(w).includes(id), `shopLeaveWeeks ${q}/${week}: ${id} esce alla settimana ${w}`);
-        for (let j = week + 1; j < w; j++) check(shopAt(j).includes(id), `shopLeaveWeeks ${q}/${week}: ${id} presente fino a ${w}`);
-      }
+  const { seasonBanners } = require('./gacha-seasons');
+  const cat = require('./game_data/gacha_catalog.json'), sizes = new Set([1, 3, 10]), show = new Set(), H8 = 8 * 3600000;
+  let leaving = 0, staying = 0;
+  // no season on; one ends and two begin in the next weeks; three on
+  for (const q of [200, 525, 945]) for (const realMs of ['2027-06-14T12:00Z', '2027-11-29T12:00Z', '2026-12-26T12:00Z'].map(Date.parse)) {
+    const rot = { day: gd.storyDay(cat, q), week: clock.weekIndex(realMs) }, { n } = gd.shopWindow(cat, q, rot.week, rot), at = `q${q} ${new Date(realMs).toISOString().slice(0, 10)}`;
+    const shopAt = (ms) => {
+      const { from, to } = gd.shopWindow(cat, q, clock.weekIndex(ms), rot), seasonal = seasonBanners(cat.banners, ms, (b) => b.unlockQuest <= q && g.drawable(b, sizes)).flatMap((s) => s.banners);
+      return g.shopBanners(cat.banners, { storyQuest: q, storyDay: from, shopFrom: from, shopTo: to, sizes, show, seasonal }).map((b) => b.drawMedalTypeId);
+    };
+    const ends = g.shopEnds(cat, { storyQuest: q, realMs, rot, sizes, show });
+    check([...ends.keys()].join() === shopAt(realMs).join(), `shopEnds ${at}: the deals in the Shop`);
+    const shops = new Map();
+    const has = (ms, id) => { if (!shops.has(ms)) shops.set(ms, new Set(shopAt(ms))); return shops.get(ms).has(id); };
+    for (const [id, end] of ends) {
+      if (end) leaving++; else staying++;
+      for (let ms = realMs; ms < (end ?? clock.weekStartOf(rot.week + n)); ms += H8) check(has(ms, id), `shopEnds ${at}: ${id} is out on ${new Date(ms).toISOString()}`);
+      if (end) check(!has(end, id), `shopEnds ${at}: ${id} is still there on ${new Date(end).toISOString()}`);
     }
   }
-  check(seen > 0, 'shopLeaveWeeks: almeno un conto alla rovescia');
-  check(g.shopLeaveWeeks(cat, { storyQuest: 200, week: 1000, rot: { day: gd.storyDay(cat, 200), week: 1000 }, sizes, show }).size === 0, 'shopLeaveWeeks: banner presenti in tutte le settimane senza conto');
-} catch (err) { errors.push(`shopLeaveWeeks: eccezione ${err.stack}`); }
+  check(leaving > 0 && staying > 0, `shopEnds: ${leaving} deals leave, ${staying} stay`);
+} catch (err) { errors.push(`shopEnds: eccezione ${err.stack}`); }
 
-// conto alla rovescia ai margini di una stagione: ogni settimana simulata usa le stagionali attive a quella settimana (seasonalAt)
+// a deal ends the day it is out of the Shop, whether the rotation, the end of its season or another season takes it out
 try {
-  const cat = { story: [[1, 525, '2016-12-08'], [526, 600, '2017-01-05']] }; // 4 settimane di rotazione (12-08 .. 12-29)
-  const rot = { day: '2016-12-08', week: 1000 }, wk = (w) => clock.weekStartOf(w);
-  const fill = (n) => Array.from({ length: n }, (_, i) => mk({ unlockQuest: 200, start: `2016-12-${String(2 + i % 5).padStart(2, '0')}`, end: '2017-01-04' }));
-  const sea = mk({ unlockQuest: 525, start: '2015-01-01', end: '2030-01-01' });
-  const zeta = mk({ unlockQuest: 200, start: '2016-12-01', end: '2017-01-04' }); // il piu' vecchio: il primo a restare fuori col tetto
-  const nuovo = mk({ unlockQuest: 200, start: '2016-12-15', end: '2017-01-04' }); // entra alla seconda settimana
-  const base = { storyQuest: 525, week: 1000, rot, sizes, show: new Set() };
-  // stagione che finisce la settimana prossima: Shop 20 = stagionale + 19; la settimana dopo entra «nuovo», ma senza stagionale c'e' posto per zeta
-  let banners = [...fill(18), zeta, nuovo];
-  let m = g.shopLeaveWeeks({ ...cat, banners }, { ...base, seasonal: [sea], seasonalAt: (ms) => (ms < wk(1001) ? [sea] : []) });
-  check(!m.has(zeta.drawMedalTypeId), `stagione che finisce: zeta resta (esce ${m.get(zeta.drawMedalTypeId)})`);
-  const vecchio = g.shopLeaveWeeks({ ...cat, banners }, { ...base, seasonal: [sea] }); // senza seasonalAt: la stagione resta (comportamento di prima)
-  check(vecchio.get(zeta.drawMedalTypeId) === 1001, 'senza seasonalAt: la stagione corrente vale per tutte le settimane');
-  check(!m.has(sea.drawMedalTypeId) && !vecchio.has(sea.drawMedalTypeId), 'stagionale fuori dalla mappa');
-  // stagione che comincia la settimana prossima: lo Shop e' pieno senza stagionale, la stagionale spinge fuori zeta una settimana prima
-  banners = [...fill(18), zeta, mk({ unlockQuest: 200, start: '2016-12-02', end: '2017-01-04' })];
-  m = g.shopLeaveWeeks({ ...cat, banners }, { ...base, seasonal: [], seasonalAt: (ms) => (ms >= wk(1001) ? [sea] : []) });
-  check(m.get(zeta.drawMedalTypeId) === 1001, `stagione che comincia: zeta esce alla settimana 1001 (${m.get(zeta.drawMedalTypeId)})`);
-  check(!g.shopLeaveWeeks({ ...cat, banners }, { ...base, seasonal: [] }).has(zeta.drawMedalTypeId), 'senza stagione: zeta resta');
-  check(!m.has(sea.drawMedalTypeId), 'stagionale futura fuori dalla mappa');
-} catch (err) { errors.push(`shopLeaveWeeks stagioni: eccezione ${err.stack}`); }
+  const sizes = new Set([1, 3, 10]), day = '2016-12-08', time = (s) => Date.parse(`${s}Z`);
+  const end = (deal, from, others = [], pinned = null) => { // logged in on a Monday, the first of the 4 weeks of this release
+    const ends = g.shopEnds({ story: [[1, 525, day], [526, 600, '2017-01-05']], banners: [deal, ...others] },
+      { storyQuest: 525, realMs: time(from), rot: { day, week: clock.weekIndex(time(from)) }, sizes, show: new Set(), pinned }).get(deal.drawMedalTypeId);
+    return ends && new Date(ends).toISOString().slice(0, 16);
+  };
+  const is = (got, want, what) => check(got === want, `shopEnds, ${what}: ${got} instead of ${want}`);
+  const past = mk({ rowId: 'B0068', unlockQuest: 525, start: '2015-12-09', end: '2015-12-16' }); // back every year from December 7 to January 6
+  const now = mk({ rowId: 'B0068', unlockQuest: 525, start: '2016-12-09', end: '2016-12-16' }); // the same, and in the first 2 weeks of the release
+  const all = (o) => mk({ unlockQuest: 525, start: '2016-12-01', end: '2017-01-04', ...o }); // in all 4 weeks
+  is(end(past, '2027-01-04T12:00'), '2027-01-07T00:00', 'its season ends');
+  is(end(now, '2027-01-04T12:00'), '2027-01-18T08:00', 'the rotation has it after its season');
+  is(end(now, '2027-11-22T12:00'), '2027-12-06T08:00', 'the rotation has it before its season');
+  const tickets = all({ payType: 8, currency: 'draw' }), holiday = mk({ rowId: 'B0758', unlockQuest: 525, payType: 8, currency: 'holiday', start: '2020-12-07', end: '2021-01-06' });
+  is(end(tickets, '2027-11-22T12:00'), null, 'it stays');
+  is(end(tickets, '2027-11-22T12:00', [holiday]), '2027-12-07T00:00', 'a season with other tickets begins on a Tuesday');
+  const oldest = all({ start: '2016-11-30' });
+  is(end(oldest, '2027-11-22T12:00', [...Array.from({ length: g.SHOP_MAX - 1 }, () => all()), past]), '2027-12-07T00:00', 'a season begins and the Shop is full');
+  const kept = mk({ start: '2016-05-01', end: '2016-05-08' });
+  is(end(kept, '2027-01-04T12:00', [], kept), null, 'kept by the player');
+} catch (err) { errors.push(`shopEnds, seasons: eccezione ${err.stack}`); }
 
 // stagionali e fissato (Shop sp3, spec 4.2/6.2): ordine, doppioni, payType 8, tetto
 try {
@@ -550,15 +555,6 @@ try {
   const s2 = [mk({ unlockQuest: 525 }), mk({ unlockQuest: 525 })], p1 = mk({ unlockQuest: 525 });
   r = g.shopBanners([...many, ...s2, p1], { ...o3, seasonal: s2, pinned: p1 });
   check(r.length === 20 && ids(r).slice(0, 3).join() === [p1.drawMedalTypeId, ...ids(s2)].join(), `tetto 20 con stagionali e fissato (${r.length})`);
-  // shopLeaveWeeks ignora stagionali e fissato
-  const cat = require('./game_data/gacha_catalog.json'), q = 525, rot = { day: gd.storyDay(cat, q), week: 1000 };
-  const lm = g.shopLeaveWeeks(cat, { storyQuest: q, week: 1000, rot, sizes, show: new Set() });
-  const [idA, idB] = [...lm.keys()];
-  const byId = (id) => cat.banners.find((b) => b.drawMedalTypeId === id);
-  if (idA !== undefined && idB !== undefined) {
-    const m2 = g.shopLeaveWeeks(cat, { storyQuest: q, week: 1000, rot, sizes, show: new Set(), seasonal: [byId(idA)], pinned: byId(idB) });
-    check(!m2.has(idA) && !m2.has(idB), 'shopLeaveWeeks: stagionale e fissato senza conto alla rovescia');
-  } else check(false, 'shopLeaveWeeks: servono due banner in uscita per la prova');
   // gachaListData: piastre nell'ordine
   const gl = g.gachaListData([...rot3, sea, pin], { gacha: {} }, { realMs: t0, webBase: '', sizes, ...o3, seasonal: [sea], pinned: pin });
   check(gl.gachaList[1].drawMedalTypeId === pin.drawMedalTypeId && gl.gachaList[2].drawMedalTypeId === sea.drawMedalTypeId, 'gachaListData: fissato e poi stagionale dopo Catalog');
