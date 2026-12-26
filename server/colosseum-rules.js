@@ -126,4 +126,14 @@ function clear(tiers, st, { tier, round, oneTurn }, nowIso) {
   return { ok: true, cleared, coins, tierRewards, tierItems, st };
 }
 
-module.exports = { REVAMP_FIRST, total, tiersOf, seasonState, globalRound, tierRound, playable, clear };
+// Back to `last` rounds cleared (the save editor): what comes after it is as never played. The coins stay.
+function rewind(tiers, st, last) {
+  const s = starts(tiers), endOf = new Map(tiers.map((t, i) => [t.tier, s[i] + t.rounds - 1]));
+  st.last = last;
+  st.open = Math.min(last + 1, total(tiers));
+  st.cleared = st.cleared.filter((n) => n <= last);
+  st.tierRewards = st.tierRewards.filter((tier) => endOf.get(tier) <= last);
+  if (!last) st.bestAt = null;
+}
+
+module.exports = { REVAMP_FIRST, total, tiersOf, seasonState, globalRound, tierRound, playable, clear, rewind };

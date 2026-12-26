@@ -84,6 +84,16 @@ function routesHsc({ player, savePlayer, entryOfStage, listed, addPresent, maste
     return ids;
   }
 
+  // The save editor sets the best score of an HSC: a higher one counts as a run with it, a lower one opens the ranks and milestones
+  // above it again (0: never played)
+  function setBest(stageId, score) {
+    const e = hscOf(stageId), cur = rec(e.censusId);
+    if (score > bestOf(e.censusId)) return void onClear(stageId, score);
+    if (!cur) return;
+    if (score) player.hsc[e.censusId] = { best: score, paidIndex: ranked.bracketOf(e.hsc.thresholds, score), milestones: cur.milestones.filter((m) => m <= score) };
+    else delete player.hsc[e.censusId];
+  }
+
   // /stage/start startStageData.highScore: the best score of the HSC (0 for any other stage)
   function startHighScore(stageId) {
     const e = hscOf(stageId);
@@ -171,7 +181,7 @@ function routesHsc({ player, savePlayer, entryOfStage, listed, addPresent, maste
     return send(res, 200, { ret: ret(), getHighscore: best, getHighscoreRewardIds: ids });
   }
 
-  return { onClear, startHighScore, bestOfStage, highScoreRank, listedRank, respondRanking, respondRewardCheck, respondRewardList, pendingResult, isHscStage: (id) => !!hscOf(id) };
+  return { onClear, setBest, startHighScore, bestOfStage, highScoreRank, listedRank, respondRanking, respondRewardCheck, respondRewardList, pendingResult, isHscStage: (id) => !!hscOf(id) };
 }
 
 module.exports = routesHsc;

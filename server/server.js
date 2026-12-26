@@ -2661,7 +2661,7 @@ function respondOptionsWeb(res, req) {
 }
 
 // GET / POST /web/save[/<area>[/<item>]] (save-editor.js)
-const SAVE_EDITOR_AREAS = ['player', 'wallet', 'medals', 'keyblades', 'story', 'spirit', 'dark', 'limits'].map((area) => require(`./save-edit-${area}`));
+const SAVE_EDITOR_AREAS = ['player', 'wallet', 'medals', 'keyblades', 'story', 'quests', 'coliseum', 'spirit', 'dark', 'limits'].map((area) => require(`./save-edit-${area}`));
 // what the areas use of the game: they change the save through the same functions
 const saveEditorGame = () => ({
   ask: (respond, body) => respond({ writeHead() {}, end() {} }, body), // a request of the client, its answer not needed
@@ -2671,6 +2671,7 @@ const saveEditorGame = () => ({
   userMedalList, stackedMedalList, medalExpToPass, guiltBurst, isGuiltUnlocked, noteAlbumSeen, takeOffMedal, respondMedalLock,
   ownedKeyblades, grantKeyblade, kbEvo, startStageId: START_STAGE_ID, grantClearItems, grantObjectiveReward, proudReleased,
   userSphereAll, boardNodeProgress, respondSphereUpdate, pet, petUnlocked, raidEntries: () => raidIndex().entries || [], weeklyLux, inParty, openMissions, finishMissions,
+  events: eventRoutes, eventEntries: () => eventIndex().entries, hsc, swift, raid, specialIndex, specialCtx,
 });
 const saveEditorCtx = () => ({ player, savePlayer, dir: path.dirname(SAVE_FILE), now: realNow, masterRows, serverTime, game: saveEditorGame(),
   summary: (save) => `Level ${luxRankFor(save.lux || 0)}, ${(save.freeStone || 0).toLocaleString('en-US')} Jewels, ${medalsIn(save).length.toLocaleString('en-US')} Medals` });

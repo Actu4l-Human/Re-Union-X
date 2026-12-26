@@ -756,8 +756,15 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   every deck. A change (`POST` of `{field, value}` to the page) is saved at once, all of it or nothing, and sets `player.backToTitle`:
   `versionDat` + 1 then sends the game back to the title, which loads the save again. The first change of a visit copies the save to
   `backup-<ms>.json` beside it (`save-backups.js`, the newest 10). They are files because the launcher deletes a save file by file and
-  fails on a folder. To add something to edit, add a field to its area. Records of rewards already paid (claimed missions, score prizes,
-  Presents) are not offered: changing them would pay twice.
+  fails on a folder. To add something to edit, add a field to its area. Claimed missions and Presents are not offered: changing them
+  would pay twice.
+  - **Quests** (`save-edit-records.js`, `save-edit-quests.js`): forward pays what was never paid, as `/stage/clear` does. Back takes
+    nothing away, and what the quest gives can be earned again. An event keeps its own record of a quest, because a rerun starts it anew
+    (`routes-events.js` `clearedIn`, `goBack`); `stageScores` and `clearMissions` hold what all its events have together. A bonus is
+    earned again only when a quest it counts for goes back. A lower high score or a slower time opens the ranks above it again
+    (`setBest` in `routes-hsc.js` and `routes-swift.js`). The lists hold what the story has reached (`calendar-util.js` `rowState`).
+  - **Coliseum** (`save-edit-coliseum.js`, `routes-colosseum.js` `setProgress`): going forward clears every round on the way and pays each
+    rank in turn, because a rank can give items that the next one does not. Going back (`colosseum-rules.js` `rewind`) keeps the coins.
 - **Single-player party** (15-10, tried): schemas worked out offline (agent, `D:\Progetto_Restauro_KH_UX\tmp\party_re\`
   REPORT.md). Create Party = `POST /party/create` (79) `{name, message, playStyle,
   agreeType}` -> `{userParty, party, firstReward int}`; `player.party` in the save. With `partyId` != 0 the chain

@@ -127,17 +127,17 @@ function routesColosseum({ player, savePlayer, masterRows, storyWeek, shopFromAt
   }
   const shownRank = (s, st) => { const r = st.last > 0 && rankedOfSeason(s); return r ? ranked.shownRank(r.thresholds, st.last) : 0; };
   // a bracket newly reached by the best progress: the difference into the Presents, once (state st.ranked = {best, paidIndex})
-  function settle(s, st) {
+  function settle(s, st, best = st.last) {
     const r = rankedOfSeason(s);
-    if (!r || st.last <= 0) return [];
+    if (!r || best <= 0) return [];
     const box = { [s.id]: st.ranked || { best: -Infinity, paidIndex: -1 } };
     const before = box[s.id].paidIndex;
-    const out = ranked.record(box, s.id, st.last, r);
+    const out = ranked.record(box, s.id, best, r);
     st.ranked = { best: out.best, paidIndex: out.paidIndex };
     if (out.paidIndex > before) {
       const text = `Coliseum ${monthName(s.month)}: ${bracketText(r.brackets[out.paidIndex])}`;
       for (const x of out.due) addPresent(x, text);
-      log(`[colosseum] ${s.id}: progress ${st.last}: bracket ${bracketText(r.brackets[out.paidIndex])} paid (${out.due.map((x) => `type ${x.type} id ${x.id || 0} x${x.num}`).join(', ')})`);
+      log(`[colosseum] ${s.id}: progress ${best}: bracket ${bracketText(r.brackets[out.paidIndex])} paid (${out.due.map((x) => `type ${x.type} id ${x.id || 0} x${x.num}`).join(', ')})`);
     }
     return out.due;
   }
@@ -254,6 +254,27 @@ function routesColosseum({ player, savePlayer, masterRows, storyWeek, shopFromAt
     if (root().fight) { log(`[colosseum] tier ${root().fight.tier} round ${root().fight.round} lost or given up: nothing changes`); root().fight = null; savePlayer(); }
     send(res, 200, { ret: ret(), userKeyblades: userKeybladesData(), userData: { stageResumption: stageResumptionData() } });
   }
+  // what rules.clear gave: the coins are in st.coins already, the other items of the cleared rounds and completed tiers are paid here,
+  // then the ranking. A medal that does not fit the medal storage goes to the Presents (raid-rewards.js deliverReward, the raids and
+  // Coliseum boards). -> true when an avatar part is among it
+  function payClear(s, st, out) {
+    const items = [...out.cleared.flatMap((c) => s.tiers.find((x) => x.tier === c.tier).roundReward), ...out.tierItems.flatMap((x) => x.items)]
+      .filter((it) => it.type !== COIN);
+    const cap = medalCap();
+    let medals = medalCount(), avatar = false;
+    for (const it of items) {
+      if (deliverReward(it, { medalCount: medals, cap }) === 'present') {
+        addPresent(it, `Coliseum ${monthName(s.month)}: medal storage full`);
+        log(`[colosseum] ${s.id}: medal ${it.id} x${it.num || 1} to the Presents (storage full)`);
+        continue;
+      }
+      grantItem(it);
+      if (it.type === 3) medals += it.num || 1;
+      if (avatarType(it.type)) avatar = true;
+    }
+    settle(s, st);
+    return avatar;
+  }
   // POST /colosseum/clear (128)
   function clear(res, body) {
     const now = serverTime(), fight = root().fight;
@@ -272,23 +293,7 @@ function routesColosseum({ player, savePlayer, masterRows, storyWeek, shopFromAt
         clearColosseums = out.cleared.map((c) => ({ rank: c.tier, stageCount: c.round }));
         // Beginner «Complete Coliseum round x 10» (server.js missionCount 'colosseum', I-401): one per round paid
         try { onRoundsCleared(out.cleared.length); } catch (e) { log(`[colosseum] mission count: ${e.message}`); }
-        // non-coin items of the cleared rounds and of the completed tiers (coins are in st.coins already)
-        const items = [...out.cleared.flatMap((c) => s.tiers.find((x) => x.tier === c.tier).roundReward), ...out.tierItems.flatMap((x) => x.items)]
-          .filter((it) => it.type !== COIN);
-        // a medal that does not fit the medal storage goes to the Presents (raid-rewards.js deliverReward, the raids and Coliseum boards)
-        let medals = medalCount();
-        const cap = medalCap();
-        for (const it of items) {
-          if (deliverReward(it, { medalCount: medals, cap }) === 'present') {
-            addPresent(it, `Coliseum ${monthName(s.month)}: medal storage full`);
-            log(`[colosseum] ${s.id}: medal ${it.id} x${it.num || 1} to the Presents (storage full)`);
-            continue;
-          }
-          grantItem(it);
-          if (it.type === 3) medals += it.num || 1;
-          if (avatarType(it.type)) avatar = true;
-        }
-        settle(s, st);
+        avatar = payClear(s, st, out);
         log(`[colosseum] ${s.id}: tier ${tier} round ${round} cleared${body?.isSkip ? ' in one turn' : ''}: ${out.cleared.length} round(s), +${out.coins} coins`
           + `${out.tierRewards.length ? `, tier reward(s) ${out.tierRewards.join(', ')}` : ''}; window ${st.last + 1}..${st.open}`);
       } else log(`[colosseum] ${s.id}: tier ${tier} round ${round} is outside the window: nothing paid`);
@@ -462,7 +467,27 @@ function routesColosseum({ player, savePlayer, masterRows, storyWeek, shopFromAt
       complete: stages.every((x) => [1, 2, 3].every((m) => (x.clearMissionIds || []).includes(m))) ? 1 : 0 }];
   }
 
-  return { paidPartPrizes, list, rewardList, start, retire, clear, ranking, liveSeason, coinsOf, spendCoins, tierReached, addCoins, closeDate, weekCloseDate, shownRankNow, seasonBounds, keep, unkeep, catalogCtx, catalogCard,
+  // ---- the save editor (save-edit-coliseum.js) ----
+  // The last round cleared of a season. Forward: every round on the way is cleared, with its rewards, tiers and ranks; back: what comes
+  // after it can be earned again, what it gave stays. -> the rounds paid
+  function setProgress(id, round) {
+    const s = season(id), st = stateOf(s), r = rankedOfSeason(s);
+    if ((root().fight || {}).season === s.id) root().fight = null;
+    if (round <= st.last) {
+      rules.rewind(s.tiers, st, round);
+      if (round && r) st.ranked = { best: round, paidIndex: ranked.bracketOf(r.thresholds, round) }; else delete st.ranked;
+      return 0;
+    }
+    const passed = r ? r.thresholds.map((t) => t.score).filter((n) => n > st.last && n < round) : [];
+    st.open = Math.max(st.open, round);
+    const out = rules.clear(s.tiers, st, rules.tierRound(s.tiers, round), new Date(realNow()).toISOString());
+    for (const n of passed) settle(s, st, n); // each rank pays what it adds to the one below it
+    payClear(s, st, out);
+    return out.cleared.length;
+  }
+  const setCoins = (id, coins) => { stateOf(season(id)).coins = coins; };
+
+  return { setProgress, setCoins, paidPartPrizes, list, rewardList, start, retire, clear, ranking, liveSeason, coinsOf, spendCoins, tierReached, addCoins, closeDate, weekCloseDate, shownRankNow, seasonBounds, keep, unkeep, catalogCtx, catalogCard,
     catalogRows, catalogEvents, seasonDetail,
     seasons: () => SEASONS.map((x) => season(x.colosseumStageId)).filter(Boolean) };
 }
@@ -472,4 +497,5 @@ module.exports.RANKING_KEYS = KEYS;
 module.exports.mapsOf = mapsOf;
 module.exports.copiedFrom = copiedFrom;
 module.exports.UNLOCK_QUEST = UNLOCK_QUEST;
+module.exports.monthName = monthName;
 module.exports.COLOSSEUM_IMG_VERSION = COLOSSEUM_IMG_VERSION;

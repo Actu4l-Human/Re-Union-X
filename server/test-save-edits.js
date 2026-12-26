@@ -21,6 +21,37 @@ const CROSS = [2900001, 2900002], DAY = 86400000;
 const weekCoin = Object.fromEntries(Array.from({ length: 2200 }, (_, i) => [new Date(Date.UTC(2016, 0, 1) + i * DAY).toISOString().slice(0, 10), 1]));
 process.env.KHUX_MULTI_BOARDS = path.join(data, 'multi_boards.json');
 fs.writeFileSync(process.env.KHUX_MULTI_BOARDS, JSON.stringify({ coins: { 1: CROSS }, weekCoin, openAfter: { [CROSS[1]]: CROSS[0] } }));
+// Events around the first Story week, 2016-04-07 to 04-13. EV-NOW is a rerun of EV-PAST: the same quest, Event Coins of their own
+const STAGES = JSON.parse(fs.readFileSync(path.join(MASTER, 'stage.json'), 'utf8'));
+const quests = (from, to, ok = () => true) => STAGES.filter((r) => r.stageId >= from && r.stageId < to && ok(r)).map((r) => r.stageId);
+const [COINS] = quests(4000000, 4010000, (r) => r.validClearGetItem === 1 && r.clearGetItemType[0] === 2 && r.submissionRewardType.slice(0, 3).every((x) => x === 15));
+const [ONE, TWO, SCORE, TIME, UNION, FIRST, DATED, DAILY, NEXT] = quests(4000000, 4010000, (r) => !r.validClearGetItem && r.submissionRewardType.slice(0, 3).join() === '2,3,3');
+const event = (censusId, start, end, stageIds, more) => ({ censusId, evStageId: stageIds[0], name: censusId, start, end, available: true, stageIds, quests: stageIds.map((stageId) => ({ stageId, served: true })), ...more });
+const jewels = (num) => [{ type: 2, id: 0, num }];
+const ranks = (key, values) => ({ brackets: values.map((v, i) => ({ startRank: 3 - i, endRank: 3 - i, rewards: jewels(100 * (i + 1)) })), thresholds: values.map((v, i) => ({ startRank: 3 - i, endRank: 3 - i, [key]: v })) });
+process.env.KHUX_EVENT_INDEX = path.join(data, 'events.json');
+fs.writeFileSync(process.env.KHUX_EVENT_INDEX, JSON.stringify({ boardSets: { past: { censusIds: ['EV-PAST'] }, now: { censusIds: ['EV-NOW'] } }, entries: [
+  event('EV-PAST', '2016-04-01', '2016-04-05', [COINS], { boardSet: 'past' }),
+  event('EV-NOW', '2016-04-07', '2016-04-13', [COINS], { boardSet: 'now', quests: [{ stageId: COINS, served: true, sharedWith: 'EV-PAST' }] }),
+  event('EV-BONUS', '2016-04-01', '2016-04-05', [ONE, TWO], { communityBonus: { ready: true, stageIds: [ONE, TWO], rewards: jewels(500) } }),
+  event('EV-SCORE', '2016-04-01', '2016-04-05', [SCORE], { hsc: { rankingId: 1, ...ranks('score', [1000, 5000, 9000]), milestones: [{ score: 2000, rewards: jewels(7) }, { score: 9000, rewards: jewels(9) }] } }),
+  event('EV-TIME', '2016-04-01', '2016-04-05', [TIME], { timeTrial: { run: 1, stageIds: [TIME], ...ranks('time', [6000, 4000, 2000]) } }),
+  event('EV-UNION', '2016-04-01', '2016-04-05', [UNION], { communityBonus: { readyUnions: [1, 2], byUnion: { 1: [UNION], 2: [TWO] }, rewards: jewels(900) } }),
+  event('EV-WEEKS', '2016-04-07', '2016-04-27', [FIRST, DATED, DAILY, NEXT], {
+    rows: [['2016-04-07', '2016-04-20', [FIRST, DATED, DAILY]], ['2016-04-21', '2016-04-27', [NEXT]]].map(([start, end, stageIds]) => ({ evStageId: stageIds[0], start, end, available: true, stageIds })),
+    quests: [{ stageId: FIRST }, { stageId: DATED, openFrom: '2016-04-14' }, { stageId: DAILY, days: ['2016-04-15'] }, { stageId: NEXT }].map((q) => ({ ...q, served: true })) }),
+  event('EV-LATER', '2018-01-01', '2018-01-07', [ONE]),
+] }));
+const CID = [970010, 970020], [GIFT] = quests(970000, 980000, (r) => r.validClearGetItem === 1 && r.clearGetItemType[0] === 2);
+const special = (key, stageIds, more) => ({ key, evStageId: stageIds[0], name: key, periods: [1], days: 'all', stageIds, useAp: stageIds.map(() => 1), ...more });
+process.env.KHUX_SPECIAL_INDEX = path.join(data, 'special.json');
+fs.writeFileSync(process.env.KHUX_SPECIAL_INDEX, JSON.stringify({ catalog: { evStageId: 7000, stageIds: [970000], useAp: [0] }, entries: [
+  ...CID.map((id, i) => special(`cid-${i}`, [id], { resetGroup: 'cid' })), special('cid-again', [CID[0]]), special('gift', [GIFT]), special('later', [970030], { periods: [5] })] }));
+const RAID = 980001;
+process.env.KHUX_RAID_MODELS = path.join(data, 'raid_models.json');
+fs.writeFileSync(process.env.KHUX_RAID_MODELS, '{}');
+process.env.KHUX_RAID_INDEX = path.join(data, 'raids.json');
+fs.writeFileSync(process.env.KHUX_RAID_INDEX, JSON.stringify({ entries: [{ key: 'WW-1/Beginner', censusId: 'WW-1', family: 'weekly', start: '2016-04-01', end: '2016-04-05', tier: 'Beginner', boss: 'Behemoth', available: true, stageId: RAID, evStageId: 8001 }] }));
 const { _test: t } = require('./server');
 const { player } = t;
 const log = console.log;
@@ -40,7 +71,8 @@ const fields = (address) => { const { code, text } = request('GET', address); as
 const shown = (address, id) => fields(address)[id].value;
 const edit = (address, field, value) => JSON.parse(request('POST', address, { field, value }).text);
 const set = (address, field, value = true) => { const r = edit(address, field, value); assert.ok(r.ok, `${address} ${field}=${value}: ${r.why}`); return r.said; };
-const refused = (address, field, value = true) => { const before = JSON.stringify(player), r = edit(address, field, value); assert.strictEqual(r.ok, false); assert.strictEqual(JSON.stringify(player), before); return r.why; };
+const refused = (address, field, value = true) => { request('GET', address); // on a new save the game sets up its week as a page asks for it
+  const before = JSON.stringify(player), r = edit(address, field, value); assert.strictEqual(r.ok, false); assert.strictEqual(JSON.stringify(player), before); return r.why; };
 const game = (respond, body) => { let out; respond({ writeHead() {}, end(b) { out = JSON.parse(b); } }, body); return out; };
 
 const rows = t.masterRows('medal'), row = (id) => rows.find((r) => r.medalId === id);
@@ -276,6 +308,160 @@ run('all_boards_means_those_that_open_on_the_way_too', () => {
   set('boards', 'all');
   assert.deepStrictEqual([player.multiPoint, refused('boards', 'all')], [7, 'All complete.']);
 });
+
+// ---- event, raid and Special quests --------------------------------------------------------------------------------------------
+// what a quest leaves behind: what the player got, and the records
+const got = () => JSON.parse(JSON.stringify({ jewels: player.freeStone, coins: player.eventCoins, raidCoins: player.raidSpherePoint, medals: player.medals.map((m) => m.medalId), materials: player.materials,
+  presents: (player.presents || []).map((p) => [p.resourceType, p.resourceId, p.number]), cleared: player.events?.cleared, objectives: player.clearMissions, quests: Object.keys(player.stageScores) }));
+const play = (stageId, more = {}) => game(t.respondStageClear, { stageId, clearMissionIds: [1, 2, 3], getPoint: {}, ...more });
+/** the same thing in the game and in the editor, each on a new save */
+function sameAsPlayed(playing, editing, seen = got) {
+  reset();
+  playing();
+  const played = seen();
+  reset();
+  editing();
+  assert.deepStrictEqual(seen(), played);
+  return played;
+}
+
+run('a_quest_is_finished_as_in_the_game', () => {
+  const event = sameAsPlayed(() => play(COINS), () => set('events/EV-NOW', `q${COINS}`, 'complete'));
+  assert.ok(event.jewels > 0 && event.coins.now > 0);
+  const raid = sameAsPlayed(() => play(RAID), () => set('events/WW-1', `q${RAID}`, 'complete'));
+  assert.deepStrictEqual(raid.objectives, { [RAID]: [1, 2, 3] });
+  assert.ok(sameAsPlayed(() => play(CID[0]), () => set('special/970010', `q${CID[0]}`, 'complete')).medals.length > 0);
+});
+
+run('a_cleared_quest_keeps_its_objectives_for_later', () => {
+  for (const [at, id] of [['events/EV-NOW', COINS], [`special/${GIFT}`, GIFT]]) {
+    sameAsPlayed(() => play(id, { clearMissionIds: [] }), () => set(at, `q${id}`, 'cleared'));
+    sameAsPlayed(() => { play(id, { clearMissionIds: [1] }); play(id); }, () => { play(id, { clearMissionIds: [1] }); assert.strictEqual(shown(at, `q${id}`), 'cleared'); set(at, `q${id}`, 'complete'); });
+  }
+});
+
+run('a_rerun_has_its_own_progress', () => {
+  const at = `q${COINS}`, state = () => [shown('events/EV-PAST', at), shown('events/EV-NOW', at), COINS in player.stageScores];
+  set('events/EV-NOW', at, 'complete');
+  assert.deepStrictEqual(state(), ['new', 'complete', true]);
+  const coins = player.eventCoins.now;
+  set('events/EV-PAST', at, 'complete');
+  assert.deepStrictEqual(player.eventCoins, { now: coins, past: coins });
+  set('events/EV-NOW', at, 'new');
+  assert.deepStrictEqual(state(), ['complete', 'new', true]);
+  set('events/EV-PAST', at, 'cleared');
+  assert.deepStrictEqual([state(), player.clearMissions[COINS]], [['cleared', 'new', true], []]);
+  set('events/EV-PAST', at, 'new');
+  assert.deepStrictEqual([state(), COINS in player.clearMissions], [['new', 'new', false], false]);
+  assert.deepStrictEqual(player.eventCoins, { now: coins, past: coins }); // nothing is taken away
+});
+
+run('the_bonus_of_an_event_comes_with_its_last_quest', () => {
+  const bonus = () => (player.presents || []).filter((p) => p.number === 500).length;
+  set('events/EV-BONUS', `q${ONE}`, 'complete');
+  assert.strictEqual(bonus(), 0);
+  set('events/EV-BONUS', 'all');
+  assert.strictEqual(bonus(), 1);
+  assert.strictEqual(refused('events/EV-BONUS', 'all'), 'All complete.');
+  set('events/EV-BONUS', 'again');
+  assert.deepStrictEqual([shown('events/EV-BONUS', `q${ONE}`), shown('events/EV-BONUS', `q${TWO}`)], ['new', 'new']);
+  assert.strictEqual(refused('events/EV-BONUS', 'again'), 'None is cleared.');
+  set('events/EV-BONUS', 'all');
+  assert.strictEqual(bonus(), 2);
+});
+
+run('the_bonus_of_another_event_stays_paid', () => {
+  set('events/EV-UNION', `q${UNION}`, 'complete');
+  player.unionId = 2; // other quests count for this Union
+  set('events/EV-NOW', `q${COINS}`, 'complete');
+  set('events/EV-NOW', `q${COINS}`, 'new');
+  player.unionId = 1;
+  t.eventRoutes().payBonuses(); // as at the next login
+  assert.strictEqual(player.presents.filter((p) => p.number === 900).length, 1);
+});
+
+run('a_high_score_pays_up_to_it', () => {
+  const at = 'events/EV-SCORE', records = () => ({ ...got(), scores: player.hsc });
+  assert.strictEqual(refused(at, 'score', 6000), 'Clear its quest first.');
+  sameAsPlayed(() => play(SCORE, { getPoint: { score: 6000 } }), () => { set(at, `q${SCORE}`, 'complete'); set(at, 'score', 6000); }, records);
+  const paid = () => player.presents.reduce((n, p) => n + p.number, 0), first = paid();
+  set(at, 'score', 1500);
+  assert.deepStrictEqual([shown(at, 'score'), paid()], [1500, first]);
+  set(at, 'score', 6000);
+  assert.strictEqual(paid(), first + 100 + 7); // the second rank adds 100 to the first, and the milestone at 2,000 points
+  sameAsPlayed(() => { play(SCORE, { getPoint: { score: 6000 } }); play(SCORE, { getPoint: { score: 9500 } }); }, () => { set(at, `q${SCORE}`, 'complete'); set(at, 'score', 6000); set(at, 'score', 9500); }, records);
+  set(at, `q${SCORE}`, 'new');
+  assert.deepStrictEqual([shown(at, `q${SCORE}`), player.hsc], ['new', {}]);
+});
+
+run('a_best_time_pays_up_to_it', () => {
+  const at = 'events/EV-TIME', records = () => ({ ...got(), times: player.swift });
+  sameAsPlayed(() => play(TIME, { conditions: { '37_0': 4000 } }), () => { set(at, `q${TIME}`, 'complete'); set(at, 'time', 4000); }, records);
+  set(at, 'time', 6000);
+  assert.deepStrictEqual(player.swift['EV-TIME'], { best: 6000, paidIndex: 0 });
+  set(at, 'time', 0);
+  assert.deepStrictEqual(player.swift, {});
+  play(TIME, { conditions: { '37_0': 4321 } }); // between two ranks: shown as it is
+  assert.strictEqual(shown(at, 'time'), 4321);
+});
+
+run('only_what_the_story_has_reached', () => {
+  function listed(address) {
+    const { items, to } = JSON.parse(/id="data">([\s\S]*?)<\/script>/.exec(request('GET', address).text)[1]).lists.list;
+    for (const [id] of items) assert.strictEqual(request('GET', `${to}${id}`.replace('/web/save/', '')).code, 200, `${to}${id}`);
+    return items;
+  }
+  assert.deepStrictEqual(listed('events').map((x) => x[0]).sort(), ['EV-BONUS', 'EV-NOW', 'EV-PAST', 'EV-SCORE', 'EV-TIME', 'EV-UNION', 'EV-WEEKS', 'WW-1']);
+  assert.strictEqual(request('GET', 'events/EV-LATER').code, 404);
+  assert.deepStrictEqual(Object.keys(fields('events/EV-WEEKS')), [`q${FIRST}`]); // the others open in a later week
+  assert.deepStrictEqual(listed('special').map((x) => x[0]), ['7000', ...CID, GIFT].map(String)); // each quest once
+  assert.strictEqual(listed('events').find((x) => x[0] === 'EV-NOW')[4], 'now todo');
+});
+
+run('everything_reached_at_once', () => {
+  set('events', 'all');
+  assert.ok([COINS, ONE, TWO, SCORE, TIME, RAID].every((id) => player.clearMissions[id].length === 3));
+  assert.deepStrictEqual(Object.keys(player.eventCoins).sort(), ['now', 'past']);
+  assert.strictEqual(refused('events', 'all'), 'All complete.');
+});
+
+// Daily Cid starts again in the week after all of its quests are complete
+run('a_cid_quest_made_new_again_does_not_reset_the_others', () => {
+  set('special', 'all');
+  assert.strictEqual(typeof player.special.resetDone.cid, 'number');
+  set('special/970010', `q${CID[0]}`, 'new');
+  assert.deepStrictEqual([player.special.resetDone, player.clearMissions[CID[1]]], [{}, [1, 2, 3]]);
+});
+
+// ---- the Coliseum ----------------------------------------------------------------------------------------------------------------
+run('coliseum_rounds_are_cleared_as_in_the_game', () => {
+  assert.strictEqual(request('GET', 'coliseum/800').code, 404); // opens with story quest 130
+  const JUNE = 1000, at = `coliseum/${JUNE}`; // 2016-06: each of its ranks gives other Medals
+  const { tierRound } = require('./colosseum-rules'), start = () => { reset(); set('story', 'story', 130); player.colosseum = { kept: JUNE }; player.medals = []; player.presents = []; };
+  const season = () => { const { cleared, bestAt, ...st } = player.colosseum.seasons[JUNE]; return { ...st, medals: player.medals.map((m) => m.medalId), presents: player.presents.map((p) => [p.resourceType, p.resourceId, p.number]) }; };
+  start();
+  const c = t.colosseum(), { tiers } = c.liveSeason();
+  const last = c.seasonDetail(JUNE).ranked.map((r) => r.rounds).sort((a, b) => a - b)[2] + 1; // past the third rank
+  for (let n = 1; n <= last; n++) {
+    const { tier, round } = tierRound(tiers, n);
+    player.colosseum.fight = { season: JUNE, tier, round }; // as POST /colosseum/start leaves it
+    game(c.clear, { rank: tier, stageCount: round });
+  }
+  const played = season();
+  assert.deepStrictEqual([played.last, played.ranked.paidIndex, played.tierRewards.length > 1], [last, 2, true]);
+  start();
+  set(at, 'round', last);
+  assert.deepStrictEqual(season(), played);
+  set(at, 'round', 5);
+  assert.deepStrictEqual([season().last, season().open, season().tierRewards, season().coins], [5, 6, [], played.coins]);
+  set(at, 'tier', 1);
+  assert.deepStrictEqual([season().last, season().tierRewards], [tiers[0].rounds, [1]]);
+  set(at, 'round', 0);
+  assert.deepStrictEqual(player.colosseum.seasons[JUNE], { last: 0, open: 1, coins: season().coins, cleared: [], tierRewards: [], bestAt: null });
+  set(at, 'coins', 77);
+  assert.strictEqual(c.coinsOf(), 77);
+});
+
 // ---- missions, limits, the Spirit, Dark Road ---------------------------------------------------------------------------------
 run('finished_missions_wait_for_the_player', () => {
   const daily = () => { const ids = new Set(t.masterRows('mission').filter((r) => r.missionType === 2).map((r) => r.id)); return t.missionsData().filter((m) => ids.has(m.id)); };

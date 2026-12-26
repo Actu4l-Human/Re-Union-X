@@ -40,7 +40,7 @@ const timeWindows = require('./event-time-windows');
 const fs = require('fs');
 const path = require('path');
 const calendar = require('./event-calendar');
-const { rowState, ptWeekday, weekdayOf, playerName } = require('./calendar-util');
+const { rowState, ptWeekday, weekdayOf, playerName, weekTo } = require('./calendar-util');
 const special = require('./special');
 const { windowInWeek } = require('./avatar-boards');
 
@@ -98,7 +98,7 @@ function routesEvents({ player, savePlayer, masterRows, eventIndex, storyWeek, r
     const id = Number(stageId);
     if (!multiRun(id) || !censusId) return cleared[id];
     const v = cleared[runKey(censusId, id)];
-    if (v !== undefined) return v;
+    if (v !== undefined || cleared[id] === undefined) return v;
     const owner = entryOfStage(id);
     return owner && owner.censusId === censusId ? cleared[id] : undefined;
   };
@@ -160,17 +160,20 @@ function routesEvents({ player, savePlayer, masterRows, eventIndex, storyWeek, r
     log(`[event] ${e.censusId}: ${what.toLowerCase()} paid (${cb.rewards.map((r) => `${r.name || `type ${r.type} id ${r.id}`} x${r.num}`).join(', ')})`);
     return true;
   }
+  // the entries whose bonus counts a quest (a multi-run quest: only the run played)
+  const bonusEntries = (id, runId) => entries().filter((e) => e.communityBonus && (!runId || e.censusId === runId)
+    && ((e.communityBonus.stageIds || []).includes(id) || unionIds(e.communityBonus).includes(id)));
   // every entry whose bonus is due (an old save complete before the bonus existed); -> how many paid (the caller saves when > 0)
   const payBonuses = () => entries().filter((e) => payBonus(e)).length;
 
   // From respondStageClear, after its objective rules (Lux objectives, all-together flag): cleared = the objective ids of this
   // clear. Pays the first-clear items (first clear of this quest) and the objectives never paid before; the caller saves.
-  // false for any other stage.
-  function onStageClear(stageId, cleared = []) {
+  // run: the entry it counts for when the caller knows it (the save editor). false for any other stage.
+  function onStageClear(stageId, cleared = [], run = null) {
     if (!isEventStage(stageId)) return false;
     const id = Number(stageId), row = stageRow(id), ev = state();
     // I-380: the run this clear counts for (a quest several entries list), its own progress
-    const runId = multiRun(id) ? playedRun(id) : null;
+    const runId = multiRun(id) ? run || playedRun(id) : null;
     const before = runCleared(ev.cleared, runId, id);
     // Event Coins (type 15) go into the balance of the entry's board set (routes-event-boards.js); an entry without a set
     // pays none (logged), never Raid Coins; a rerun pays into its own entry's set
@@ -217,13 +220,34 @@ function routesEvents({ player, savePlayer, masterRows, eventIndex, storyWeek, r
       if (owner && owner.censusId === runId) delete ev.cleared[id];
       log(`[event] ${id}: cleared in the run ${runId} (objectives ${now.join(', ') || 'none'})`);
     } else ev.cleared[id] = now;
-    // the community-goal bonus of every entry that counts this quest (a multi-run quest: only the run played)
-    for (const e of entries()) {
-      const cb = e.communityBonus || {};
-      if (runId && e.censusId !== runId) continue;
-      if ((cb.stageIds || []).includes(id) || unionIds(cb).includes(id)) payBonus(e, id);
-    }
+    for (const e of bonusEntries(id, runId)) payBonus(e, id);
     return true;
+  }
+
+  // a quest of another Union (index quest `union`, make-events.js: The Keyblade War part 3, one version per Union) is not listed:
+  // each player sees only their own Union's version (the server builds the list, the client shows what it gets)
+  const ownQuests = (qs) => qs.filter((q) => !q.union || q.union === ownUnion());
+
+  // ---- the save editor (save-edit-quests.js): the quests of an entry whose dates the story has reached, listed now or not ----
+  function questsOf(e) {
+    const to = weekTo(storyWeek()), reached = (day) => !day || !to || day <= to;
+    const open = new Set(calendar.builtRows(e).filter((r) => e.alwaysListed || reached(r.start)).flatMap((r) => r.stageIds || []));
+    return ownQuests((e.quests || []).filter((q) => q.served && open.has(q.stageId) && reached(q.openFrom) && (!(q.days || []).length || q.days.some(reached))));
+  }
+  // the objectives of a quest cleared in an entry, undefined when it never was; the same for all the entries that serve it
+  const clearedIn = (censusId, stageId) => runCleared(view().cleared || {}, censusId, stageId);
+  function clearedAnywhere(stageId) {
+    const runs = runsOf(stageId).map((censusId) => clearedIn(censusId, stageId)).filter(Boolean);
+    return runs.length ? [...new Set(runs.flat())].sort((a, b) => a - b) : undefined;
+  }
+  // back to these objectives in an entry, no longer all of them, or to never cleared there (undefined). What was paid stays; the bonuses
+  // the quest counts for can be earned again
+  function goBack(censusId, stageId, objectives) {
+    const id = Number(stageId), ev = state(), owner = entryOfStage(id);
+    if (!multiRun(id) || (owner && owner.censusId === censusId)) delete ev.cleared[id]; // of several runs: an older save's progress
+    const key = multiRun(id) ? runKey(censusId, id) : id;
+    if (objectives) ev.cleared[key] = objectives; else delete ev.cleared[key];
+    for (const e of bonusEntries(id, multiRun(id) ? censusId : null)) delete ev.bonus?.[e.censusId];
   }
 
   // The events of the player's Shop week (event-calendar.js): storyWeek() is {shopFrom, shopTo} of storyCtx() in server.js
@@ -449,13 +473,10 @@ function routesEvents({ player, savePlayer, masterRows, eventIndex, storyWeek, r
         complete: stages.length && stages.every((s) => special.stageDone(s, objectives(s.stageId))) ? 1 : 0,
       };
     };
-    // a quest of another Union (index quest `union`, make-events.js: The Keyblade War part 3, one version per Union) is not listed:
-    // each player sees only their own Union's version (the server builds the list, the client shows what it gets); a card left
-    // with no quest is not listed
-    const own = (qs) => qs.filter((q) => !q.union || q.union === ownUnion());
+    // a card left with no quest of the player's Union (ownQuests) is not listed
     const kept = keptEntry(realMs);
-    return [...(kept ? keptCards(kept, realMs).map((c) => ({ ...c, quests: own(c.quests) })).filter((c) => c.quests.length).map((c) => card(kept, c.row, c.quests, true)) : []),
-      ...calendar.currentCards(eventIndex(), storyWeek(), realMs).map((c) => ({ ...c, quests: own(c.quests) })).filter((c) => c.quests.length).map((c) => card(c.entry, c.row, c.quests))];
+    return [...(kept ? keptCards(kept, realMs).map((c) => ({ ...c, quests: ownQuests(c.quests) })).filter((c) => c.quests.length).map((c) => card(kept, c.row, c.quests, true)) : []),
+      ...calendar.currentCards(eventIndex(), storyWeek(), realMs).map((c) => ({ ...c, quests: ownQuests(c.quests) })).filter((c) => c.quests.length).map((c) => card(c.entry, c.row, c.quests))];
   }
 
   // The Event Catalog banner (index.catalog of make-events.js: eventType 0, Details -> /web/event/catalog, a tap opens its Training
@@ -487,7 +508,7 @@ function routesEvents({ player, savePlayer, masterRows, eventIndex, storyWeek, r
   const withAvatarCatalog = (list) => (list.length ? [list[0], ...avatarCatalogEvents(), ...list.slice(1)] : list);
 
   return { events, catalogEvents, avatarCatalogEvents, avatarCatalogId, withAvatarCatalog, onStageClear, isEventStage, keep, unkeep, catalogCtx, pruneKept, keptEntry, entryOfStage, boardSetOf, currentEntries, pendingBoosters, payPending, payBonuses,
-    boardCatalogCtx, keepBoard, unkeepBoard, boardKept, migrateKept, pruneBoardKept };
+    boardCatalogCtx, keepBoard, unkeepBoard, boardKept, migrateKept, pruneBoardKept, questsOf, clearedIn, clearedAnywhere, goBack };
 }
 
 module.exports = routesEvents;

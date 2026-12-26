@@ -22,6 +22,11 @@ const ROOT = '/web/save';
 /** A change the game's rules do not allow: the player reads the message. */
 class Refused extends Error {}
 
+/** After the rewards of a change. game: what server.js gives the areas */
+function roomForRewards(game) {
+  if (game.medalCells() > game.maxMedal()) throw new Refused('Your Medal storage is too small for the rewards. Make room first.');
+}
+
 const letters = (s) => [...s].length;
 const number = (n) => n.toLocaleString('en-US');
 const ACCEPTS = {
@@ -109,6 +114,7 @@ const backupArea = (ctx) => ({
 // ---- pages --------------------------------------------------------------------------------------------------------------------
 
 const CSS = `${BASE_CSS}${CARD_CSS}${BAR_CSS}`
+  + '#page .chd h1{flex:0 1 auto!important;white-space:normal}' // the names of some events are long; phone-css.js keeps a heading on one line
   + '.op{display:flex;align-items:center;gap:6px 12px;padding:8px 0;border-top:1px solid #1d5878;color:#fff;text-decoration:none}.op:first-child{border-top:0}'
   + '.op .pic{flex:none;width:44px;height:44px;object-fit:contain}.ot{flex:1 1 200px;min-width:0;line-height:1.35}.ot b{display:block;font-size:16px}.ot small{color:#b9cfdc;font-size:14px}'
   + '.vb{flex:none;min-width:88px;max-width:46%;min-height:40px;padding:6px 14px;border:1px solid #5d8aa6;border-radius:10px;background:#083048;color:#ffcd4a;font:bold 16px/1.25 sans-serif;text-align:right;cursor:pointer}'
@@ -203,4 +209,4 @@ function handle(req, ctx, makeAreas) {
   }
 }
 
-module.exports = { ROOT, Refused, handle, collection, number };
+module.exports = { ROOT, Refused, roomForRewards, handle, collection, number };

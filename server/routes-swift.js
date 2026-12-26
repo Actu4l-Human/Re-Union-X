@@ -57,7 +57,17 @@ function routesSwift({ player, entryOfStage, addPresent, log = console.log }) {
   // the best time of an event (censusId) in hundredths, or null
   const bestOf = (cid) => { const x = (player.swift || {})[cid]; return x && Number.isFinite(x.best) ? x.best : null; };
 
-  return { onClear, bestOf, isTimeTrialStage: (id) => !!trialOf(id) };
+  // The save editor sets the best time: a faster one counts as a clear with it, a slower one opens the ranks above it again (0: never
+  // played)
+  function setBest(stageId, time) {
+    const { censusId: cid, timeTrial: t } = trialOf(stageId), best = bestOf(cid);
+    if (time && (best === null || time < best)) return void onClear(stageId, { [TIME_KEY]: time });
+    if (best === null) return;
+    if (time) player.swift[cid] = { best: time, paidIndex: ranked.bracketOf(t.thresholds, time, OPTS) };
+    else delete player.swift[cid];
+  }
+
+  return { onClear, setBest, bestOf, isTimeTrialStage: (id) => !!trialOf(id) };
 }
 
 module.exports = routesSwift;

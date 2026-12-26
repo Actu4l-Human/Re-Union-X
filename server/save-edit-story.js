@@ -1,7 +1,8 @@
 // Save editor: the story and the Avatar Boards. Going forward pays what the game pays, through the game's own functions: the first
 // clear of a quest (Keyblades are among them), an objective, a node. Going back makes the quests new again, with their first rewards.
 'use strict';
-const { Refused, number } = require('./save-editor');
+const { Refused, roomForRewards, number } = require('./save-editor');
+const recordsOf = require('./save-edit-records');
 
 const TUTORIAL = 7; // the tutorial ends with this quest (server.js respondTutorialStatus)
 const MODES = {
@@ -12,28 +13,18 @@ const MODES = {
 const COIN = { 1: 14, 2: 14, 3: 17, 4: 15, 5: 16, 9: 32, 11: 36 };
 
 module.exports = (ctx) => {
-  const { player, masterRows, game } = ctx;
-  const cleared = (r) => r.stageId in (player.stageScores ||= {});
-  const marks = (r) => (player.clearMissions ||= {})[r.stageId] || [];
+  const { player, masterRows, game } = ctx, records = recordsOf(ctx);
+  const cleared = (r) => records.done(r.stageId) !== undefined;
   const rowsOf = (m) => masterRows('stage').filter((r) => r.stageKind === m.kind && r.id >= m.first && r.id <= m.last).sort((a, b) => a.id - b.id);
   const numberOf = (m, r) => r.id - m.first + 1;
   const lastOf = (m, rows) => { let last = null; for (const r of rows) { if (!cleared(r)) break; last = r; } return last; };
 
-  function roomForRewards() {
-    if (game.medalCells() > game.maxMedal()) throw new Refused('Your Medal storage is too small for the rewards. Make room first.');
-  }
-
   /** the first `n` quests are finished, the others are not */
   function finish(m, rows, n) {
     const done = rows.filter((r) => numberOf(m, r) <= n), fresh = done.filter((r) => !cleared(r));
-    for (const r of rows.slice(done.length)) { delete player.stageScores[r.stageId]; delete player.clearMissions[r.stageId]; }
-    for (const r of fresh) {
-      player.stageScores[r.stageId] = 0;
-      player.clearMissions[r.stageId] = marks(r);
-      if (r.validClearGetItem) game.grantClearItems(r);
-      if (r.validClearGetTitle && r.clearGetTitle) game.grantItem(7, r.clearGetTitle, 1);
-    }
-    roomForRewards();
+    for (const r of rows.slice(done.length)) records.write(r.stageId, undefined);
+    for (const r of fresh) records.clear(r, []);
+    roomForRewards(game);
     const last = done[done.length - 1];
     if (m === MODES.story) player.lastClearStageId = last ? last.stageId : 0;
     // as after a quest, with none open
@@ -41,14 +32,11 @@ module.exports = (ctx) => {
     return fresh.length;
   }
 
-  const missing = (rows) => rows.filter(cleared).flatMap((r) => [1, 2, 3].slice(0, r.validSubmission).filter((n) => !marks(r).includes(n)).map((n) => [r, n]));
+  const missing = (rows) => rows.filter(cleared).flatMap((r) => recordsOf.objectivesOf(r).filter((n) => !records.done(r.stageId).includes(n)).map((n) => [r, n]));
   function complete(rows) {
     const list = missing(rows);
-    for (const [r, n] of list) {
-      game.grantObjectiveReward(r, n);
-      player.clearMissions[r.stageId] = [...marks(r), n].sort((a, b) => a - b);
-    }
-    roomForRewards();
+    for (const [r, n] of list) records.clear(r, [n]);
+    roomForRewards(game);
     return list.length;
   }
 
@@ -89,7 +77,7 @@ module.exports = (ctx) => {
         next.forEach((d) => unlock(d.row));
         done += next.length;
       }
-      roomForRewards();
+      roomForRewards(game);
       return `${number(done)} boards are complete, their rewards are yours.`;
     }
     return { title: 'Avatar Boards', ic: 'unlocked', note: 'Free here. You get everything on the board, and its title.', sections: [
@@ -97,7 +85,7 @@ module.exports = (ctx) => {
         off: mine.length ? undefined : 'All complete.', ask: `Unlock ${number(mine.length)} boards?`, set: all }] },
       { id: 'open', ic: 'todo', title: 'Not complete', note: open.length ? '' : 'None.', fields: open.map((d) => ({ id: `b${d.sphereBoardId}`, kind: 'button', name: d.row.boardName,
         text: `${d.nodes.unlocked} of ${d.nodes.nodes} nodes are open.`, label: 'Unlock', off: d.isBuy ? undefined : 'Buy it in the game first.',
-        set: () => { unlock(d.row); roomForRewards(); return `${d.row.boardName} is complete.`; } })) },
+        set: () => { unlock(d.row); roomForRewards(game); return `${d.row.boardName} is complete.`; } })) },
     ] };
   }
 
