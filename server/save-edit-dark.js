@@ -44,7 +44,7 @@ module.exports = (ctx) => {
         { id: 'level', kind: 'number', name: 'Level', text: 'HP and the other values follow from it.', value: d.level, min: 1, max: misc(10206, 99), set: (v) => { d.level = v; return `Level ${v} in Dark Road.`; } },
         { id: 'quest', kind: 'number', name: 'Next quest', text: 'It opens the World Battles up to there. The quests before it pay nothing.', value: at ? at.battleNumber : null, min: 1, max: quests[quests.length - 1].battleNumber,
           set: (v) => { d.bossOpen = quests.find((r) => r.battleNumber === v).openId; delete d.session; return `Quest ${v} is next.`; } },
-        { id: 'amulet', kind: 'number', name: 'Amulets', text: 'To continue a lost battle', value: d.asset.amulet || 0, min: 0, max: most, set: (v) => { d.asset.amulet = v; return `${number(v)} Amulets.`; } },
+        { id: 'amulet', kind: 'number', name: 'Charms', text: 'To resume a lost battle', value: d.asset.amulet || 0, min: 0, max: most, set: (v) => { d.asset.amulet = v; return `${number(v)} Charms.`; } },
       ] },
       { id: 'cards', ic: 'medal', title: 'Cards', note: `Number of copies: each one after the first makes the card stronger, up to +${top - 1}.`, fields: [
         { id: 'cards', kind: 'button', name: 'Every card at its strongest', text: `${number(cards.filter((r) => copies(r.cardId) > 0).length)} of ${number(cards.length)} are yours.`, label: 'Get all', off: cards.every((r) => copies(r.cardId) === top) ? 'You have them all.' : undefined,
