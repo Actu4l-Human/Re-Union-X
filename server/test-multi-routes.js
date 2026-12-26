@@ -39,14 +39,14 @@ for (const s of STAGES) {
   for (let k = 5; k <= 6; k++) TMS.push({ timemissionId: s.multiStageId * 10 + k, weight1: 0, weight2: 30 });
 }
 
-function rig({ schedule = EVENTS, multi = MULTI, stages = STAGES, rnd = () => 0, realNow = null, startPhoton, companion } = {}) {
+function rig({ schedule = EVENTS, multi = MULTI, stages = STAGES, rnd = () => 0, realNow = null, startPhoton, companions } = {}) {
   const st = { day: '2018-01-01', time: '2021-05-15 10:30:00', saves: 0, out: null };
   const player = {};
   const ctx = {
     ret: () => ({ code: 0 }), send: (res, code, body) => { st.out = body; }, serverTime: () => st.time,
     masterRows: (t) => ({ multi, multiStage: stages, multiTimemission: TMS, multiTalk: [] }[t] || []),
     userPointData: () => ({ multiPoint: 0 }), userKeybladesData: () => [], schemaResponse: () => null,
-    startPhoton, companion,
+    startPhoton, companions,
     player, savePlayer: () => { st.saves++; }, publicHost: () => '10.0.0.5',
     schedule: () => schedule, storyDay: () => st.day, keptKey: () => player.multiKept || null, keptBanner: () => player.multiKeptBanner || null, endTime: () => '2021-05-17 08:00:00',
     stageTreasures: (id) => [{ uniqueTreasureId: id - 500, dropItemTypeIds: [3] }], rnd,
@@ -79,15 +79,26 @@ run('status_one_event', () => {
   assert.strictEqual(r.call('multistatus').multiEvents[0].multiId, 21);
 });
 
-run('create_and_recreate_refresh_the_photon_partner', () => {
-  let partner = { userId: 200003, name: 'Zephyr' };
+run('create_and_recreate_refresh_the_photon_companions', () => {
+  const zephyr = { userId: 200003, name: 'Zephyr' }, faye = { userId: 200004, name: 'Faye' };
+  let companions = [zephyr, faye];
   const rooms = [];
-  const r = rig({ companion: () => partner, startPhoton: () => ({ setCompanion: (p) => rooms.push(p) }) });
+  const r = rig({ companions: () => companions, startPhoton: () => ({ setCompanions: (list) => rooms.push(list) }) });
   r.m.startPhoton();
   const first = r.call('multicreate', { multiId: 11 });
-  partner = null;
-  r.call('multicreate', { multiId: 11, prevMultiRoomId: first.multiRoomId });
-  assert.deepStrictEqual(rooms, [{ userId: 200003, name: 'Zephyr' }, null]);
+  companions = [faye];
+  const second = r.call('multicreate', { multiId: 11, prevMultiRoomId: first.multiRoomId });
+  companions = [];
+  r.call('multicreate', { multiId: 11, prevMultiRoomId: second.multiRoomId });
+  assert.deepStrictEqual(rooms, [[zephyr, faye], [faye], []]);
+});
+
+run('without_the_companions_hook_rooms_are_solo', () => {
+  const rooms = [];
+  const r = rig({ startPhoton: () => ({ setCompanions: (list) => rooms.push(list) }) });
+  r.m.startPhoton();
+  r.call('multicreate', { multiId: 11 });
+  assert.deepStrictEqual(rooms, [[]]);
 });
 
 run('status_banner_absolute', () => {

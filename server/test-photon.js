@@ -130,6 +130,7 @@ function record(body) {
 }
 const companion = { userId: 200007, name: 'Hollis', look: { gender: 1, hairPartsId: 31, hairColorPartsId: 32, facePartsId: 33, bodyPartsId: 34,
   skinPartsId: 35, accessoriesPartsIds: [36, 37] } };
+const crew = ['Hollis', 'Linnea', 'Faye', 'Marek', 'Nyra', 'Osric'].map((name, i) => ({ userId: 200007 + i, name, look: { ...companion.look, hairPartsId: 41 + i } }));
 const local = Buffer.alloc(42);
 local.writeBigUInt64LE(1n); local.write('Local', 8); local[41] = 1;
 const words = (...n) => { const b = Buffer.alloc(4 * n.length); n.forEach((v, i) => b.writeInt32LE(v, i * 4)); return b; };
@@ -151,6 +152,19 @@ const walk = (x, y, toX, toY, area = 0) => {
 };
 const readWalk = (value) => { const b = body(value); return { from: [b.readInt32LE(0) / 256, b.readInt32LE(4) / 256],
   to: [b.readInt32LE(8) / 256, b.readInt32LE(12) / 256], area: b.readUInt16LE(16), walking: b[18], facing: b.readInt8(19) }; };
+// the damage records: CGSB<user, enemy> with the enemy's generation, the total and the attack; vv54<user> with the total
+const hit = (user, enemy) => { const b = Buffer.alloc(12); b.writeBigUInt64LE(user); b.writeInt32LE(enemy, 8); return `CGSB${b.toString('base64')}`; };
+const damage = (generation, total, attack = 0) => { const b = Buffer.alloc(20); b.writeUInt32LE(generation); b.writeBigUInt64LE(total, 4); b.writeUInt32LE(attack, 12); return b; };
+const total = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(n); return b; };
+// tLFJ, 12 bytes: i32 knockouts since the last Continue, 7 bytes of time, u8 flags (2: down)
+const knockout = (count, down) => ({ tLFJ1: record(Buffer.from([count, 0, 0, 0, 0xe4, 7, 12, 25, 8, 43, 54, down ? 2 : 0])) });
+// Never from a companion itself: for a helper in the room the client plays burst effect 15031, which does not load, and crashes
+const helpKey = (() => { const pair = Buffer.alloc(16); pair.writeBigUInt64LE(0n); pair.writeBigUInt64LE(1n, 8); return `tHgM${pair.toString('base64')}`; })();
+function withTimers(check) {
+  const real = global.setTimeout, timers = [];
+  global.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return { unref() {} }; };
+  try { check(timers); } finally { global.setTimeout = real; }
+}
 function withRoom(check) {
   const prev = process.env.KHUX_PHOTON_MAXP;
   try {
@@ -167,15 +181,22 @@ function solo(messages) {
   assert.deepStrictEqual(messages.map((m) => [m.kind, m.params[252]]), [['RESPONSE', [1]], ['EVENT', [1]]]);
   assert.strictEqual(messages[1].code, 255);
 }
-// what the companion publishes after the player's property change: the room properties of its event 253 (null: nothing)
-const published = (r, props) => {
+// what the companions publish after the player's property change: [actor, room properties] of each event 253
+const publishedBy = (r, props) => {
   const [response, own, ...rest] = r.ask(252, { 251: props });
   assert.deepStrictEqual([response.kind, response.rc], ['RESPONSE', 0]);
   assert.deepStrictEqual(own, { kind: 'EVENT', code: 253, params: { 253: 0, 254: 1, 251: P.decodeMessage(P.eventMsg(0, { 1: { hash: props } })).params[1] } });
-  assert.ok(rest.length <= 1);
-  if (!rest.length) return null;
-  assert.deepStrictEqual([rest[0].code, rest[0].params[253], rest[0].params[254]], [253, 0, 2]);
-  return rest[0].params[251];
+  return rest.map((m) => {
+    assert.deepStrictEqual([m.kind, m.code, m.params[253]], ['EVENT', 253, 0]);
+    return [m.params[254], m.params[251]];
+  });
+};
+// the same for a room with one companion: its properties (null: nothing)
+const published = (r, props) => {
+  const all = publishedBy(r, props);
+  if (!all.length) return null;
+  assert.deepStrictEqual(all.map(([actor]) => actor), [2]);
+  return all[0][1];
 };
 
 run('no_companion_keeps_room_solo', () => withRoom((r, join) => {
@@ -185,7 +206,7 @@ run('no_companion_keeps_room_solo', () => withRoom((r, join) => {
 }));
 
 run('companion_joins_with_its_own_identity_and_look', () => withRoom((r, join) => {
-  r.h.setCompanion(companion);
+  r.h.setCompanions([companion]);
   const [response, self, bot, ...rest] = join();
   assert.deepStrictEqual(rest, []);
   assert.deepStrictEqual([response.params[252], response.params[249]], [[1], { 1: player }]);
@@ -198,21 +219,46 @@ run('companion_joins_with_its_own_identity_and_look', () => withRoom((r, join) =
   assert.deepStrictEqual(other, { LL4A: false });
 }));
 
-run('each_room_takes_the_current_companion', () => withRoom((r, join) => {
-  r.h.setCompanion(companion);
+run('three_companions_join_one_after_the_other', () => withRoom((r, join) => {
+  r.h.setCompanions(crew.slice(0, 3));
+  const [response, ...joins] = join();
+  assert.deepStrictEqual([response.params[252], response.params[249]], [[1], { 1: player }]);
+  assert.deepStrictEqual(joins.map((m) => [m.code, m.params[254], m.params[252]]), [[255, 1, [1]], [255, 2, [1, 2]], [255, 3, [1, 2, 3]], [255, 4, [1, 2, 3, 4]]]);
+  assert.deepStrictEqual(joins.slice(1).map((m) => {
+    const card = body(m.params[249].Qt1D);
+    return [card.readBigUInt64LE(0), card.toString('utf8', 8).replace(/\0+$/, ''), body(m.params[249].QPEA).readInt32LE(0)];
+  }), [[200007n, 'Hollis', 41], [200008n, 'Linnea', 42], [200009n, 'Faye', 43]]);
+}));
+
+run('the_room_size_limits_the_companions', () => withRoom((r, join) => {
+  r.h.setCompanions(crew.slice(0, 5));
+  const actors = (room) => join(player, room).slice(1).map((m) => m.params[254]);
+  assert.deepStrictEqual(actors({ 255: { byte: 4 } }), [1, 2, 3, 4]);
+  assert.deepStrictEqual(actors({ 255: { byte: 2 } }), [1, 2]);
+  r.h.setCompanions(crew);
+  assert.deepStrictEqual(actors({}), [1, 2, 3, 4, 5, 6]); // no limit given: five companions
+  assert.deepStrictEqual(actors({ 255: { byte: 0 } }), [1, 2, 3, 4, 5, 6]);
+  solo(join(player, { 255: { byte: 1 } }));
+  solo(join(player, { 255: '6' }));
+  process.env.KHUX_PHOTON_MAXP = '3';
+  assert.deepStrictEqual(actors({ 255: { byte: 6 } }), [1, 2, 3]);
+}));
+
+run('each_room_takes_the_current_companions', () => withRoom((r, join) => {
+  r.h.setCompanions([companion]);
   assert.strictEqual(join().length, 3);
-  r.h.setCompanion({ ...companion, userId: 200011, name: 'Linnea' });
+  r.h.setCompanions([{ ...companion, userId: 200011, name: 'Linnea' }]);
   const bot = body(join()[2].params[249].Qt1D);
   assert.strictEqual(bot.readBigUInt64LE(0), 200011n);
   assert.strictEqual(bot.toString('utf8', 8, 14), 'Linnea');
-  r.h.setCompanion(null);
+  r.h.setCompanions([]);
   solo(join());
   assert.strictEqual(published(r, { JT8W1: field({ x: 400, y: 700 }) }), null);
 }));
 
 // the player's own spot is the only one known to be walkable: a companion put inside a wall cannot leave it
 run('companion_enters_every_area_on_the_players_spot_and_steps_ahead', () => withRoom((r, join) => {
-  r.h.setCompanion(companion); join();
+  r.h.setCompanions([companion]); join();
   const place = (at) => readField(published(r, { JT8W1: field(at) }).JT8W200007);
   assert.deepStrictEqual(place({ state: 4, x: 400, y: 700 }), { state: 4, target: -1, area: 0, boss: 0, from: [400, 700], to: [500, 700], walking: 1 });
   assert.deepStrictEqual(place({ x: 400, y: 700 }), { state: 2, target: -1, area: 0, boss: 0, from: [400, 700], to: [500, 700], walking: 1 });
@@ -220,7 +266,7 @@ run('companion_enters_every_area_on_the_players_spot_and_steps_ahead', () => wit
 }));
 
 run('companion_walks_after_the_player_and_stops_short', () => withRoom((r, join) => {
-  r.h.setCompanion(companion); join();
+  r.h.setCompanions([companion]); join();
   published(r, { JT8W1: field({ x: 400, y: 700 }) });
   const follow = (...at) => r.ask(253, { 244: 3, 245: walk(...at) }).map((m) => [m.kind, m.code, m.params[254], readWalk(m.params[245])]);
   assert.deepStrictEqual(follow(400, 700, 900, 700), []); // already at that distance
@@ -229,14 +275,37 @@ run('companion_walks_after_the_player_and_stops_short', () => withRoom((r, join)
   assert.deepStrictEqual(follow(2000, 400, 2100, 400, 1), []); // the other area's state has not arrived yet
 }));
 
+run('companions_spread_out', () => withRoom((r, join) => {
+  r.h.setCompanions(crew.slice(0, 3)); join();
+  const place = (at) => publishedBy(r, { JT8W1: field(at) }).map(([actor, props], i) => {
+    assert.deepStrictEqual(Object.keys(props), [`JT8W${crew[i].userId}`]);
+    const { from, to } = readField(Object.values(props)[0]);
+    return [actor, from, to];
+  });
+  const follow = (...at) => r.ask(253, { 244: 3, 245: walk(...at) }).map((m) => {
+    const { from, to } = readWalk(m.params[245]);
+    return [m.code, m.params[254], from, to];
+  });
+  assert.deepStrictEqual(place({ x: 400, y: 700 }), [[2, [400, 700], [500, 700]], [3, [400, 700], [480, 700]], [4, [400, 700], [460, 700]]]);
+  assert.deepStrictEqual(follow(1400, 700, 1500, 700),
+    [[3, 2, [500, 700], [1300, 700]], [3, 3, [480, 700], [1240, 700]], [3, 4, [460, 700], [1180, 700]]]);
+  assert.deepStrictEqual(follow(1150, 700, 1100, 700), [[3, 2, [1300, 700], [1250, 700]]]); // the others are near enough
+  assert.deepStrictEqual(follow(1200, 700, 1100, 700), []);
+  assert.deepStrictEqual(place({ area: 1, x: 2700, y: 500, facing: 1 }), [[2, [2700, 500], [2600, 500]], [3, [2700, 500], [2620, 500]], [4, [2700, 500], [2640, 500]]]);
+}));
+
+run('every_companion_deals_half_of_the_players_damage', () => withRoom((r, join) => {
+  r.h.setCompanions(crew.slice(0, 3)); join();
+  const out = publishedBy(r, { [hit(1n, 12)]: record(damage(3, 9001n, 10566)), vv541: record(total(9001n)) });
+  assert.deepStrictEqual(out.map(([actor, props]) => [actor, Object.fromEntries(Object.entries(props).map(([k, v]) => [k, body(v)]))]),
+    [[2, 200007n], [3, 200008n], [4, 200009n]].map(([actor, id]) => [actor, { [hit(id, 12)]: damage(3, 4500n, 1), [`vv54${id}`]: total(4500n) }]));
+}));
+
 run('companion_fights_the_same_enemy_for_half_the_damage', () => withRoom((r, join) => {
-  r.h.setCompanion(companion); join();
+  r.h.setCompanions([companion]); join();
   published(r, { JT8W1: field({ x: 400, y: 700 }) });
   assert.deepStrictEqual(readField(published(r, { JT8W1: field({ state: 1, target: 12, boss: 1, x: 420, y: 700 }) }).JT8W200007),
     { state: 1, target: 12, area: 0, boss: 1, from: [400, 700], to: [500, 700], walking: 1 });
-  const hit = (user, enemy) => { const b = Buffer.alloc(12); b.writeBigUInt64LE(user); b.writeInt32LE(enemy, 8); return `CGSB${b.toString('base64')}`; };
-  const damage = (generation, total, attack = 0) => { const b = Buffer.alloc(20); b.writeUInt32LE(generation); b.writeBigUInt64LE(total, 4); b.writeUInt32LE(attack, 12); return b; };
-  const total = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(n); return b; };
   const out = published(r, { [hit(1n, 12)]: record(damage(3, 9001n, 10566)), [hit(1n, 13)]: record(damage(0, 50n)), vv541: record(total(9051n)) });
   assert.deepStrictEqual(Object.keys(out).sort(), [hit(200007n, 12), hit(200007n, 13), 'vv54200007'].sort());
   // a Keyblade swing, never the player's Medal: attack 1 is in no burst table. Attack 0 is an empty row there, which hangs the client's turn
@@ -246,16 +315,11 @@ run('companion_fights_the_same_enemy_for_half_the_damage', () => withRoom((r, jo
   assert.strictEqual(readField(published(r, { JT8W1: field({ state: 3, x: 900, y: 700 }) }).JT8W200007).state, 3); // the goal
 }));
 
-// tLFJ, 12 bytes: i32 knockouts since the last Continue, 7 bytes of time, u8 flags (2: down). The client waits 30 s for a partner, then
-// opens its Continue window. It gets up when the supports for this knockout reach the knockout number.
+// The client waits 30 s for a partner, then opens its Continue window. The player gets up when the supports for this knockout reach the
+// knockout number.
 run('companion_helps_a_knocked_out_player_up', () => withRoom((r, join) => {
-  r.h.setCompanion(companion); join();
-  const player1 = (knockouts, down) => ({ tLFJ1: record(Buffer.from([knockouts, 0, 0, 0, 0xe4, 7, 12, 25, 8, 43, 54, down ? 2 : 0])) });
-  // Never from the companion itself: for a helper in the room the client plays burst effect 15031, which does not load, and crashes
-  const pair = Buffer.alloc(16); pair.writeBigUInt64LE(0n); pair.writeBigUInt64LE(1n, 8);
-  const real = global.setTimeout, timers = [];
-  global.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return { unref() {} }; };
-  try {
+  r.h.setCompanions([companion]); join();
+  withTimers((timers) => {
     const helpAfter = (props) => {
       assert.strictEqual(published(r, props), null); // not at once
       assert.strictEqual(timers.length, 1);
@@ -267,18 +331,30 @@ run('companion_helps_a_knocked_out_player_up', () => withRoom((r, join) => {
         return Object.fromEntries(Object.entries(m.params[251]).map(([k, v]) => [k, body(v)]));
       });
     };
-    assert.deepStrictEqual(helpAfter(player1(1, true)), [{ [`tHgM${pair.toString('base64')}`]: words(1, 1) }]);
-    assert.strictEqual(published(r, player1(1, false)), null); // up again
+    assert.deepStrictEqual(helpAfter(knockout(1, true)), [{ [helpKey]: words(1, 1) }]);
+    assert.strictEqual(published(r, knockout(1, false)), null); // up again
     assert.strictEqual(timers.length, 0);
-    assert.deepStrictEqual(helpAfter(player1(2, true)), [{ [`tHgM${pair.toString('base64')}`]: words(2, 2) }]);
-    published(r, player1(3, true));
-    r.h.setCompanion(null); join(); // another room before the help arrives
+    assert.deepStrictEqual(helpAfter(knockout(2, true)), [{ [helpKey]: words(2, 2) }]);
+    published(r, knockout(3, true));
+    r.h.setCompanions([]); join(); // another room before the help arrives
     r.sent.length = 0; timers.pop().fn();
     assert.deepStrictEqual(r.sent, []);
-  } finally { global.setTimeout = real; }
+  });
+}));
+
+run('three_companions_send_one_support', () => withRoom((r, join) => {
+  r.h.setCompanions(crew.slice(0, 3)); join();
+  withTimers((timers) => {
+    assert.deepStrictEqual(publishedBy(r, knockout(2, true)), []);
+    r.sent.length = 0;
+    timers.forEach(({ fn }) => fn());
+    const help = r.msgs(r.sent.flatMap((s) => parse(s.buf)));
+    assert.deepStrictEqual(help.map((m) => [m.code, m.params[254], Object.keys(m.params[251])]), [[253, 2, [helpKey]]]);
+    assert.deepStrictEqual(body(help[0].params[251][helpKey]), words(2, 2));
+  });
 }));
 run('other_room_traffic_stays_the_players', () => withRoom((r, join) => {
-  r.h.setCompanion(companion); join();
+  r.h.setCompanions([companion]); join();
   assert.strictEqual(published(r, { YinI: true, JV3j: record(Buffer.alloc(12)), hoKGAQAAAAAAAAABAAAA: record(Buffer.alloc(12)) }), null);
   assert.strictEqual(published(r, { JT8W1: 'bad', vv541: { bytes: 'ff' }, CGSBxx: record(Buffer.alloc(20)) }), null);
   published(r, { JT8W1: field({ x: 400, y: 700 }) });
@@ -286,12 +362,12 @@ run('other_room_traffic_stays_the_players', () => withRoom((r, join) => {
 }));
 
 run('unreadable_player_keeps_room_solo', () => withRoom((r, join) => {
-  r.h.setCompanion(companion);
+  r.h.setCompanions([companion]);
   for (const props of [null, 'unknown', {}, { ...player, Qt1D: record(local.subarray(1)) }, { ...player, QPEA: 'unknown' }, { ...player, LL4A: 1 }]) solo(join(props));
 }));
 
 run('one_seat_keeps_room_solo', () => withRoom((r, join) => {
-  r.h.setCompanion(companion);
+  r.h.setCompanions([companion]);
   solo(join(player, { 255: { byte: 1 } }));
   solo(join(player, { 255: '6' }));
   process.env.KHUX_PHOTON_MAXP = '1';
@@ -301,7 +377,7 @@ run('one_seat_keeps_room_solo', () => withRoom((r, join) => {
 
 // KHUX_PHOTON_PCHG=0 turns the property events off, and the companion acts only through them
 run('no_property_events_keeps_room_solo', () => withRoom((r, join) => {
-  r.h.setCompanion(companion);
+  r.h.setCompanions([companion]);
   process.env.KHUX_PHOTON_PCHG = '0';
   try { solo(join()); } finally { delete process.env.KHUX_PHOTON_PCHG; }
 }));
@@ -432,19 +508,22 @@ async function listenerCompanionTest(thread) {
     process.env.KHUX_BIND_HOST = '127.0.0.1';
     const packet = datagram([cmd(2, 0xff, 1, 1, Buffer.alloc(40)), cmd(6, 0, 1, 2, request(230, { 221: 'tok' })),
       cmd(6, 0, 1, 3, request(226, { 255: 'room1', 249: player }))]);
-    const reply = await new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('no UDP reply')), 2000);
-      client.once('message', resolve);
+    const joins = await new Promise((resolve, reject) => {
+      const got = [];
+      timer = setTimeout(() => reject(new Error('no four Joins over UDP')), 2000);
+      client.on('message', (reply) => {
+        got.push(...parse(reply).filter((c) => c.type === 6).map((c) => clientDecode(c.payload)).filter((m) => m.code === 255));
+        if (got.length >= 4) resolve(got);
+      });
       client.once('error', reject);
       listener = P.startPhoton(port, (_, line) => {
         if (line?.startsWith('listening on udp://')) client.send(packet, port, '127.0.0.1');
       }, '127.0.0.1:' + port);
       assert.strictEqual(listener instanceof require('worker_threads').Worker, thread);
-      listener.setCompanion(companion);
+      listener.setCompanions(crew.slice(0, 3));
     });
-    const joins = parse(reply).filter((c) => c.type === 6).map((c) => clientDecode(c.payload)).filter((m) => m.code === 255);
-    assert.deepStrictEqual(joins.map((m) => m.params[254]), [1, 2]);
-    assert.strictEqual(body(joins[1].params[249].Qt1D).readBigUInt64LE(0), 200007n);
+    assert.deepStrictEqual(joins.map((m) => m.params[254]), [1, 2, 3, 4]);
+    assert.deepStrictEqual(joins.slice(1).map((m) => body(m.params[249].Qt1D).readBigUInt64LE(0)), [200007n, 200008n, 200009n]);
     console.log(`ok ${label}`);
   } catch (e) { failed++; console.log(`FAIL ${label}: ${e.message}`); }
   finally {

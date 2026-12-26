@@ -9,7 +9,7 @@
 'use strict';
 
 const dgram = require('dgram');
-const { createCompanion } = require('./cross-companion');
+const { createCompanions } = require('./cross-companion');
 
 const T = { ACK: 1, CONNECT: 2, VERIFY: 3, DISCONNECT: 4, PING: 5, RELIABLE: 6, UNRELIABLE: 7, FRAGMENT: 8 };
 const NAMES = Object.fromEntries(Object.entries(T).map(([k, v]) => [v, k]));
@@ -117,13 +117,13 @@ function cmd(type, channel, flags, seq, payload, reserved = 0) {
   return Buffer.concat([h, payload]);
 }
 
-// Operation responders, by code: function(peer, params, raw, companion) -> {rc, dbg, params, events} | null (log only).
+// Operation responders, by code: function(peer, params, raw, bots) -> {rc, dbg, params, events} | null (log only).
 // No rc: the operation has no response, only events. disconnect: the server drops the client. later: an event sent after SUPPORT_DELAY.
 // To be completed from captures: 230 Authenticate, 227 CreateGame, 226 JoinGame, 229 JoinLobby, 253 RaiseEvent...
 const RESPONDERS = {
   // JoinGame on the GAME SERVER (226, role 'game'): response with player number, player list, room/player properties,
   // followed by the Join event (255). The properties the client sent are returned identical (raw bytes) plus the system keys.
-  'game226': (peer, prm, raw, companion) => {
+  'game226': (peer, prm, raw, bots) => {
     const actor = 1;
     const roomHash = !raw[248] || raw[248][0] === 0x68;
     const gp = roomHash && raw[248] ? hashEntriesRaw(raw[248]) : [];
@@ -137,11 +137,18 @@ const RESPONDERS = {
     const actorProps = rawHash([{ key: rawInt(actor), val: pp }]);
     peer.room = { name: prm[255] };
     const events = [{ code: 255, raw: { 254: rawInt(actor), 252: rawIntArray([actor]), 249: pp } }];
-    const hasSeat = maxPlayers === undefined || maxPlayers === 0 || (Number.isInteger(maxPlayers) && maxPlayers >= 2 && maxPlayers <= 255);
+    // seats beside the player; five when the room gives no limit (none, or 0)
+    let seats = 0;
+    if (maxPlayers === undefined || maxPlayers === 0) seats = 5;
+    else if (Number.isInteger(maxPlayers) && maxPlayers >= 2 && maxPlayers <= 255) seats = maxPlayers - 1;
     // without property events (KHUX_PHOTON_PCHG=0) a companion could only stand still
     const acts = process.env.KHUX_PHOTON_PCHG !== '0';
-    peer.partner = companion && acts && roomHash && hasSeat ? createCompanion(companion, prm[249]) : null;
-    if (peer.partner) events.push({ code: 255, raw: { 254: rawInt(2), 252: rawIntArray([actor, 2]), 249: wValue({ hash: peer.partner.properties }) } });
+    peer.companions = acts && roomHash ? createCompanions(bots.slice(0, seats), prm[249]) : null;
+    const present = [actor];
+    for (const join of peer.companions?.joins || []) {
+      present.push(join.actor);
+      events.push({ code: 255, raw: { 254: rawInt(join.actor), 252: rawIntArray(present), 249: wValue({ hash: join.properties }) } });
+    }
     return { raw: { 254: rawInt(actor), 252: rawIntArray([actor]), 248: rawHash(gp), 249: actorProps }, rc: 0, events };
   },
   // Authenticate (230): the client sends {217 auth type, 220 version, 224 appId, 211 ?}; OK response with no extra parameters
@@ -150,8 +157,8 @@ const RESPONDERS = {
   226: (peer, prm) => peer.role === 'game' ? null : ({ op: process.env.KHUX_PHOTON_OP226 === '226' ? 226 : 227, rc: 0, params: { 255: prm[255], 230: GAME_ADDRESS, 221: 'reluxtoken' } }),
   // RaiseEvent (253): code 3 is the player walking (244 code, 245 data)
   253: (peer, prm) => {
-    const step = prm[244] === 3 && peer.partner?.walk(prm[245]);
-    return step ? { events: [{ code: 3, params: { 245: step, 254: 2 } }] } : null;
+    if (prm[244] !== 3 || !peer.companions) return null;
+    return { events: peer.companions.walk(prm[245]).map(({ actor, data }) => ({ code: 3, params: { 245: data, 254: actor } })) };
   },
   // SetProperties (252): the client also sends them with an expected comparison (231, CAS): OK response like a Photon server (one room, one player)
   252: (peer, prm, raw) => {
@@ -163,10 +170,12 @@ const RESPONDERS = {
         for (const e of hashEntriesRaw(raw[251])) peer.roomProps[String(e.k)] = e.val;
         if (process.env.KHUX_PHOTON_PCHG !== '0' && prm[253] === undefined) {
           out.events = [{ code: 253, raw: { 253: rawInt(0), 254: rawInt(1), 251: raw[251] } }];
-          const follow = peer.partner?.changes(prm[251]);
-          if (follow) out.events.push({ code: 253, params: { 253: 0, 254: 2, 251: { hash: follow } } });
-          const support = peer.partner?.support(prm[251]);
-          if (support) out.later = { code: 253, params: { 253: 0, 254: 2, 251: { hash: support } } };
+          const { companions } = peer;
+          if (companions) {
+            for (const { actor, props } of companions.changes(prm[251])) out.events.push({ code: 253, params: { 253: 0, 254: actor, 251: { hash: props } } });
+            const support = companions.support(prm[251]);
+            if (support) out.later = { code: 253, params: { 253: 0, 254: companions.joins[0].actor, 251: { hash: support } } };
+          }
         }
       }
     } catch (e) { /* OK response anyway */ }
@@ -246,7 +255,7 @@ const MAX_PENDING = 8;                // messages being reassembled per peer
 const FRAG_TTL = 30000;               // ms: a message whose fragments stop coming is dropped
 const MAX_PEERS = 64;
 const PEER_TTL = 10 * 60000;          // ms without a datagram: the peer is forgotten
-const SUPPORT_DELAY = 5000;           // ms before the companion helps a knocked-out player: the client opens its Continue window after 30 s
+const SUPPORT_DELAY = 5000;           // ms before the companions help a knocked-out player: the client opens its Continue window after 30 s
 // reliable message to the client: beyond ~1000 bytes it is split into SendFragment commands (the client receives 1200-byte MTU datagrams)
 function relCmds(peer, ch, msg) {
   const MAX = 1000;
@@ -268,8 +277,8 @@ function createHandler(logOut, transmit, address) {
   if (address) GAME_ADDRESS = address;
   const peers = new Map();            // "ip:port" -> peer
   let nextPeer = 1;
-  let companion = null;
-  const setCompanion = (bot) => { companion = bot; };
+  let bots = [];                      // the next room's companions
+  const setCompanions = (list) => { bots = list; };
   const t0 = Date.now();
   const now = () => (Date.now() - t0) >>> 0;
 
@@ -411,7 +420,7 @@ function createHandler(logOut, transmit, address) {
         if (d.kind === 'REQUEST' && RESPONDERS[rkey]) {
           let raw = {};
           try { raw = readParamsRaw(body, { p: 3 }); } catch { /* only for the raw responders */ }
-          const r = RESPONDERS[rkey](peer, d.params, raw, companion);
+          const r = RESPONDERS[rkey](peer, d.params, raw, bots);
           if (r) {
             if (r.rc !== undefined) {
               const msg = r.raw
@@ -429,9 +438,9 @@ function createHandler(logOut, transmit, address) {
               replies.push(...relCmds(peer, c.channel, ev.raw ? Buffer.concat([Buffer.from([0xf3, 4, ev.code]), wParamsRaw(ev.raw)]) : eventMsg(ev.code, ev.params)));
             }
             if (r.later) {
-              const { partner } = peer;
+              const { companions } = peer;
               setTimeout(() => {
-                if (peer.closed || peer.partner !== partner) return;
+                if (peer.closed || peer.companions !== companions) return;
                 send(peer, relCmds(peer, c.channel, eventMsg(r.later.code, r.later.params)), challenge);
               }, SUPPORT_DELAY).unref();
             }
@@ -445,7 +454,7 @@ function createHandler(logOut, transmit, address) {
   function onMessage(msg, rinfo) {
     try { handle(msg, rinfo); } catch (e) { log(`[photon] datagram from ${rinfo && rinfo.address}:${rinfo && rinfo.port} dropped: ${e.message}`); }
   }
-  return { onMessage, peers, setCompanion };
+  return { onMessage, peers, setCompanions };
 }
 
 // transmit function of a socket: a failed send is logged as such (it used to surface as «not started»)
@@ -457,14 +466,14 @@ function sendLogged(sock, log) {
 // (/multi/clear took 3-5 s on phones, bench 08-12) must not hold the replies to the client's PINGs, or the client drops the room
 // and reports 1040 connectionErrorReturn. The real Photon was a separate server too. KHUX_PHOTON_THREAD=0: in the server thread.
 // Returns the Worker (or the socket when in the server thread); log lines are forwarded to logOut.
-// setCompanion({ userId, name, look }) selects the next room's companion (cross-companion.js); setCompanion(null): solo.
+// setCompanions([{ userId, name, look }]) selects the next room's companions (cross-companion.js); setCompanions([]): solo.
 function startPhoton(port, logOut = console.log, address) {
   if (process.env.KHUX_PHOTON === '0') return null;
   if (process.env.KHUX_PHOTON_THREAD !== '0') {
     try {
       const { Worker } = require('worker_threads');
       const w = new Worker(__filename, { workerData: { photonPort: port, photonAddress: address } });
-      w.setCompanion = (bot) => w.postMessage(bot);
+      w.setCompanions = (bots) => w.postMessage(bots);
       w.on('message', (a) => logOut(...a));
       w.on('error', (e) => logOut(`[photon] thread error: ${e.message}`));
       w.unref();
@@ -481,7 +490,7 @@ function startSocket(port, logOut, address) {
   const log = (...x) => logOut(new Date().toISOString().slice(11, 23), ...x);
   const h = createHandler(logOut, sendLogged(sock, log), address);
   let bound = false;
-  sock.setCompanion = h.setCompanion;
+  sock.setCompanions = h.setCompanions;
   sock.on('message', h.onMessage);
   sock.on('error', (e) => log(bound ? `[photon] UDP error: ${e.message}` : `Photon UDP not started: ${e.message}`));
   const host = process.env.KHUX_BIND_HOST || '0.0.0.0';
@@ -495,7 +504,7 @@ function startSocket(port, logOut, address) {
   try { wt = require('worker_threads'); } catch { /* no threads: startPhoton falls back */ }
   if (wt && !wt.isMainThread && wt.workerData && wt.workerData.photonPort) {
     const sock = startSocket(wt.workerData.photonPort, (...a) => wt.parentPort.postMessage(a.map((x) => (typeof x === 'string' ? x : String(x)))), wt.workerData.photonAddress);
-    wt.parentPort.on('message', sock.setCompanion);
+    wt.parentPort.on('message', sock.setCompanions);
   }
 }
 
