@@ -47,6 +47,9 @@ const special = (key, stageIds, more) => ({ key, evStageId: stageIds[0], name: k
 process.env.KHUX_SPECIAL_INDEX = path.join(data, 'special.json');
 fs.writeFileSync(process.env.KHUX_SPECIAL_INDEX, JSON.stringify({ catalog: { evStageId: 7000, stageIds: [970000], useAp: [0] }, entries: [
   ...CID.map((id, i) => special(`cid-${i}`, [id], { resetGroup: 'cid' })), special('cid-again', [CID[0]]), special('gift', [GIFT]), special('later', [970030], { periods: [5] })] }));
+// up to quest 750 the story is in the first Story week, after it in October 2018: PvP began in May 2018
+process.env.KHUX_GACHA_BANNERS = path.join(data, 'gacha.json');
+fs.writeFileSync(process.env.KHUX_GACHA_BANNERS, JSON.stringify({ banners: [], story: [[1, 750, '2016-04-07'], [751, 979, '2018-10-09']] }));
 const RAID = 980001;
 process.env.KHUX_RAID_MODELS = path.join(data, 'raid_models.json');
 fs.writeFileSync(process.env.KHUX_RAID_MODELS, '{}');
@@ -107,6 +110,26 @@ run('the_lux_of_this_week_is_its_own_number', () => {
   set('player', 'week', 5000);
   set('player', 'week', 1200);
   assert.deepStrictEqual([player.weeklyLux.lux, player.lux, t.partyDeps().weeklyLux()], [1200, 0, 1200]);
+});
+
+const birthday = () => {
+  const req = Object.assign(new (require('events'))(), { url: '/user/birthday', method: 'GET', headers: {} });
+  let out;
+  t.handler('http')(req, { writeHead() {}, end(b) { out = JSON.parse(b); } });
+  req.emit('end');
+  return out.birthday;
+};
+run('a_birthday_is_a_month_of_a_year', () => {
+  assert.deepStrictEqual([birthday(), refused('player', 'birthMonth', 5)], [0, 'Set the year first.']);
+  set('player', 'birthYear', 1990);
+  set('player', 'birthMonth', 5);
+  assert.deepStrictEqual([birthday(), player.birthday], [199005, '1990-05-01 00:00:00']);
+  game(t.respondUserCreate, { name: 'Test', unionId: 1, birthday: '2001-11-01 00:00:00' }); // as the client sends it
+  const { birthYear, birthMonth } = fields('player');
+  assert.deepStrictEqual([birthYear.value, birthMonth.value, birthYear.min, birthYear.max], [2001, 11, 1910, 2016]);
+  assert.ok(request('GET', 'player').text.includes('>2001</button>')); // a year, not 2,001
+  set('player', 'birthYear', 1988);
+  assert.strictEqual(birthday(), 198811);
 });
 
 run('the_other_gender_wears_its_own_clothes', () => {
@@ -462,6 +485,167 @@ run('coliseum_rounds_are_cleared_as_in_the_game', () => {
   assert.strictEqual(c.coinsOf(), 77);
 });
 
+// ---- PvP -------------------------------------------------------------------------------------------------------------------------
+const pvpWeek = () => require('./clock').weekIndex(t.sessionRealMs());
+const pvpNow = () => t.pvp().respond('/pvp', 'GET').body.pvp;
+const offered = () => fields('pvp').week.items.map((x) => x[0]); // the newest first
+/** a story in 2018 and the newest PvP week its Keyblades can enter */
+const openPvp = () => { set('story', 'story', 751); set('pvp', 'week', offered()[0]); player.presents = []; };
+const fought = () => ({ ...Object.fromEntries(['wins', 'played', 'points', 'paid'].map((k) => [k, player.pvp[k][pvpWeek()]])), presents: got().presents });
+/** battles of the game: 1 won, 2 lost. How many a day allows is not looked at here */
+function fight(...results) {
+  for (const resultType of results) {
+    player.pvp.days = {};
+    const [{ supportUser }] = t.pvp().respond('/pvp/vs_list', 'GET').body.vsUsers;
+    assert.ok(t.pvp().respond('/pvp/start', 'POST', { vsUserId: supportUser.supportUserId }).body.pvp);
+    t.pvp().respond('/pvp/clear', 'POST', { resultType });
+  }
+}
+
+run('pvp_opens_with_the_story', () => {
+  assert.deepStrictEqual(fields('pvp'), {});
+  set('story', 'story', 751);
+  assert.deepStrictEqual(Object.keys(fields('pvp')), ['week']); // none is on this week: the game week began in 2016
+  const dates = new Map(t.masterRows('pvp').map((r) => [r.pvpId, r.startTime.slice(0, 10)])), ids = offered();
+  assert.ok(ids.length > 1 && ids.every((id, i) => dates.get(id) <= '2018-10-15' && (!i || dates.get(id) < dates.get(ids[i - 1]))));
+  for (const id of ids) {
+    set('pvp', 'week', id);
+    assert.deepStrictEqual([pvpNow().pvpId, t.pvp().achievementsRanking().rankingStatus], [id, 2]);
+  }
+});
+
+run('pvp_battles_set_here_are_as_good_as_fought', () => {
+  const played = sameAsPlayed(() => { openPvp(); fight(1, 2, 1, 1, 2, 1, 1); }, () => { openPvp(); set('pvp', 'won', 5); set('pvp', 'other', 2); }, fought);
+  assert.deepStrictEqual([played.wins, played.played, played.points, played.paid.length, played.presents.length > 0], [5, 7, 520, 2, true]);
+  fight(1);
+  assert.deepStrictEqual([pvpNow().pvpPoint, shown('pvp', 'won'), shown('pvp', 'other')], [620, 6, 2]);
+});
+
+run('fewer_pvp_battles_take_no_prize_away', () => {
+  openPvp();
+  const prizes = () => player.presents.length, paid = () => player.pvp.paid[pvpWeek()].length;
+  set('pvp', 'won', 5);
+  const [first, all] = [prizes(), paid()];
+  set('pvp', 'won', 3);
+  assert.deepStrictEqual([prizes(), paid(), all], [first, 1, 2]);
+  set('pvp', 'won', 5);
+  assert.ok(prizes() > first && paid() === all);
+  set('pvp', 'won', 0);
+  assert.strictEqual(t.pvp().respond('/ranking/pvp/own', 'GET').body.pvpRankingOwn.rankingStatus, 4); // «You did not participate»
+});
+
+run('a_week_has_seventy_pvp_battles_at_most', () => {
+  openPvp();
+  set('pvp', 'other', 40); // ten a day, with VIP
+  assert.strictEqual(refused('pvp', 'won', 31), 'The game does not allow this value.');
+  assert.strictEqual(refused('pvp', 'rank', fields('pvp').rank.items[0][0]), 'A week has 70 battles at most.');
+  set('pvp', 'won', 30);
+  // battles set here use no try, so the game can still add its own to them
+  set('pvp', 'other', 0);
+  set('pvp', 'won', 70);
+  fight(1, 1);
+  set('pvp', 'won', 71);
+  assert.strictEqual(refused('pvp', 'won', 72), 'The game does not allow this value.');
+});
+
+run('a_pvp_rank_comes_with_its_wins_and_pays_when_the_week_ends', () => {
+  openPvp();
+  const { items } = fields('pvp').rank, prize = new Map(t.masterRows('rankingReward').map((r) => [r.rankingRewardId, r]));
+  assert.ok(items.length > 5 && new Set(items.map((x) => x[0])).size === items.length);
+  for (const [id, name] of items) {
+    set('pvp', 'rank', id);
+    const { pvpRank } = pvpNow(), { startRank, endRank } = prize.get(id);
+    assert.ok(startRank <= pvpRank && pvpRank <= endRank, `${name}: ${pvpRank}`);
+  }
+  for (const [id, name] of [items[0], items.at(-1)]) { // the last one needs no win, but the game pays nobody without a battle
+    reset();
+    openPvp();
+    set('pvp', 'rank', id);
+    player.presents = [];
+    assert.strictEqual(t.pvp().settleWeeks(t.sessionRealMs() + 7 * DAY), 1, name);
+    assert.deepStrictEqual([t.pvp().rewardCheck().rankingRewardIds, player.presents.length], [[id], prize.get(id).validReward]);
+  }
+});
+
+run('another_pvp_week_begins_without_battles', () => {
+  openPvp();
+  const [newest, older] = offered();
+  set('pvp', 'won', 5);
+  const prizes = player.presents.length;
+  set('pvp', 'week', older);
+  assert.deepStrictEqual([pvpNow().pvpId, pvpNow().pvpPoint, shown('pvp', 'won'), player.presents.length], [older, 0, 0, prizes]);
+  set('pvp', 'won', 3);
+  assert.ok(player.presents.length > prizes); // its own point prizes
+  assert.strictEqual(t.pvp().liveWeek(t.sessionRealMs() + 7 * DAY).pvp.pvpId, newest); // the game goes on after it
+});
+
+run('a_pvp_week_plays_to_its_end_when_the_story_goes_back', () => {
+  openPvp();
+  const { pvpId } = pvpNow();
+  set('story', 'story', 700);
+  assert.deepStrictEqual([offered(), shown('pvp', 'week')], [[pvpId], pvpId]);
+  set('pvp', 'won', 3);
+  assert.deepStrictEqual([pvpNow().pvpId, pvpNow().pvpPoint], [pvpId, 300]);
+});
+// the client keeps the PvP tables it has loaded, with the dates of one week, until a login brings a higher revision
+run('the_game_loads_the_tables_of_another_pvp_week', () => {
+  const live = () => t.servedMasterRows('pvp', t.sessionRealMs()).filter((r) => !r.startTime.startsWith('2015-01-01')).map((r) => r.pvpId);
+  openPvp();
+  t.startSession();
+  const [newest, older] = offered(), rev = t.sessionRevision();
+  t.startSession();
+  assert.deepStrictEqual([t.sessionRevision(), live()], [rev, [newest]]);
+  set('pvp', 'week', older);
+  t.startSession();
+  assert.deepStrictEqual([t.sessionRevision(), live()], [rev + 1, [older]]);
+  const [copy] = Object.keys(fields('backups'));
+  set('backups', copy);
+  t.startSession();
+  assert.deepStrictEqual([t.sessionRevision(), live()], [rev + 2, [newest]]);
+});
+
+// the client loads its tables again only when a login brings another version of them, and it keeps the highest it has seen
+run('the_game_loads_its_tables_again_when_the_story_goes_back', () => {
+  let version = 0;
+  const login = () => { const last = version; t.startSession(); version = t.sessionRevision(); return Math.sign(version - last); };
+  openPvp();
+  login();
+  assert.strictEqual(login(), 0);
+  set('story', 'story', 700);
+  assert.deepStrictEqual([login(), login()], [1, 0]);
+  set('story', 'story', 751);
+  assert.strictEqual(login(), 1);
+  const [copy] = Object.keys(fields('backups')); // at quest 700
+  set('backups', copy);
+  assert.deepStrictEqual([shown('story', 'story'), login(), login()], [700, 1, 0]);
+});
+run('another_pvp_week_and_an_earlier_story_in_one_visit_load_the_tables', () => {
+  openPvp();
+  t.startSession();
+  const version = t.sessionRevision();
+  set('pvp', 'week', offered()[1]);
+  set('story', 'story', 700);
+  t.startSession();
+  assert.ok(t.sessionRevision() > version, `${version} -> ${t.sessionRevision()}`);
+});
+
+// the weekly missions for PvP battles began with the week of September 18, 2018
+run('the_pvp_missions_follow_the_week', () => {
+  openPvp();
+  const dates = new Map(t.masterRows('pvp').map((r) => [r.pvpId, r.startTime.slice(0, 10)])), [before, after] = [offered().find((id) => dates.get(id) < '2018-09-18'), offered().find((id) => dates.get(id) >= '2018-09-18')];
+  const weekly = (id) => { set('pvp', 'week', id); t.startSession(); return t.missionsData().some((m) => m.id === 4901); };
+  assert.deepStrictEqual([weekly(before), weekly(after), weekly(before)], [false, true, false]);
+});
+run('a_login_after_two_months_keeps_the_pvp_prize', () => {
+  openPvp();
+  set('pvp', 'won', 5);
+  const now = pvpWeek(), { pvp } = player;
+  for (const k of ['weeks', 'wins', 'played', 'points', 'paid']) { pvp[k][now - 9] = pvp[k][now]; delete pvp[k][now]; }
+  pvp.settledBefore = now - 9;
+  player.presents = [];
+  t.startSession();
+  assert.deepStrictEqual([t.pvp().settleWeeks(), player.presents.length > 0], [1, true]);
+});
 // ---- missions, limits, the Spirit, Dark Road ---------------------------------------------------------------------------------
 run('finished_missions_wait_for_the_player', () => {
   const daily = () => { const ids = new Set(t.masterRows('mission').filter((r) => r.missionType === 2).map((r) => r.id)); return t.missionsData().filter((m) => ids.has(m.id)); };

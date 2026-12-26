@@ -46,13 +46,20 @@ function routesPvp(deps) {
   const weeks = () => masterRows('pvp').map((pvp) => ({ pvp }));
   const vip = () => !!(deps.vipActive && deps.vipActive());
   const today = () => clock.dayIndex(realNow());
+  const canEnter = () => ({ ownedSeries: ownedSeries(), storyDate: storyDate(), seriesOf });
 
   function liveWeek(realMs = sessionMs()) {
     const s = state();
     const before = JSON.stringify(s.weeks);
-    const w = rules.pickWeek(weeks(), s, { weekIndex: clock.weekIndex(realMs), ownedSeries: ownedSeries(), storyDate: storyDate(), seriesOf });
+    const w = rules.pickWeek(weeks(), s, { weekIndex: clock.weekIndex(realMs), ...canEnter() });
     if (JSON.stringify(s.weeks) !== before) savePlayer();
     return w;
+  }
+  // the pvpId of a game week (0: none) without picking it: a pick also drops the weeks of long ago, and settleWeeks may still owe their prize
+  function pvpIdAt(realMs) {
+    const { weeks: picked, lastPvpId } = player.pvp || rules.newState();
+    const w = rules.pickWeek(weeks(), { weeks: { ...picked }, lastPvpId }, { weekIndex: clock.weekIndex(realMs), ...canEnter() });
+    return w ? w.pvp.pvpId : 0;
   }
 
   // the week's Keyblades in play: per required series (holdKeyblade order) the player's choice (POST keybladeIds, kept in order, one
@@ -207,13 +214,17 @@ function routesPvp(deps) {
     return ok({ pvp });
   }
 
+  // the prize rows of a week, one per id: a master with repeated rows (weeks share their prize ids) paid a reached row once per copy (10-12-2026)
+  function rowsBetween(name, key, from, to) {
+    const seen = new Set();
+    return masterRows(name).filter((r) => r[key] >= from && r[key] <= to && !seen.has(r[key]) && seen.add(r[key]));
+  }
   // a week's prize brackets: the rankingReward rows between its rankingPvp row's first and last id (one table for every class)
   function bracketsOf(pvpId) {
     const w = masterRows('pvp').find((r) => r.pvpId === pvpId);
     const rk = w && masterRows('rankingPvp').find((r) => r.rankingId === w.rankingId);
     if (!rk) return [];
-    const a = rk.pvpStartRank[0], b = rk.pvpEndRank[0];
-    return masterRows('rankingReward').filter((r) => r.rankingRewardId >= a && r.rankingRewardId <= b);
+    return rowsBetween('rankingReward', 'rankingRewardId', rk.pvpStartRank[0], rk.pvpEndRank[0]);
   }
   // the rank of a week's wins on that week's curve (pvp-rules rankOf: its top bracket's end at 33 wins)
   const rankIn = (pvpId, wins) => rules.rankOf(wins, rules.topEnd(bracketsOf(pvpId)));
@@ -361,11 +372,35 @@ function routesPvp(deps) {
   // the battle week's pvpScoreReward rows (scoreStartReward..scoreEndReward of its pvp row)
   function scoreRowsOf(pvpId) {
     const w = masterRows('pvp').find((r) => r.pvpId === pvpId);
-    if (!w) return [];
-    // one row per id: a master with repeated rows (weeks share their prize ids) paid a reached row once per copy (10-12-2026)
-    const seen = new Set();
-    return masterRows('pvpScoreReward').filter((r) => r.scoreRewardId >= w.scoreStartReward && r.scoreRewardId <= w.scoreEndReward
-      && !seen.has(r.scoreRewardId) && seen.add(r.scoreRewardId));
+    return w ? rowsBetween('pvpScoreReward', 'scoreRewardId', w.scoreStartReward, w.scoreEndReward) : [];
+  }
+  // the presents of a point prize; it is marked paid once they are all out
+  function payPoints(s, weekIndex, r) {
+    for (let k = 0; k < (r.validReward || 0); k++) {
+      deps.addPresent(r.type[k], r.id[k] || 0, r.num[k], `PvP: ${r.score} points`, r.skillId?.[k] || undefined, r.skillLv?.[k] || undefined);
+    }
+    rules.markPaid(s, weekIndex, r.scoreRewardId);
+  }
+
+  // ---- the save editor (save-edit-pvp.js): the game week of the session ----
+  // week: the live row, or null; open: the rows the player can enter; battles won and other (lost or drawn), and what follows from them
+  function weekState() {
+    const w = liveWeek(), s = state(), wi = clock.weekIndex(sessionMs()), open = rules.enterable(weeks(), canEnter()).map((x) => x.pvp);
+    if (!w) return { week: null, open };
+    const { pvpId } = w.pvp, won = s.wins?.[wi] || 0, paid = s.paid?.[wi] || [];
+    return { week: w.pvp, open, won, other: (s.played?.[wi] || 0) - won, points: s.points?.[wi] || 0, rank: rankIn(pvpId, won), brackets: rules.cutoffs(bracketsOf(pvpId)),
+      prizes: scoreRowsOf(pvpId).map((r) => ({ score: r.score, paid: paid.includes(r.scoreRewardId) })) };
+  }
+  const setWeek = (pvpId) => rules.setWeek(state(), clock.weekIndex(sessionMs()), pvpId);
+  // pays the point prizes reached, as a battle does; those above the points can be earned again. Returns how many it paid
+  function setBattles(won, other) {
+    const s = state(), wi = clock.weekIndex(sessionMs()), rows = scoreRowsOf(liveWeek().pvp.pvpId);
+    rules.setBattles(s, wi, won, other);
+    const points = s.points[wi] || 0, kept = (s.paid?.[wi] || []).filter((id) => rows.some((r) => r.scoreRewardId === id && r.score <= points));
+    if (kept.length) s.paid[wi] = kept; else delete s.paid?.[wi];
+    const due = rules.scoreRowsDue(s, wi, rows);
+    due.forEach((r) => payPoints(s, wi, r));
+    return due.length;
   }
 
   function clear(body) {
@@ -376,12 +411,7 @@ function routesPvp(deps) {
       // each reached row is marked paid only once all its presents went out; a row that fails is retried at the next counted
       // clear and never stops the rows after it (final review I2)
       for (const r of rules.scoreRowsDue(s, c.weekIndex, scoreRowsOf(pvpId))) {
-        try {
-          for (let k = 0; k < (r.validReward || 0); k++) {
-            deps.addPresent(r.type[k], r.id[k] || 0, r.num[k], `PvP: ${r.score} points`, r.skillId?.[k] || undefined, r.skillLv?.[k] || undefined);
-          }
-          rules.markPaid(s, c.weekIndex, r.scoreRewardId);
-        } catch (e) { console.log(`[pvp] point prize row ${r.scoreRewardId}: ${e.message}`); }
+        try { payPoints(s, c.weekIndex, r); } catch (e) { console.log(`[pvp] point prize row ${r.scoreRewardId}: ${e.message}`); }
       }
       try { deps.missionCount('pvp', 1); } catch (e) { console.log(`[pvp] mission count: ${e.message}`); }
       console.log(`[pvp] clear resultType ${body?.resultType}: status ${c.status}, +${c.gained} (week ${c.weekIndex}: ${c.points} points, ${c.wins} wins)`);
@@ -473,7 +503,7 @@ function routesPvp(deps) {
     return { rankingStatus: w ? STATUS_LIVE : STATUS_NO_EVENT, userPvpRanking: { rank: 0, class: 0, point: 0 } };
   }
 
-  return { respond, liveWeek, servedRows, achievementsRanking, removals, removeMedal, settleWeeks, pendingResult, rewardCheck };
+  return { respond, liveWeek, pvpIdAt, servedRows, achievementsRanking, removals, removeMedal, settleWeeks, pendingResult, rewardCheck, weekState, setWeek, setBattles };
 }
 const PAST = ['2015-01-01 00:00:00', '2015-01-07 23:59:59'];
 const STATUS_LIVE = 2, STATUS_NO_EVENT = 5;

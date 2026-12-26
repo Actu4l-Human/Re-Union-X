@@ -1,6 +1,7 @@
-// Save editor: the player. Level and Lux, AP, name, Union, titles, and the avatar with its parts.
+// Save editor: the player. Level and Lux, AP, name, Union, birthday, titles, and the avatar with its parts.
 'use strict';
 const { Refused, collection, number } = require('./save-editor');
+const { MONTHS } = require('./routes-colosseum');
 
 const UNIONS = ['Ursus', 'Anguis', 'Unicornis', 'Vulpes', 'Leopardus']; // unionId 1-5
 const AP_LIMIT = 9999; // ours: a level up goes past the full bar, and the game has no other limit
@@ -15,6 +16,15 @@ module.exports = (ctx) => {
   const levels = masterRows('player').filter((r) => r.lv >= 1 && r.lv <= game.miscValue(100, 999)).sort((a, b) => a.lv - b.lv);
   const top = levels[levels.length - 1];
   const lux = () => player.lux || 0;
+
+  function birthday() {
+    const born = game.birthMonth(), year = Math.floor(born / 100) || null, month = born % 100 || null;
+    const set = (y, m) => { player.birthday = `${y}-${String(m).padStart(2, '0')}-01 00:00:00`; return `Your birthday is in ${MONTHS[m - 1]} ${y}.`; }; // as the client sends it
+    return [
+      { id: 'birthYear', kind: 'number', plain: true, name: 'Year of birth', value: year, min: game.miscValue(905, 1910), max: game.miscValue(906, 2016), set: (v) => set(v, month || 1) },
+      { id: 'birthMonth', kind: 'choice', name: 'Month of birth', value: month, choices: MONTHS.map((name, i) => ({ id: i + 1, name })), off: year ? undefined : 'Set the year first.', set: (v) => set(year, v) },
+    ];
+  }
 
   // the level is not saved: it follows from the Lux. New levels pay their Avatar Coins, as when Lux is earned
   function setLux(value) {
@@ -45,6 +55,7 @@ module.exports = (ctx) => {
         } },
         { id: 'comment', kind: 'text', name: 'Comment', text: 'Your avatar says it.', value: player.comment || '', max: 20, set: (v) => { player.comment = v; return 'Your comment is changed.'; } },
         { id: 'union', kind: 'choice', name: 'Union', value: player.unionId, choices: UNIONS.map((name, i) => ({ id: i + 1, name })), set: (v) => { player.unionId = v; return `You are in ${UNIONS[v - 1]}.`; } },
+        ...birthday(),
       ], links: [
         { to: 'player/titles', name: 'Titles', text: 'Wear, get or remove titles', value: number((player.titles || []).length) },
         { to: 'player/avatar', name: 'Avatar', text: 'Boy or girl, clothes and accessories', value: number((player.avatarParts || []).length) },
@@ -84,5 +95,5 @@ module.exports = (ctx) => {
   }
 
   const PAGES = { '': main, titles, avatar };
-  return { id: 'player', name: 'Player', ic: 'avatar', about: () => `Level ${game.luxRankFor(lux())}. Lux, AP, name, Union, titles and avatar`, page: (item) => (Object.hasOwn(PAGES, item) ? PAGES[item]() : null) };
+  return { id: 'player', name: 'Player', ic: 'avatar', about: () => `Level ${game.luxRankFor(lux())}. Lux, AP, name, birthday, Union, titles and avatar`, page: (item) => (Object.hasOwn(PAGES, item) ? PAGES[item]() : null) };
 };

@@ -6,7 +6,8 @@
 //   page    { title, ic, note?, back?: address below /web/save, sections: [section] }
 //   section { id, ic, title, note?, fields?: [field], links?: [{ to, name, text?, img?, value? }], list?: { find, tags?: [[id, name]], items: [item], to } }
 //   field   { id, kind, name, text?, img?, value, off?: why it cannot change now, set(value): what was done, in words }
-//     number  { min, max, step?, orZero?: 0 is accepted too }     choice  { choices: [item], find?, tags? }     text  { max, min? }
+//     number  { min, max, step?, orZero?: 0 is accepted too, plain?: 1990, not 1,990 }     text  { max, min? }
+//     choice  { choices: [item], find?, tags?, ask?: the question after it }
 //     button  { label, ask?: the question before it }
 //   item    { id, name, text?, img?, tag?, badge?, tone?: its colour, p g m }   a choice, or a row of a long list
 'use strict';
@@ -83,7 +84,7 @@ function collection({ id, one, all, has, fixed = new Set(), why = '', add, remov
 // ---- backups ------------------------------------------------------------------------------------------------------------------
 
 // What the client already holds of this server: an older copy of these would give its data the number of other data
-const SESSION = ['sessionRevision', 'sessionRealMs', 'sessionPet', 'clockOffset', 'hscListSig', 'hscListRev', 'apFreeSig', 'apFreeRev', 'jpVoiceSig', 'jpVoiceRev'];
+const SESSION = ['sessionRevision', 'sessionRealMs', 'sessionPet', 'clockOffset', 'storySig', 'storyRev', 'hscListSig', 'hscListRev', 'apFreeSig', 'apFreeRev', 'jpVoiceSig', 'jpVoiceRev', 'pvpWeekSig', 'pvpWeekRev'];
 function restore(ctx, saved) {
   const { player } = ctx, session = Object.fromEntries(SESSION.filter((k) => k in player).map((k) => [k, player[k]]));
   if (player.backToTitle) backups.write(ctx.dir, player, ctx.now()); // change() has already kept a save that was not edited yet
@@ -142,7 +143,7 @@ const chosen = (f) => f.choices.find((c) => c.id === f.value);
 const inRow = (f) => f.value !== null && f.choices.length <= 6 && f.choices.every((c) => !c.img && !c.text && letters(c.name) <= 9);
 
 const CONTROL = {
-  number: (f) => ['', f.value === null ? 'Set' : number(f.value)],
+  number: (f) => ['', f.value === null ? 'Set' : f.plain ? String(f.value) : number(f.value)],
   text: (f) => ['', f.value || 'None'],
   choice: (f) => ['', chosen(f)?.name || 'Choose'],
   button: (f) => [' act', f.label],
@@ -162,7 +163,7 @@ const linkRow = (l) => `<a class="op" href="${ROOT}/${esc(l.to)}">${pic(l.img)}$
 function packed(page) {
   const items = (list) => list.map((c) => [c.id, c.name, c.text || '', c.img || '', c.tag || '', c.badge || '', c.tone || '']);
   const fields = Object.fromEntries(fieldsOf(page).filter((f) => !f.off).map((f) => [f.id, { kind: f.kind, name: f.name, value: f.value, min: f.min, max: f.max, step: f.step,
-    orZero: f.orZero, ask: f.ask, label: f.label, find: f.find, tags: f.tags, items: f.choices && items(f.choices) }]));
+    orZero: f.orZero, plain: f.plain, ask: f.ask, label: f.label, find: f.find, tags: f.tags, items: f.choices && items(f.choices) }]));
   const lists = Object.fromEntries(page.sections.filter((s) => s.list).map((s) => [s.id, { find: s.list.find, tags: s.list.tags, to: `${ROOT}/${s.list.to}`, items: items(s.list.items) }]));
   return JSON.stringify({ fields, lists }).replace(/</g, '\\u003c');
 }

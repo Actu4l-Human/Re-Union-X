@@ -497,5 +497,6 @@ module.exports.RANKING_KEYS = KEYS;
 module.exports.mapsOf = mapsOf;
 module.exports.copiedFrom = copiedFrom;
 module.exports.UNLOCK_QUEST = UNLOCK_QUEST;
+module.exports.MONTHS = MONTHS;
 module.exports.monthName = monthName;
 module.exports.COLOSSEUM_IMG_VERSION = COLOSSEUM_IMG_VERSION;

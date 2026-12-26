@@ -94,9 +94,9 @@ from the widget names the client looks up, and from reference images of the time
   tab gathers every catalog.
 - **Coliseum PvP**, complete (December 1, 2026): all 158 original weeks, single player against generated opponents, point and ranking prizes by wins, rankings, the weekly parade, PvP missions and the Ticket Draws (the PvP notice lists every difference).
 - **Union Cross**, complete as single player (December 2026): the original events of 2017–2021 with their **1,038** stages, bosses, maps, rewards and **1,102** Cross Boards, played with up to five generated companions (your choice, in the game under Other › Notices › Options) on the ReLux Team's room server (no party play, no other players), a Union Cross Catalog with one kept event, and Cross Coins in one balance that never expires.
-- **Save editor** (December 2026), in the game under Other › Notices › Save editor: level, items, Medals, Keyblades, story, boards,
-  event, raid and Special quests, Coliseum, Spirit, Dark Road and missions. Every change follows the game's own rules (a level gets
-  the EXP it starts at, a finished quest pays its rewards), and the save is backed up before the first one.
+- **Save editor** (December 2026), in the game under Other › Notices › Save editor: level, birthday, items, Medals, Keyblades, story,
+  boards, event, raid and Special quests, Coliseum, PvP, Spirit, Dark Road and missions. Every change follows the game's own rules (a
+  level gets the EXP it starts at, a finished quest pays its rewards), and the save is backed up before the first one.
 - **Generated maps under review:** **923** event quests whose original maps were never preserved play on maps rebuilt
   from the game's own rooms; the community checks each one against videos of the original game (**662** checked as of
   22 December), and every review is compared with its video before it goes into the game.

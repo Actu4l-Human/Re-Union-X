@@ -723,8 +723,8 @@ const seasonTerm = (realMs) => 1000 * gachaSeasons.activeSeasons(realMs)
   .reduce((n, a) => n + gachaSeasons.SEASONS.findIndex((x) => x.key === a.key) + 1, 0);
 
 // revisione del master calcolata (spec 3.3): BASE = KHUX_REVISION, piu' le scadenze passate
-const masterRevisionNow = () => clock.masterRevision(REVISION, realNow()) + storyTranche() + seasonTerm(realNow()) + (BENCH_ENEMY_ATK > 1 ? 90000 + BENCH_ENEMY_ATK : 0)
-  + (BENCH_SKILL_PROB !== null ? 80000 + BENCH_SKILL_PROB + 1 : 0) + (player.hscListRev || 0) + (player.apFreeRev || 0) + (player.jpVoiceRev || 0);
+const masterRevisionNow = () => clock.masterRevision(REVISION, realNow()) + storyTranche() + (player.storyRev || 0) + seasonTerm(realNow()) + (BENCH_ENEMY_ATK > 1 ? 90000 + BENCH_ENEMY_ATK : 0)
+  + (BENCH_SKILL_PROB !== null ? 80000 + BENCH_SKILL_PROB + 1 : 0) + (player.hscListRev || 0) + (player.apFreeRev || 0) + (player.jpVoiceRev || 0) + (player.pvpWeekRev || 0);
 // Revisione della sessione: fissata all'inizio di ogni login (POST /system/login, la prima risposta
 // con ret() della sequenza) e usata da ret(), /system/resourcesize e dal master servito per tutta la
 // sessione. Il master cambia cosi' solo al login successivo, e il contenuto servito (scadenze dei
@@ -739,8 +739,10 @@ function startSession() {
       .map((r) => r.eventStageId).sort((a, b) => a - b).join(',') : null;
     if (sig !== null && sig !== player.hscListSig) { player.hscListSig = sig; player.hscListRev = (player.hscListRev || 0) + 1; }
   }
+  if (player.created) storySession();
   if (player.created) freeApSession();
   if (player.created) jpVoiceSession();
+  if (player.created) pvpWeekSession();
   delete player.backToTitle;
   player.sessionRevision = masterRevisionNow();
   player.sessionRealMs = realNow();
@@ -771,6 +773,13 @@ function shopLeave(realMs) {
 function storyTranche() {
   const cat = gachaCatalog(), day = gachaData.storyDay(cat, stageNumber(lastStoryStageId()));
   return Math.max(0, [...new Set((cat.story || []).map((r) => r[2]))].sort().indexOf(day));
+}
+// a story that goes back (save editor) takes its part of the master revision down, while the HSC it lists again raise theirs: the sum could be
+// the one the client already has. The next login makes up for what the story lost, and adds one
+function storySession() {
+  const now = storyTranche(), last = player.storySig;
+  if (now < last) player.storyRev = (player.storyRev || 0) + last - now + 1;
+  player.storySig = now;
 }
 
 // Supernova families of the served medal rows (medal-boost.js supernovaRoots), rebuilt when medal.json changes (masterCache entry)
@@ -1665,6 +1674,12 @@ function isNewcomer() {
   if (process.env.KHUX_NEWCOMER === '0') return false;
   if (process.env.KHUX_NEWCOMER === '1') return true;
   return !player.created;
+}
+
+// the birthday as the client reads it (GET /user/birthday): YYYYMM, from the date of POST /user/create; 0 without one
+function birthMonth() {
+  const m = /^(\d{4})-(\d{2})/.exec(player.birthday || '');
+  return m ? Number(m[1]) * 100 + Number(m[2]) : 0;
 }
 
 // Missioni dello stage completate finora (id 1-3, al massimo 3).
@@ -2661,17 +2676,17 @@ function respondOptionsWeb(res, req) {
 }
 
 // GET / POST /web/save[/<area>[/<item>]] (save-editor.js)
-const SAVE_EDITOR_AREAS = ['player', 'wallet', 'medals', 'keyblades', 'story', 'quests', 'coliseum', 'spirit', 'dark', 'limits'].map((area) => require(`./save-edit-${area}`));
+const SAVE_EDITOR_AREAS = ['player', 'wallet', 'medals', 'keyblades', 'story', 'quests', 'coliseum', 'pvp', 'spirit', 'dark', 'limits'].map((area) => require(`./save-edit-${area}`));
 // what the areas use of the game: they change the save through the same functions
 const saveEditorGame = () => ({
   ask: (respond, body) => respond({ writeHead() {}, end() {} }, body), // a request of the client, its answer not needed
   miscValue, grantItem, luxRankFor, payLevelUpCoins, maxAp, apState,
-  baseAvatar: BASE_AVATAR, avatarDefaultIds, respondAvatarUpdate,
+  baseAvatar: BASE_AVATAR, avatarDefaultIds, respondAvatarUpdate, birthMonth,
   coinIcon: coinIconUrl, eventBoardSets: () => eventIndex().boardSets || {}, eventBoards, colosseum, medalCells, medalRoom, maxMedal, medalMaxLimit: MEDAL_MAX_LIMIT,
   userMedalList, stackedMedalList, medalExpToPass, guiltBurst, isGuiltUnlocked, noteAlbumSeen, takeOffMedal, respondMedalLock,
   ownedKeyblades, grantKeyblade, kbEvo, startStageId: START_STAGE_ID, grantClearItems, grantObjectiveReward, proudReleased,
   userSphereAll, boardNodeProgress, respondSphereUpdate, pet, petUnlocked, raidEntries: () => raidIndex().entries || [], weeklyLux, inParty, openMissions, finishMissions,
-  events: eventRoutes, eventEntries: () => eventIndex().entries, hsc, swift, raid, specialIndex, specialCtx,
+  events: eventRoutes, eventEntries: () => eventIndex().entries, hsc, swift, raid, specialIndex, specialCtx, pvp,
 });
 const saveEditorCtx = () => ({ player, savePlayer, dir: path.dirname(SAVE_FILE), now: realNow, masterRows, serverTime, game: saveEditorGame(),
   summary: (save) => `Level ${luxRankFor(save.lux || 0)}, ${(save.freeStone || 0).toLocaleString('en-US')} Jewels, ${medalsIn(save).length.toLocaleString('en-US')} Medals` });
@@ -4145,6 +4160,14 @@ const UNIQUE_REWARD_TYPES = new Set([3, 7, 20, 33]);
 const limitedUnique = (row) => row.missionType === 4 && UNIQUE_REWARD_TYPES.has(row.rewardType) && !pvpRules.PVP_WEEKLY.has(row.id);
 // original start of the live PvP week (null: none); tests force it
 // (looked up once a minute: missionActive runs it for every PvP row of every list and missionCount; final review)
+// the served pvp rows carry the dates of one week (routes-pvp.js servedRows). Only the save editor changes the PvP inside a game week: a login
+// that finds another one than the login before it raises player.pvpWeekRev (master revision), and the missions look their week up again
+function pvpWeekSession() {
+  const week = clock.weekIndex(realNow()), pvpId = pvp().pvpIdAt(realNow()), last = player.pvpWeekSig;
+  if (last && last[0] === week && last[1] !== pvpId) player.pvpWeekRev = (player.pvpWeekRev || 0) + 1;
+  player.pvpWeekSig = [week, pvpId];
+  pvpWeekMemo.minute = null;
+}
 let pvpWeekStartForced, pvpWeekMemo = { minute: null, start: null }, pvpWeekLookupCount = 0;
 function pvpWeekStart() {
   if (pvpWeekStartForced !== undefined) return pvpWeekStartForced;
@@ -7347,10 +7370,7 @@ function handler(scheme) {
         return send(res, 200, { ret: ret(), userTitles: userTitlesData() });
 
       }
-      if (kind === 'userbirthday') {
-        const m = /^(\d{4})-(\d{2})/.exec(player.birthday || '');
-        return send(res, 200, { ret: ret(), birthday: m ? Number(m[1]) * 100 + Number(m[2]) : 0 });
-      }
+      if (kind === 'userbirthday') return send(res, 200, { ret: ret(), birthday: birthMonth() });
       if (kind === 'session') return respondSession(res);
       if (kind === 'bootstrap') return respondBootstrap(res);
       if (kind === 'multiclear') return respondMultiClear(res, entry.bodyDecoded || {}); // Union Cross clear (I-056)

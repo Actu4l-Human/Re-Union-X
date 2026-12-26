@@ -754,7 +754,10 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   the page offers exactly that and the server refuses the rest. What follows from a value changes with it, through the function the game
   itself uses where there is one: a level gets the Lux or EXP it starts at, a finished quest pays its rewards, a removed Medal leaves
   every deck. A change (`POST` of `{field, value}` to the page) is saved at once, all of it or nothing, and sets `player.backToTitle`:
-  `versionDat` + 1 then sends the game back to the title, which loads the save again. The first change of a visit copies the save to
+  `versionDat` + 1 then sends the game back to the title, which loads the save again. A story that goes back takes its release date's
+  part of the master revision down while the HSC it lists again raise theirs, so the sum could be the one the client already has: on 44 of
+  the 65 dates of the story it was, and the client kept its old tables. The next login adds what the story lost, and 1 (`storySession`,
+  `player.storyRev`), and a restored backup keeps these counters. The first change of a visit copies the save to
   `backup-<ms>.json` beside it (`save-backups.js`, the newest 10). They are files because the launcher deletes a save file by file and
   fails on a folder. To add something to edit, add a field to its area. Claimed missions and Presents are not offered: changing them
   would pay twice.
@@ -765,6 +768,14 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
     (`setBest` in `routes-hsc.js` and `routes-swift.js`). The lists hold what the story has reached (`calendar-util.js` `rowState`).
   - **Coliseum** (`save-edit-coliseum.js`, `routes-colosseum.js` `setProgress`): going forward clears every round on the way and pays each
     rank in turn, because a rank can give items that the next one does not. Going back (`colosseum-rules.js` `rewind`) keeps the coins.
+  - **PvP** (`save-edit-pvp.js`, `routes-pvp.js` `weekState`, `setWeek`, `setBattles`): the battles won and lost of this game week are set,
+    and the points, the rank and the point prizes follow from them as after a battle. The rank prize comes when the week ends, and only
+    for a week with a battle, so the lowest rank sets one lost battle. Battles set here use no try and count for no mission, on any day of
+    the week up to the 70 that seven days with VIP allow; the game's own come on top. The player
+    can also play another original week, among those `pickWeek` could give. The client keeps the PvP tables with the dates of one week, so
+    a login that finds another week than the login before it, in the same game week, raises `player.pvpWeekRev` (`pvpWeekSession`).
+  - **Birthday** (`save-edit-player.js`): a year from 1910 to 2016 (misc 905 and 906) and a month, kept as the client sends it
+    (`1990-05-01 00:00:00`). `GET /user/birthday` answers `199005`; no request for it has been seen from this client.
 - **Single-player party** (15-10, tried): schemas worked out offline (agent, `D:\Progetto_Restauro_KH_UX\tmp\party_re\`
   REPORT.md). Create Party = `POST /party/create` (79) `{name, message, playStyle,
   agreeType}` -> `{userParty, party, firstReward int}`; `player.party` in the save. With `partyId` != 0 the chain

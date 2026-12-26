@@ -24,6 +24,9 @@ const byStart = (a, b) => a.pvp.startTime.localeCompare(b.pvp.startTime) || a.pv
 const required = (w) => w.pvp.holdKeyblade.slice(0, w.pvp.validHoldKeyblade);
 const qualifies = (w, ownedSeries, storyDate, seriesOf) => w.pvp.startTime.slice(0, 10) <= storyDate && required(w).every((id) => ownedSeries.has(seriesOf(id)));
 
+// the weeks the player can enter, the oldest first
+const enterable = (weeks, { ownedSeries, storyDate, seriesOf = (id) => id }) => weeks.filter((w) => qualifies(w, ownedSeries, storyDate, seriesOf)).sort(byStart);
+
 function prune(map, from) {
   for (const k of Object.keys(map)) if (Number(k) < from) delete map[k];
 }
@@ -37,7 +40,7 @@ function pickWeek(weeks, state, { weekIndex, ownedSeries, storyDate, seriesOf = 
     const w = sorted.find((x) => x.pvp.pvpId === stored);
     if (w) return w;
   }
-  const ok = sorted.filter((w) => qualifies(w, ownedSeries, storyDate, seriesOf));
+  const ok = enterable(weeks, { ownedSeries, storyDate, seriesOf });
   if (!ok.length) {
     state.weeks[weekIndex] = NO_WEEK;
     prune(state.weeks, weekIndex - KEEP + 1);
@@ -101,6 +104,20 @@ function markPaid(state, weekIndex, scoreRewardId) {
   const paid = (state.paid[weekIndex] ||= []);
   if (!paid.includes(scoreRewardId)) paid.push(scoreRewardId);
   prune(state.paid, weekIndex - KEEP + 1);
+}
+
+// ---- set by the save editor (save-edit-pvp.js) ----
+const MOST_BATTLES = 7 * triesPerDay(true); // of a week
+// the battles of a game week as if they were fought: the points follow
+function setBattles(state, weekIndex, won, other) {
+  for (const [k, n] of [['wins', won], ['played', won + other], ['points', won * WIN_POINTS + other * OTHER_POINTS]]) (state[k] ||= {})[weekIndex] = n;
+}
+// another original week plays this game week, from its beginning; the next game week goes on after it
+function setWeek(state, weekIndex, pvpId) {
+  state.weeks[weekIndex] = state.lastPvpId = pvpId;
+  state.battle = null;
+  delete state.paid?.[weekIndex];
+  setBattles(state, weekIndex, 0, 0);
 }
 
 // ---- rank and prize bracket (Part 5) ----
@@ -258,5 +275,5 @@ function removeMedalFrom(state, userMedalId) {
   for (const kb of Object.keys(state.pets || {})) if (Number(state.pets[kb]) === id) state.pets[kb] = 0;
 }
 
-module.exports = { TRIES_PER_DAY, VIP_TRIES_BONUS, WIN_POINTS, OTHER_POINTS, newState, pickWeek, triesPerDay, triesLeft, useTry,
+module.exports = { TRIES_PER_DAY, VIP_TRIES_BONUS, WIN_POINTS, OTHER_POINTS, MOST_BATTLES, newState, enterable, pickWeek, setBattles, setWeek, triesPerDay, triesLeft, useTry,
   startBattle, clearBattle, scoreRowsDue, markPaid, NUM_PARTICIPANT, rankOf, topEnd, bracketOf, cutoffs, weeksToSettle, PVP_MISSIONS, PVP_WEEKLY, pvpMissionIds, PVP_DECK_BASE, pvpDeckId, deckSetups, saveSetups, removalsOf, removeMedalFrom };

@@ -67,7 +67,7 @@ module.exports = function () {
       if (!/^\d+$/.test(v) || !(f.orZero && n === 0) && (n < f.min || n > f.max || (n - f.min) % (f.step || 1))) return say(false, 'Not possible', limits);
       if (n === f.value) close(); else send(id, n);
     }
-    var limits = (f.orZero ? '0, or from ' : 'From ') + show(f.min) + ' to ' + show(f.max) + (f.step > 1 ? ', in steps of ' + show(f.step) : '') + '.', i;
+    var word = f.plain ? String : show, limits = (f.orZero ? '0, or from ' : 'From ') + word(f.min) + ' to ' + word(f.max) + (f.step > 1 ? ', in steps of ' + word(f.step) : '') + '.', i;
     open(f.name, '', true);
     left.appendChild(box);
     left.appendChild(el('p', '', limits));
