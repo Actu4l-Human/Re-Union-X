@@ -129,4 +129,4 @@ function configureAndroidLauncher() {
   return true;
 }
 
-module.exports = { configureAndroidLauncher };
+module.exports = { configureAndroidLauncher, launcherVersion };

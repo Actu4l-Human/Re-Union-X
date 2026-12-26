@@ -84,7 +84,7 @@ function collection({ id, one, all, has, fixed = new Set(), why = '', add, remov
 // ---- backups ------------------------------------------------------------------------------------------------------------------
 
 // What the client already holds of this server: an older copy of these would give its data the number of other data
-const SESSION = ['sessionRevision', 'sessionRealMs', 'sessionPet', 'clockOffset', 'storySig', 'storyRev', 'hscListSig', 'hscListRev', 'apFreeSig', 'apFreeRev', 'jpVoiceSig', 'jpVoiceRev', 'pvpWeekSig', 'pvpWeekRev'];
+const SESSION = ['sessionRevision', 'sessionRealMs', 'sessionPet', 'clockOffset', 'storySig', 'storyRev', 'hscListSig', 'hscListRev', 'apFreeSig', 'apFreeRev', 'jpVoiceSig', 'jpVoiceRev', 'pvpWeekSig', 'pvpWeekRev', 'installSig', 'installRev'];
 function restore(ctx, saved) {
   const { player } = ctx, session = Object.fromEntries(SESSION.filter((k) => k in player).map((k) => [k, player[k]]));
   if (player.backToTitle) backups.write(ctx.dir, player, ctx.now()); // change() has already kept a save that was not edited yet

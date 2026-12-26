@@ -102,7 +102,7 @@ run('one_backup_for_each_visit', () => {
 run('a_backup_comes_back_and_the_save_it_replaces_is_kept', () => {
   edit('stones', 200);
   t.startSession();
-  player.sessionRevision = 700; player.apFreeRev = 5;
+  player.sessionRevision = 700; player.apFreeRev = 5; player.installRev = 3;
   clock += 7200000;
   const [id] = backups().map((n) => /\d+/.exec(n)[0]);
   const page = call('GET', '/web/save/backups').text, given = t.userMedalList().length; // those of every new player
@@ -111,7 +111,7 @@ run('a_backup_comes_back_and_the_save_it_replaces_is_kept', () => {
   assert.strictEqual(edit(`b${id}`, true, '/web/save/backups').code, 200);
   assert.strictEqual(t.player, same);
   assert.strictEqual(player.freeStone, 100);
-  assert.deepStrictEqual([player.sessionRevision, player.apFreeRev], [700, 5]); // what the client holds of this server
+  assert.deepStrictEqual([player.sessionRevision, player.apFreeRev, player.installRev], [700, 5, 3]); // what the client holds of this server
   assert.strictEqual(player.backToTitle, true);
   assert.deepStrictEqual(backups().map((n) => file(n).freeStone), [100, 200]);
   edit('stones', 900); // still the same visit: the save it replaces was edited after its backup

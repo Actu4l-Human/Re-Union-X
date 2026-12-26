@@ -19,6 +19,30 @@ Do not combine these files with a previously injected `server.js`. The standalon
 
 Run `node --test server/test-android-launcher.js` from the repository root for offline checks. Set `RX_PRELOAD_TEST_FILE` to a trusted local copy of the launcher preload to include its two optional tests.
 
+## Take in an official update
+
+The app updates its game data by itself, and that puts the official server in place of this one. `tools/android/update.js` brings the official changes into your branch and puts this version back:
+
+1. In the app, open **Settings**, tap **Check for updates** and take the update.
+2. Close the game, and commit your changes.
+3. Run `node tools/android/update.js` from the repository root.
+
+The command compares the server files of the app with the official repository, and merges the commit they come from. It leaves out anything newer, because newer code can need data the app does not have yet. Then it runs all test suites with the app's own tables, which takes a few minutes. It copies the saves and the files it replaces to `%LOCALAPPDATA%\ReunionX\backups`, and installs the last commit. At the next **Play** the game asks to download its tables again. They come from the local server.
+
+The code of a package can reach the official repository hours after the package. Until then the command stops and names the closest commit, and the app runs the official version. Run the command again later.
+
+A conflict or a failing test changes nothing, neither in your branch nor in the app. If the copy to the app breaks off, the old files go back.
+
+| Option | What it does |
+|---|---|
+| `--check` | Only says what is new. |
+| `--commit <id>` | Takes in this official commit instead of looking for the one of the package. |
+| `--undo` | Puts the server files of the last backup back. A second `--undo` reverses the first. |
+| `--undo --saves` | Puts the saves of that backup back too. |
+| `--serial <device>` | Chooses the device when more than one has the app. |
+
+The command needs git, Node.js 22 or later and the platform tools of the Android SDK. It is tested on the Android Studio emulator only. `node tools/android/test-update.js` tests it without a device.
+
 ## What it does
 
 It answers the two initial exchanges derived from the binary (see `../PHASE-A.md`) and

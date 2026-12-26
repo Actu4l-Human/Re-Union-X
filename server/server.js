@@ -724,7 +724,7 @@ const seasonTerm = (realMs) => 1000 * gachaSeasons.activeSeasons(realMs)
 
 // revisione del master calcolata (spec 3.3): BASE = KHUX_REVISION, piu' le scadenze passate
 const masterRevisionNow = () => clock.masterRevision(REVISION, realNow()) + storyTranche() + (player.storyRev || 0) + seasonTerm(realNow()) + (BENCH_ENEMY_ATK > 1 ? 90000 + BENCH_ENEMY_ATK : 0)
-  + (BENCH_SKILL_PROB !== null ? 80000 + BENCH_SKILL_PROB + 1 : 0) + (player.hscListRev || 0) + (player.apFreeRev || 0) + (player.jpVoiceRev || 0) + (player.pvpWeekRev || 0);
+  + (BENCH_SKILL_PROB !== null ? 80000 + BENCH_SKILL_PROB + 1 : 0) + (player.hscListRev || 0) + (player.apFreeRev || 0) + (player.jpVoiceRev || 0) + (player.pvpWeekRev || 0) + (player.installRev || 0);
 // Revisione della sessione: fissata all'inizio di ogni login (POST /system/login, la prima risposta
 // con ret() della sequenza) e usata da ret(), /system/resourcesize e dal master servito per tutta la
 // sessione. Il master cambia cosi' solo al login successivo, e il contenuto servito (scadenze dei
@@ -743,6 +743,7 @@ function startSession() {
   if (player.created) freeApSession();
   if (player.created) jpVoiceSession();
   if (player.created) pvpWeekSession();
+  if (player.created) installSession();
   delete player.backToTitle;
   player.sessionRevision = masterRevisionNow();
   player.sessionRealMs = realNow();
@@ -1983,6 +1984,13 @@ const JP_VOICES = process.env.KHUX_JP_VOICES === '1';
 function jpVoiceSession(on = JP_VOICES) {
   const sig = on ? jpVoices.SIGNATURE : 0;   // the list's signature: a new list with the option on = a new revision too
   if (sig !== (player.jpVoiceSig ?? 0)) { player.jpVoiceSig = sig; player.jpVoiceRev = (player.jpVoiceRev || 0) + 1; }
+}
+// tools/android/update.js leaves server/installed.json beside the code it installs. Until then the app may have run the official code, and the
+// game holds the official tables at this KHUX_REVISION: the first session after an install raises player.installRev, and the game loads ours
+const INSTALLED_FILE = path.join(__dirname, 'installed.json');
+const INSTALLED = fs.existsSync(INSTALLED_FILE) ? JSON.parse(fs.readFileSync(INSTALLED_FILE, 'utf8')).installed : '';
+function installSession(stamp = INSTALLED) {
+  if (stamp !== (player.installSig ?? '')) { player.installSig = stamp; player.installRev = (player.installRev || 0) + 1; }
 }
 function miscValue(id, def) {
   return masterRows('misc').find((r) => r.miscId === id)?.value ?? def;
@@ -7908,7 +7916,7 @@ module.exports._test = {
   // server/test-achievements.js (I-037)
   respondStageAchievements, raidEventsNow: (ms) => raid().events(ms),
   // server/test-special-server.js (scheda Special)
-  deckRemovals, respondApRecover, freeApSession, jpVoiceSession, respondStageEvent, respondStageContinue, specialCtx, isSpecialStage, specialEvents: specialEventsNow, specialIndex, respondSpecialWeb, respondSpecialPost, ret, WEB_BASE,
+  deckRemovals, respondApRecover, freeApSession, jpVoiceSession, installSession, respondStageEvent, respondStageContinue, specialCtx, isSpecialStage, specialEvents: specialEventsNow, specialIndex, respondSpecialWeb, respondSpecialPost, ret, WEB_BASE,
   weekIndex: clock.weekIndex,
   // server/test-gacha-server.js
   sessionRealMs, handler, sanitizeBanners, gachaCatalog, gachaShopList, respondGachaList, respondGachaDraw, respondPetDraw, respondGachaWeb, respondGachaPost, reloadGachaBanners, grantItem, maxMedal, stackedMedalList, medalCells, inventoryBlocks,

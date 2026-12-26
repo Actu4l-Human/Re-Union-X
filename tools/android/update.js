@@ -1,0 +1,313 @@
+#!/usr/bin/env node
+// Keeps our version of the server in the Re-Union X app on the emulator, while the official project goes on (server/README.md).
+//   node tools/android/update.js            takes in the official changes, runs the tests, backs up the saves, installs our version
+//   node tools/android/update.js --check    only says what is new
+//   node tools/android/update.js --undo     puts the server files of the last backup back; with --saves its saves too
+//   --commit <id>                           takes in this official commit, when none has exactly the files of the app
+//   --serial <id>                           the device, when more than one has the app
+// The app updates its data by itself (Settings > Check for updates), which puts the official code in place of ours. So: first the app, then this.
+// It merges the official commit the app's code comes from and nothing after it: newer code can need data the app does not have yet.
+// The merge and the tests run in a worktree of their own. After a conflict or a failing test the checkout and the app are as before.
+'use strict';
+const { execFileSync, spawn } = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { parseArgs } = require('util');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const OFFICIAL = 'https://github.com/Re-Union-X/Re-Union-X.git';
+const BACKUPS = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.local', 'share'), 'ReunionX', 'backups');
+const PACKAGES = 'docs/site/updates.json';                        // the published packages, newest first
+const CODE = ['server', 'recon/out/*_ww431.json'];                // what the official packaging takes from the repository
+const STAMP = 'server/installed.json';                            // marks our version in the app; read by server.js too (installSession)
+const NOTICES = ['docs/NOTICES.md', 'docs/notices/index.html'];   // written by server/export-notices.js
+const DATA = ['master_data', 'dark_master', 'dark_help', 'tables', 'game_data'].map((d) => `server/${d}`);
+const SUITES = ['server/test-*.js', 'tools/**/test-*.js'];
+const JOBS = Math.max(2, Math.min(12, os.availableParallelism() >> 1));
+const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(KHUX|RX)_/.test(k)));
+const APP = 'org.reunionx.app', GAME = 'org.reunionx.game';
+
+/** the user has to do something first: the message says what */
+class Stop extends Error {}
+
+const lines = (text) => text.split(/\r?\n/).filter(Boolean);
+const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+const fileHash = (file) => sha256(fs.readFileSync(file));
+const git = (dir, ...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const tracked = (dir, ...paths) => lines(git(dir, 'ls-files', '--', ...paths));
+
+// ---- the app on the device -----------------------------------------------------------------------------------------------------
+
+/** the app's files over adb; `at` is one of its folders (pkg, data/saves) and names are relative to it */
+function adbDevice(adb, serial) {
+  const files = `/storage/emulated/0/Android/data/${APP}/files`, fresh = `${files}/pkg/.rx-new`;
+  const run = (...args) => execFileSync(adb, ['-s', serial, ...args], { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] }).replace(/\r/g, '');
+  const quoted = (names) => names.map((n) => `'${n}'`).join(' ');
+  const hashes = (dir, names) => new Map(!names.length ? [] : lines(run('shell', `cd ${dir} && sha256sum ${quoted(names)} 2>/dev/null || true`)).map((l) => [l.slice(66), l.slice(0, 64)]));
+  const arrived = (names, there, dir) => { for (const n of names) if (there.get(n) !== fileHash(path.join(dir, n))) throw new Error(`${n} was not copied correctly`); };
+  // adb copies many files only into one folder, and Windows limits the length of a command
+  const byFolder = (names, copy) => { for (const [folder, all] of Map.groupBy(names, (n) => path.posix.dirname(n))) for (let i = 0; i < all.length; i += 100) copy(folder, all.slice(i, i + 100)); };
+  return {
+    name: serial,
+    appVersion: () => /versionName=(\S+)/.exec(run('shell', `dumpsys package ${APP}`))?.[1],
+    package: () => run('shell', `sed -n 's/^RX_PACKAGE=//p' ${files}/pkg/package.env`).trim(),
+    installed: () => JSON.parse(run('shell', `cat ${files}/pkg/${STAMP} 2>/dev/null || echo null`)),
+    playing: () => run('shell', `pidof ${GAME} || true`).trim() !== '',
+    stop: () => run('shell', `am force-stop ${APP}`),
+    start: () => run('shell', `am start -n ${APP}/org.reunionx.host.MainActivity`),
+    list: (at, dirs, skip = []) => lines(run('shell', `cd ${files}/${at} && find ${quoted(dirs)} -type f ${skip.map((e) => `! -name '*.${e}'`).join(' ')} 2>/dev/null || true`)).map((n) => path.posix.normalize(n)),
+    hashes: (at, names) => hashes(`${files}/${at}`, names),
+    pull(at, names, dir) {
+      byFolder(names, (folder, some) => {
+        const to = path.join(dir, folder); fs.mkdirSync(to, { recursive: true });
+        run('pull', ...some.map((n) => `${files}/${at}/${n}`), to);
+      });
+      arrived(names, hashes(`${files}/${at}`, names), dir);
+    },
+    // all of it arrives beside the old files first: they change places only when every byte is there
+    push(at, names, dir) {
+      if (!names.length) return;
+      const folders = [...new Set(names.map((n) => path.posix.dirname(n)))];
+      run('shell', `rm -rf ${fresh}; mkdir -p ${folders.flatMap((f) => [`'${fresh}/${f}'`, `'${files}/${at}/${f}'`]).join(' ')}`);
+      byFolder(names, (folder, some) => run('push', ...some.map((n) => path.join(dir, n)), `${fresh}/${folder}/`));
+      arrived(names, hashes(fresh, names), dir);
+      run('shell', `for f in ${quoted(names)}; do mv -f "${fresh}/$f" "${files}/${at}/$f" || exit 1; done; rm -rf ${fresh}`);
+    },
+    remove: (at, names) => { if (names.length) run('shell', `cd ${files}/${at} && rm -f ${quoted(names)}`); },
+  };
+}
+
+/** adb of the Android SDK: from the environment, from Android Studio's settings, from the usual folder, or from the PATH */
+function findAdb() {
+  const studio = path.join(process.env.APPDATA || '', 'Google'), sdks = [process.env.ANDROID_HOME, process.env.ANDROID_SDK_ROOT];
+  for (const d of fs.existsSync(studio) ? fs.readdirSync(studio).filter((n) => n.startsWith('AndroidStudio')).sort().reverse() : []) {
+    const f = path.join(studio, d, 'options', 'android.sdk.path.xml');
+    if (fs.existsSync(f)) sdks.push(/androidSdkAbsolutePath" value="([^"]+)"/.exec(fs.readFileSync(f, 'utf8'))?.[1]);
+  }
+  if (process.env.LOCALAPPDATA) sdks.push(path.join(process.env.LOCALAPPDATA, 'Android', 'Sdk'));
+  const exe = process.platform === 'win32' ? 'adb.exe' : 'adb';
+  return sdks.filter(Boolean).map((d) => path.join(d, 'platform-tools', exe)).find((f) => fs.existsSync(f)) || exe;
+}
+
+function connect(serial) {
+  const adb = findAdb();
+  let ids;
+  try { ids = lines(execFileSync(adb, ['devices'], { encoding: 'utf8' })).filter((l) => /\tdevice$/.test(l)).map((l) => l.split('\t')[0]); } catch (e) {
+    if (e.code === 'ENOENT') throw new Stop('adb is missing. Install the platform tools of the Android SDK, or set ANDROID_HOME to its folder.');
+    throw e;
+  }
+  const found = ids.filter((id) => !serial || id === serial).map((id) => adbDevice(adb, id)).filter((d) => d.appVersion());
+  if (!found.length) throw new Stop(serial ? `${serial} is not running, or does not have the Re-Union X app.` : 'No running device has the Re-Union X app. Start the emulator and run this again.');
+  if (found.length > 1) throw new Stop(`More than one device has the app: ${found.map((d) => d.name).join(', ')}. Choose one with --serial.`);
+  return found[0];
+}
+
+// ---- which official commit -----------------------------------------------------------------------------------------------------
+
+/** [id, content] of git blobs */
+function* blobs(dir, ids) {
+  const all = execFileSync('git', ['cat-file', '--batch'], { cwd: dir, input: ids.join('\n'), maxBuffer: 1 << 28 });
+  for (let at = 0; at < all.length;) {
+    const start = all.indexOf(10, at) + 1, [id, , size] = all.toString('latin1', at, start - 1).split(' ');
+    yield [id, all.subarray(start, start + Number(size))];
+    at = start + Number(size) + 1;
+  }
+}
+
+// The site can list a package hours before its code is pushed (three times on 23-12-2026), so the app's own files decide: the newest official
+// version since our last merge that has them. Packages are made on Windows, so most of their files have the line ends of Windows.
+/** the last official commit with the app's code, or what is wrong with the closest one */
+function officialCommit(device, root, base, theirs) {
+  const versions = [...lines(git(root, 'rev-list', `${base}..${theirs}`, '--', ...CODE)), base], there = new Map(), forms = new Map();
+  let closest;
+  for (const [i, commit] of versions.entries()) {
+    const files = lines(git(root, 'ls-tree', '-r', commit, 'server', 'recon/out')).filter((l) => /\tserver\/|_ww431\.json$/.test(l)).map((l) => ({ id: l.slice(12, 52), name: l.slice(53) }));
+    const names = files.map((f) => f.name).filter((n) => !there.has(n)), hashes = device.hashes('pkg', names);
+    for (const n of names) there.set(n, hashes.get(n));
+    for (const [id, data] of blobs(root, files.map((f) => f.id).filter((x) => !forms.has(x)))) forms.set(id, [sha256(data), sha256(Buffer.from(data.toString('latin1').replace(/\n/g, '\r\n'), 'latin1'))]);
+    const wrong = files.filter((f) => there.get(f.name) && !forms.get(f.id).includes(there.get(f.name))).map((f) => f.name);
+    if (!wrong.length) return { commit: i ? git(root, 'rev-parse', `${versions[i - 1]}^`) : theirs };   // with what follows it, up to the next change of the code
+    if (!closest || wrong.length < closest.wrong.length) closest = { commit, wrong };
+  }
+  return closest;
+}
+
+// ---- merge and tests -----------------------------------------------------------------------------------------------------------
+
+function startMerge(tree, commit) {
+  let failure;
+  try { git(tree, 'merge', '--quiet', '--no-ff', '--no-commit', commit); } catch (e) { failure = e; }
+  const conflicts = lines(git(tree, 'diff', '--name-only', '--diff-filter=U'));
+  if (failure && !conflicts.length) throw failure;
+  const real = conflicts.filter((f) => !NOTICES.includes(f));
+  if (real.length) throw new Stop(`The official changes and ours touch the same lines in:\n  ${real.join('\n  ')}\nNothing was changed. Run "git merge ${commit.slice(0, 12)}", solve them, commit, and run this again.`);
+}
+
+/** the notices export is written from the merged notices, so neither side's version of it counts */
+function finishMerge(tree, pkg) {
+  execFileSync(process.execPath, ['server/export-notices.js'], { cwd: tree, env: ENV, encoding: 'utf8' });
+  git(tree, 'add', '--', ...NOTICES);
+  git(tree, 'commit', '--quiet', '-m', `Merge official package ${pkg}`);
+}
+
+/** the game data the tests need and the repository does not hold, without pictures and sounds */
+function copyData(device, tree) {
+  const ours = new Set(tracked(tree)), save = path.join(tree, 'server', 'save');
+  device.pull('pkg', device.list('pkg', DATA, ['png', 'jpg', 'ogg']).filter((n) => !ours.has(n)), tree);
+  device.pull('pkg', ['start-save.json'], save);
+  fs.renameSync(path.join(save, 'start-save.json'), path.join(save, 'maxpower.json'));   // the project's own test save is private
+}
+
+/** runs test suites, `jobs` at a time, and returns those that fail with the end of what they say */
+async function failing(tree, names, jobs) {
+  const queue = [...names], failed = [], tmp = path.join(tree, '..', 'tmp');
+  const env = { ...ENV, KHUX_TMP: tmp, TEMP: tmp, TMP: tmp, TMPDIR: tmp };   // many leave files there, and some would make a folder on drive D
+  const one = (name) => new Promise((done) => {
+    let output = '';
+    const child = spawn(process.execPath, [name], { cwd: tree, env, windowsHide: true, timeout: 180000 });
+    for (const s of [child.stdout, child.stderr]) s.on('data', (b) => { output = (output + b).slice(-1500); });
+    child.on('close', (code) => { if (code !== 0) failed.push({ name, output }); done(); });
+  });
+  await Promise.all(Array.from({ length: jobs }, async () => { while (queue.length) await one(queue.shift()); }));
+  return failed;
+}
+
+// Some suites need the project's private files, so they fail on any other PC. A suite counts when the official version passes it here, or does not
+// have it. Some measure time and fail when others run beside them, so what fails at first is judged alone, in both versions.
+async function test(tree, official, say) {
+  const names = tracked(tree, ...SUITES), merged = git(tree, 'rev-parse', 'HEAD');
+  const goTo = (commit) => git(tree, 'checkout', '--quiet', '--force', '--detach', commit);   // also takes back what a suite did to our files
+  const first = (await failing(tree, names, JOBS)).map((s) => s.name);
+  goTo(official);
+  const theirs = new Set((await failing(tree, first.filter((n) => fs.existsSync(path.join(tree, n))), 1)).map((s) => s.name));
+  goTo(merged);
+  const bad = await failing(tree, first.filter((n) => !theirs.has(n)), 1);
+  goTo(merged);
+  if (bad.length) throw new Stop(`${bad.map((s) => `--- ${s.name}\n${s.output.trim()}`).join('\n')}\n---\n${bad.length} of ${names.length} test suites fail and pass in the official version. Nothing was changed.`);
+  say(`${names.length - theirs.size} of ${names.length} test suites pass.${theirs.size ? ` Not counted: ${theirs.size} that fail with the official version too. Most need files this PC does not have.` : ''}`);
+}
+
+// ---- backup and install --------------------------------------------------------------------------------------------------------
+
+const different = (device, dir, names) => { const there = device.hashes('pkg', names); return names.filter((n) => there.get(n) !== fileHash(path.join(dir, n))); };
+
+/** keeps what the app has of `names`, and all its saves; backup.json comes last, so a backup without it was cut off */
+function backup(device, names, backups) {
+  const folder = path.join(backups, new Date().toISOString().replace(/[:.]/g, '-')), there = device.hashes('pkg', names);
+  const kept = { package: device.package(), had: names.filter((n) => there.has(n)), lacked: names.filter((n) => !there.has(n)), saves: device.list('data/saves', ['.']) };
+  device.pull('pkg', kept.had, path.join(folder, 'pkg'));
+  device.pull('data/saves', kept.saves, path.join(folder, 'saves'));
+  fs.writeFileSync(path.join(folder, 'backup.json'), JSON.stringify(kept, null, 1));
+  return folder;
+}
+const contents = (folder) => JSON.parse(fs.readFileSync(path.join(folder, 'backup.json'), 'utf8'));
+function putBack(device, folder) {
+  const { had, lacked } = contents(folder);
+  device.push('pkg', had, path.join(folder, 'pkg'));
+  device.remove('pkg', lacked);
+}
+const closed = (device) => { if (device.playing()) throw new Stop('The game is open. Close it and run this again.'); };
+
+/** `origin`: the package and the official commit our version was merged with and tested on */
+function install(device, tree, origin, backups, say) {
+  closed(device);
+  if (device.package() !== origin.package) throw new Stop('The app took an update while the tests ran. Run this again.');
+  device.stop();
+  const version = git(tree, 'rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(tree, STAMP), `${JSON.stringify({ version, ...origin, installed: new Date().toISOString() })}\n`);
+  const names = [...different(device, tree, tracked(tree, ...CODE)), STAMP];
+  const folder = backup(device, names, backups);
+  say(`Backup of the saves and of the files to replace: ${folder}`);
+  try { device.push('pkg', names, tree); } catch (e) {
+    say('The install broke off. Putting the old files back. If the device is gone, start it again and run this with --undo.');
+    putBack(device, folder);
+    throw e;
+  }
+  device.start();
+  say(`Installed our version ${version.slice(0, 8)}: ${names.length} files. The game loads its tables again at the next Play ("Download").`);
+}
+
+// ---- commands -----------------------------------------------------------------------------------------------------------------
+
+async function update({ root = ROOT, official = OFFICIAL, backups = BACKUPS, device, commit, check = false, say = console.log }) {
+  const app = device.appVersion(), pkg = device.package(), stamp = device.installed();
+  git(root, 'fetch', '--quiet', '--no-tags', official, 'main');
+  const theirs = git(root, 'rev-parse', 'FETCH_HEAD'), base = git(root, 'merge-base', 'HEAD', theirs);
+  const newest = JSON.parse(git(root, 'show', `${theirs}:${PACKAGES}`)).updates[0].id;
+  const newer = newest > pkg ? `Package ${newest} is out. To take it in, let the app update first (Settings, Check for updates), then run this again.` : '';
+
+  let target = commit ? git(root, 'rev-parse', '--verify', `${commit}^{commit}`) : stamp?.official;
+  if (!target) {
+    const found = officialCommit(device, root, base, theirs), id = found.commit.slice(0, 8);
+    if (found.wrong) throw new Stop(`No official version since your last merge has the server files of package ${pkg}. In the closest one, ${id}, ${found.wrong.length} differ: ${found.wrong.slice(0, 5).join(', ')}${found.wrong.length > 5 ? ' ...' : ''}\n${newer || `The code of a package can follow hours after it. Run this again later, or take in that version with --commit ${id}.`}`);
+    target = found.commit;
+  }
+  if (git(root, 'merge-base', base, target) !== base) throw new Stop(`Your branch has official changes from after package ${pkg}, and they can need data this app does not have. ${newer || 'Wait for the next package.'}`);
+  const news = Number(git(root, 'rev-list', '--count', `HEAD..${target}`));
+  say(`App ${app} on ${device.name}, package ${pkg}, now with ${stamp ? 'our' : 'the official'} code. New official commits to take in: ${news}.`);
+  if (check) { say(`${different(device, root, tracked(root, ...CODE)).length} server files of the app differ from this folder.`); if (newer) say(newer); return; }
+
+  if (git(root, 'status', '--porcelain', '--untracked-files=no')) throw new Stop('Commit your changes first: this installs the last commit.');
+  const place = () => `${git(root, 'rev-parse', '--abbrev-ref', 'HEAD')} ${git(root, 'rev-parse', 'HEAD')}`, start = place();
+  if (start.startsWith('HEAD ')) throw new Stop('Check out a branch first: the official changes go into it.');
+  closed(device);
+
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'reunionx-update-')), tree = path.join(work, 'tree');
+  fs.mkdirSync(path.join(work, 'tmp'));
+  git(root, 'worktree', 'add', '--quiet', '--detach', tree, 'HEAD');
+  try {
+    if (!news && !different(device, tree, tracked(tree, ...CODE)).length) say('The app already has our version.');
+    else {
+      if (news) startMerge(tree, target);
+      const { launcherVersion } = require(path.join(tree, 'server', 'android-launcher.js'));
+      if (app !== launcherVersion) throw new Stop(`The app is version ${app} and our server knows ${launcherVersion}. Check server/android-launcher.js with the new app first.`);
+      copyData(device, tree);
+      if (news) finishMerge(tree, pkg);
+      say('Running the tests. This takes a few minutes...');
+      await test(tree, target, say);
+      if (place() !== start) throw new Stop('Your checkout changed while the tests ran. Run this again.');
+      if (news) { git(root, 'merge', '--quiet', '--ff-only', git(tree, 'rev-parse', 'HEAD')); say(`The official changes are now in your branch: "Merge official package ${pkg}".`); }
+      install(device, tree, { package: pkg, official: target }, backups, say);
+    }
+    if (newer) say(newer);
+  } finally {
+    // a suite that just ended can still hold a file. What stays behind must not hide how the update went
+    try { git(root, 'worktree', 'remove', '--force', tree); } catch { /* git forgets it all the same, and the folder goes next */ }
+    try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { say(`Some files are still in use. You can delete this folder later: ${work}`); }
+  }
+}
+
+/** back to the last backup. The present state is kept first, so that a second undo takes this one back */
+function undo({ backups = BACKUPS, device, saves = false, say = console.log }) {
+  const folder = (fs.existsSync(backups) ? fs.readdirSync(backups).sort() : []).map((n) => path.join(backups, n)).findLast((d) => fs.existsSync(path.join(d, 'backup.json')));
+  if (!folder) throw new Stop('There is no backup to go back to.');
+  const kept = contents(folder), pkg = device.package();
+  if (kept.package !== pkg) throw new Stop(`The last backup is from package ${kept.package} and the app has ${pkg}: that code does not fit this data.`);
+  closed(device);
+  device.stop();
+  const now = backup(device, [...kept.had, ...kept.lacked], backups);
+  try {
+    putBack(device, folder);
+    if (saves) device.push('data/saves', kept.saves, path.join(folder, 'saves'));
+  } catch (e) {
+    fs.rmSync(path.join(now, 'backup.json'));   // so that the next undo goes back to the same backup, not to this one
+    say(`This broke off. Run it again to finish it. The files and saves from before are in ${now}.`);
+    throw e;
+  }
+  device.start();
+  say(`Back to ${folder}: ${kept.had.length} server files${saves ? ` and ${kept.saves.filter((n) => n.endsWith('/player.json')).length} saves` : ', saves as they were'}.\nWhat they replaced is in ${now}.`);
+}
+
+async function main() {
+  let o;
+  try { o = parseArgs({ options: { check: { type: 'boolean' }, undo: { type: 'boolean' }, saves: { type: 'boolean' }, commit: { type: 'string' }, serial: { type: 'string' } } }).values; } catch (e) {
+    throw new Stop(`${e.message}\nUsage: node tools/android/update.js [--check] [--commit <id>] [--serial <device>]\n       node tools/android/update.js --undo [--saves] [--serial <device>]`);
+  }
+  const device = connect(o.serial);
+  if (o.undo) undo({ device, saves: o.saves }); else await update({ device, commit: o.commit, check: o.check });
+}
+if (require.main === module) main().catch((e) => { console.error(e instanceof Stop ? e.message : e.stderr || e.stack); process.exitCode = 1; });
+
+module.exports = { update, undo, Stop };

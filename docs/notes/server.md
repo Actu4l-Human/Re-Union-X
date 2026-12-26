@@ -185,6 +185,10 @@ chain before action 251 or without a session; the errors stay `:251` for the who
   they are not: before it announced 4.28 GB at every revision bump. Bench 26-10: «Approx. 23.85 MB», home reached.
   Never lower the session revision: the client keeps the highest it saw and would skip the next master until it is
   passed (26-10: bench client at 196 after a test, scripts moved to 197).
+- **Install of our version** (26-12, `tools/android/update.js`): `server/installed.json` beside the code holds the time of the
+  install. The first session of a save that finds another time than the session before it raises `player.installRev` by one
+  (`installSession`), because the app may have run the official code at the same `KHUX_REVISION` in between. The client then
+  downloads its tables from the local server (emulator: 51909070 -> 51909071, «Approx. 60.53 MB»).
 
   | | /khux/login | total (home settled) | tables |
   |---|---|---|---|
