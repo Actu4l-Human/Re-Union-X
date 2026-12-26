@@ -54,12 +54,12 @@ const pvpRules = require('./pvp-rules');
 const pvpOpponents = require('./pvp-opponents'); // PvP opponent generator (Part 4)
 const bots = require('./bots'); // companion bots (KHUX_BOTS=0 off)
 const options = require('./options'); // the player's options page: how many companions
+const saveEditor = require('./save-editor');
 const { STRAY } = require('./cross-companion');
 const { eventsTabOrder } = require('./events-tab-order'); // Events tab order (user 10-11)
 const eventBoardRoutes = require('./routes-event-boards'); // Event Coins and Event Boards (type 4)
 const colosseumBoardRoutes = require('./routes-colosseum-boards'); // Coliseum boards (type 3, Coliseum Part 1 Task 5)
 const multiBoardRoutes = require('./routes-multi-boards'); // Cross Boards (type 9, Union Cross Part 2)
-const sphereCore = require('./sphere-board-core'); // node lists and costs of a board (Union Cross Catalog Cross Board progress)
 const raidPages = require('./raid-pages'); // Raid Catalog web pages (Task 9)
 const colosseumPages = require('./colosseum-pages'); // Coliseum Catalog web page (Coliseum Part 1 Task 6)
 const makeColosseum = require('./make-colosseum'); // BONUS_TIER of the Coliseum Catalog board cards
@@ -262,6 +262,7 @@ function route(url) {
   if (p.startsWith('/web/avatar/')) return 'avatarweb'; // Avatar Board Catalog (Events Part 7 Task 5b)
   if (p === '/web/multi' || p.startsWith('/web/multi/')) return 'multiweb'; // Union Cross Catalog, its banners, Keep / Remove (I-056)
   if (p === '/web/options' || p.startsWith('/web/options/')) return 'optionsweb';
+  if (p === '/web/save' || p.startsWith('/web/save/')) return 'saveweb';
   if (p === '/web/catalog' || p.startsWith('/web/catalog/')) return 'catalogweb'; // Game Catalog hub and its banner (user 26-11)
   if (p.startsWith('/web/coin/')) return 'coinweb'; // the game's coin icons of the catalogue coin chips (user 26-11)
   if (p.startsWith('/web/medals/')) return 'medalweb'; // Medal Gallery and its pictures (I-242)
@@ -454,9 +455,10 @@ function ret() {
     // master: la revisione della sessione (fissata a /system/login), non quella del momento: se una
     // scadenza passa a gioco aperto il client, vista una versionDat diversa, torna al titolo con
     // «Game data has been updated» (banco 16-10, docs/notes/server.md#orologio)
-    // + 1 from the end of the tutorial to the next login (I-443, respondTutorialStatus)
-    versionDat: sessionRevision() + (player.tutorialTitle ? 1 : 0),
-    commonVersionDat: sessionRevision() + (player.tutorialTitle ? 1 : 0),
+    // + 1 to send the game back to the title: from the end of the tutorial (I-443, respondTutorialStatus) or a change of the save
+    // editor to the next login, which loads the whole player again
+    versionDat: sessionRevision() + (player.backToTitle ? 1 : 0),
+    commonVersionDat: sessionRevision() + (player.backToTitle ? 1 : 0),
     // Dark Road resources (I-327): ours when the Dark pack is on disk (!= 10, the APK's: the client then downloads it); without
     // it the old value (Save User Data, I-018, benched with it)
     darkVersionRes: darkRes.revision() > darkRes.APK_REVISION ? darkRes.revision() : REVISION,
@@ -739,7 +741,7 @@ function startSession() {
   }
   if (player.created) freeApSession();
   if (player.created) jpVoiceSession();
-  delete player.tutorialTitle; // I-443: back from the title
+  delete player.backToTitle;
   player.sessionRevision = masterRevisionNow();
   player.sessionRealMs = realNow();
   player.sessionPet = petUnlocked() ? 1 : 0; // I-329: the Spirit as the client builds it in the startup chain (petOn)
@@ -1327,7 +1329,7 @@ function respondTutorialStatus(res, req) {
   // declares a newer master: closing «Bon Voyage!» the client goes back to the title by itself and loads everything. It also
   // leaves the screen where MENU and the speech bubble ignored the taps (I-364) and opens the login bonus of the first day.
   if (req?.phase === 1000 && req.isFinished === 1) {
-    player.tutorialTitle = true;
+    player.backToTitle = true;
     savePlayer();
   }
   if (Number.isInteger(req?.popupFlag) && req.popupFlag > 0) {
@@ -2010,9 +2012,9 @@ function changeAp(delta, nowMs = realNow()) {
 // medaglie possedute; player.medalMaxExtra = posti comprati con Increase Storage (I-100).
 const MEDAL_MAX_LIMIT = 3000;        // «(Max: 3000 slots)» del popup
 const MEDAL_MAX_STEP = 5, MEDAL_MAX_COST = 100;   // «Spend 100 Jewels ... by 5 slots?»
+const medalRoom = () => Math.max(Number(process.env.KHUX_MAX_MEDAL || 300), (player.medals || []).length + 50); // without the bought ones
 function maxMedal() {
-  const base = Math.max(Number(process.env.KHUX_MAX_MEDAL || 300), (player.medals || []).length + 50);
-  return Math.min(MEDAL_MAX_LIMIT, base + (player.medalMaxExtra || 0));
+  return Math.min(MEDAL_MAX_LIMIT, medalRoom() + (player.medalMaxExtra || 0));
 }
 
 // GET /shop/campaign (azione 167): ultima richiesta della catena di «Unlock All» / pulsanti d'acquisto
@@ -2656,6 +2658,27 @@ function respondOptionsWeb(res, req) {
   }
   if (p !== '/web/options') return reply(404, 'text/html; charset=utf-8', 'not found');
   return reply(200, 'text/html; charset=utf-8', withPhone(options.optionsPage(player.serverOptions, bots.on)));
+}
+
+// GET / POST /web/save[/<area>[/<item>]] (save-editor.js)
+const SAVE_EDITOR_AREAS = ['player', 'wallet', 'medals', 'keyblades', 'story', 'spirit', 'dark', 'limits'].map((area) => require(`./save-edit-${area}`));
+// what the areas use of the game: they change the save through the same functions
+const saveEditorGame = () => ({
+  ask: (respond, body) => respond({ writeHead() {}, end() {} }, body), // a request of the client, its answer not needed
+  miscValue, grantItem, luxRankFor, payLevelUpCoins, maxAp, apState,
+  baseAvatar: BASE_AVATAR, avatarDefaultIds, respondAvatarUpdate,
+  coinIcon: coinIconUrl, eventBoardSets: () => eventIndex().boardSets || {}, eventBoards, colosseum, medalCells, medalRoom, maxMedal, medalMaxLimit: MEDAL_MAX_LIMIT,
+  userMedalList, stackedMedalList, medalExpToPass, guiltBurst, isGuiltUnlocked, noteAlbumSeen, takeOffMedal, respondMedalLock,
+  ownedKeyblades, grantKeyblade, kbEvo, startStageId: START_STAGE_ID, grantClearItems, grantObjectiveReward, proudReleased,
+  userSphereAll, boardNodeProgress, respondSphereUpdate, pet, petUnlocked, raidEntries: () => raidIndex().entries || [], weeklyLux, inParty, openMissions, finishMissions,
+});
+const saveEditorCtx = () => ({ player, savePlayer, dir: path.dirname(SAVE_FILE), now: realNow, masterRows, serverTime, game: saveEditorGame(),
+  summary: (save) => `Level ${luxRankFor(save.lux || 0)}, ${(save.freeStone || 0).toLocaleString('en-US')} Jewels, ${medalsIn(save).length.toLocaleString('en-US')} Medals` });
+function respondSaveEditor(res, req, body) {
+  const out = saveEditor.handle({ method: req.method, url: req.url, json: /^application\/json\b/.test(req.headers['content-type']), body }, saveEditorCtx(), SAVE_EDITOR_AREAS);
+  const text = Buffer.from(out.type.startsWith('text/html') ? withPhone(out.text) : out.text, 'utf8');
+  res.writeHead(out.code, { 'Content-Type': out.type, 'Content-Length': text.length });
+  res.end(text);
 }
 
 // I-235: the client keeps ONE payType 8 balance (limitedDrawTicket2) from the last userPoint it received and the Shop
@@ -4153,6 +4176,17 @@ function weeklyLux(n = 0) {
   return player.weeklyLux.lux;
 }
 
+// the missions of a tab that still count something, and all of them at their goal: the player gets the rewards in the tab (save editor)
+function openMissions(type, nowMs = realNow()) {
+  return masterRows('mission').filter((r) => r.missionType === type && MISSION_COUNTER[r.conditionId] && missionActive(r, nowMs))
+    .map((r) => ({ row: r, state: missionState(r, nowMs), goal: r.targetNum?.[0] || 1 })).filter((m) => !m.state.received && missionProgress(m.row, m.state) < m.goal);
+}
+function finishMissions(type) {
+  for (const { state, goal } of openMissions(type)) state.count = goal;
+  vipRefresh();
+  monthlyRefresh();
+}
+
 function missionCount(counter, n) {
   if (!n) return;
   const nowMs = realNow();
@@ -4615,11 +4649,11 @@ function noteAlbumSeen(m) {
   if (!(m.medalId in seen) || f > seen[m.medalId]) seen[m.medalId] = f;
 }
 
+/** the Medals a save still has, as they were given: medalState marks the used up ones */
+const medalsIn = (save) => [...startingInventory().medals, ...(save.medals || [])].filter((m) => !save.medalState?.[m.userMedalId]?.removed);
 function userMedalList() {
   const st = player.medalState || {};
-  return [...startingInventory().medals, ...(player.medals || [])]
-    .filter((m) => !st[m.userMedalId]?.removed)
-    .map((m) => ({ ...m, ...(st[m.userMedalId] || {}) }));
+  return medalsIn(player).map((m) => ({ ...m, ...(st[m.userMedalId] || {}) }));
 }
 
 // Medaglie impilabili (validPack, le medaglie di supporto): il salvataggio tiene le copie
@@ -5441,8 +5475,7 @@ function deckRemovals(userMedalId) {
   }
   return out;
 }
-function respondMedalRemove(res, body) {
-  const id = Number(body?.removeUserMedalId);
+function takeOffMedal(id) {
   player.deck = deckMedalIds().map((x) => (x === id ? 0 : x));
   // anche dai deck degli altri keyblade (il corpo non dice quale: la si toglie da tutti)
   for (const d of Object.values(player.keybladeDecks || {})) d.forEach((x, i) => { if (x === id) d[i] = 0; });
@@ -5450,6 +5483,10 @@ function respondMedalRemove(res, body) {
   if (PET_ENABLED) pet().onMedalRemoved(id); // Gear del pet e 6° slot dei deck
   kbEvo().removeMedal(id); // I-038: the Keyblade sub-slots too
   try { pvp().removeMedal(id); } catch (e) { console.log(`  [unequip] pvp: ${e.message}`); } // I-038: PvP setups and pet slots
+}
+function respondMedalRemove(res, body) {
+  const id = Number(body?.removeUserMedalId);
+  takeOffMedal(id);
   savePlayer();
   console.log(`  [unequip] ${id}: deck ${player.deck.join(',')}`);
   send(res, 200, {
@@ -6221,7 +6258,7 @@ function boardNodeProgress(sphereBoardId) {
   let orig = id;
   try { orig = Number(avatarBoards().origOf(id)) || id; } catch { /* not an avatar board */ }
   const st = BOARD_STORES().map((box) => (box || {})[id] || (box || {})[orig]).find((x) => x && Array.isArray(x.unlock));
-  const unlock = new Set(((st && st.unlock) || []).map(Number)), nodes = sphereNodes(board), masu = ix.masu.get(id) || ix.masu.get(orig);
+  const unlock = new Set(((st && st.unlock) || []).map(Number)), nodes = sphereNodes(board), masu = ix.masu.get(board.masuId) || ix.masu.get(orig);
   const cost = (list) => list.reduce((t, n) => t + ((masu && masu.spherePoint[n - 1]) || 0), 0), todo = nodes.filter((n) => !unlock.has(n));
   return { nodes: nodes.length, unlocked: nodes.length - todo.length, coinsLeft: cost(todo), coinsTotal: cost(nodes) };
 }
@@ -6417,7 +6454,8 @@ function raidBoardIndex() {
   const stamp = RAID_BOARD_TABLES.map((n) => { try { const s = fs.statSync(path.join(MASTER_DIR, n + '.json')); return `${s.mtimeMs}:${s.size}`; } catch { return '-'; } }).join('|');
   if (raidBoardIx && raidBoardIx.stamp === stamp) { raidBoardIx.checked = Date.now(); return raidBoardIx; }
   const by = (table, key) => new Map(masterRows(table).map((r) => [r[key], r]));
-  raidBoardIx = { stamp, checked: Date.now(), sphere: by('sphere', 'sphereBoardId'), masu: by('sphereMasu', 'sphereBoardId'), medal: by('medal', 'medalId'), material: by('material', 'materialId'),
+  // masu by its own id, the board row's masuId: Cross Boards share these rows, and the board number in them is that of another one
+  raidBoardIx = { stamp, checked: Date.now(), sphere: by('sphere', 'sphereBoardId'), masu: by('sphereMasu', 'masuId'), medal: by('medal', 'medalId'), material: by('material', 'materialId'),
     title: by('title', 'titleId'), avatarParts: by('avatarParts', 'avatarPartsId'), petParts: by('petParts', 'petPartsId'), items: new Map() };
   return raidBoardIx;
 }
@@ -6435,7 +6473,7 @@ function boardRewardName(ix, sel, x) {
 function raidBoardItems(sphereBoardId) {
   const ix = raidBoardIndex(), id = Number(sphereBoardId);
   if (ix.items.has(id)) return ix.items.get(id).slice();
-  const masu = ix.masu.get(id);
+  const masu = ix.masu.get(ix.sphere.get(id)?.masuId);
   if (!masu) return [];
   const out = [...new Set((masu.rewardSelect || []).map((sel, i) => (sel ? boardRewardName(ix, sel, masu.rewardId[i]) : '')).filter(Boolean))];
   ix.items.set(id, out);
@@ -6447,7 +6485,7 @@ const raidBoardName = (sphereBoardId) => raidBoardIndex().sphere.get(Number(sphe
 // the finished board; done = unlocked in player.eventSphere. Every cell of a served board has a cost and a reward (event-boards.js).
 // null when the master has no such type 4 board.
 function eventBoardCells(boardId) {
-  const ix = raidBoardIndex(), id = Number(boardId), board = ix.sphere.get(id), masu = ix.masu.get(id);
+  const ix = raidBoardIndex(), id = Number(boardId), board = ix.sphere.get(id), masu = ix.masu.get(board?.masuId);
   if (!board || board.type !== 4 || !masu) return null;
   const unlocked = ((player.eventSphere || {})[id] || {}).unlock || [];
   const text = (i) => {
@@ -7144,6 +7182,7 @@ function handler(scheme) {
       if (kind === 'avatarweb') return req.method === 'POST' ? respondAvatarPost(res, req.url) : respondAvatarWeb(res, req.url);
       if (kind === 'multiweb') return req.method === 'POST' ? respondMultiPost(res, req.url) : respondMultiWeb(res, req.url);
       if (kind === 'optionsweb') return respondOptionsWeb(res, req);
+      if (kind === 'saveweb') return respondSaveEditor(res, req, entry.bodyJson);
       if (kind === 'catalogweb') return respondGameCatalogWeb(res, req.url);
       if (kind === 'coinweb') return respondCoinIcon(res, req.url);
       if (kind === 'medalweb') return respondMedalWeb(res, req.url, req);
@@ -7485,14 +7524,6 @@ function multiStageDrops(multiStageId) {
   }
   return [...out.values()];
 }
-// node progress of a Cross Board for the Union Cross Catalog (as boardNodeProgress, but Cross Boards share sphereMasu rows: the
-// masu is looked up by the board's masuId, routes-multi-boards.js); {} for a board not in the master
-function crossBoardProgress(board) {
-  if (!board) return {};
-  const masu = masterRows('sphereMasu').find((r) => r.masuId === board.masuId), nodes = sphereCore.nodesOf(masterRows, board);
-  const unlock = new Set((((player.multiSphere || {})[board.sphereBoardId] || {}).unlock || []).map(Number)), todo = nodes.filter((n) => !unlock.has(n));
-  return { nodes: nodes.length, unlocked: nodes.length - todo.length, coinsLeft: sphereCore.costOf(masu, todo), coinsTotal: sphereCore.costOf(masu, nodes) };
-}
 // Union Cross Catalog (I-056, multi-pages.js): the events of multi_events.json, Keep / Remove of a past event (player.multiKept)
 const multiEvents = () => { const s = multiScheduleData(); return Array.isArray(s?.events) ? s.events : []; };
 const multiWeek = () => { const c = storyCtx(); return { storyDay: c.storyDay, shopFrom: c.shopFrom, shopTo: c.shopTo }; };
@@ -7505,7 +7536,7 @@ function multiPageCtx() {
     boardsOf: (e) => multiBoardRoutes.boardCountOf({ event: e, boards: multiBoardsData() }),
     // the event's Cross Boards with their web card and node progress (catalog card strip, detail page boards table; user 07-12)
     boardsOfEvent: (e) => multiBoardRoutes.boardIdsOf({ event: e, boards: multiBoardsData() }).map((id) => {
-      const row = raidBoardIndex().sphere.get(id), pg = crossBoardProgress(row);
+      const row = raidBoardIndex().sphere.get(id), pg = boardNodeProgress(id) || {};
       return { id, name: row ? row.boardName || null : null, img: boardCardUrl('multi', id), nodes: pg.nodes ?? null, unlocked: pg.unlocked || 0,
         coinsLeft: pg.coinsLeft || 0, coinsTotal: pg.coinsTotal || 0 };
     }),
@@ -7796,6 +7827,7 @@ module.exports._test = {
   route, respondAvatarUpdate, userAvatarData, userAvatarsData, userAvatarPartsData, // server/test-avatar-update.js
   pvpOpponentCtx, // server/test-pvp-ctx.js (PvP Part 4)
   botProfiles, botById, botElement, supportBots, respondUserProfile, partyDeps, botReply, crossCompanions, raidHelpers, reliefHost, respondOptionsWeb, // server/test-bots-server.js, test-options.js
+  respondSaveEditor, saveEditorCtx, // server/test-save-editor.js
   player, respondMedalEnhance, respondMedalShuffleSkill, respondUser, respondMedalEvolve, userMedalList, userMedalElement, userPointData, isGuiltUnlocked, userSkillsData,
   stackedMedalList, // server/test-medal-enhance.js (I-205 Evolve with a stack)
   respondMedalLock, userMedalsData, // server/test-medal-lock-newest.js (I-384, I-385)

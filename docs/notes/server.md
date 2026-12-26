@@ -749,6 +749,15 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   is sent at once (`POST /web/options/<id>/<value>`) and kept in the save as `player.serverOptions`, so every save has its own.
   `KHUX_BOTS` still wins: a surface the server was started without is not shown. To add an option, add a row to `OPTIONS` and read it
   with `botCount(id)` in `server.js`.
+- **Save editor** (`save-editor.js`, `GET /web/save`, opened from the Save editor row of Other > Notices): the player changes the save
+  by the game's own rules. An area (`save-edit-*.js`) describes its pages as data: each field says what it accepts and how to set it, so
+  the page offers exactly that and the server refuses the rest. What follows from a value changes with it, through the function the game
+  itself uses where there is one: a level gets the Lux or EXP it starts at, a finished quest pays its rewards, a removed Medal leaves
+  every deck. A change (`POST` of `{field, value}` to the page) is saved at once, all of it or nothing, and sets `player.backToTitle`:
+  `versionDat` + 1 then sends the game back to the title, which loads the save again. The first change of a visit copies the save to
+  `backup-<ms>.json` beside it (`save-backups.js`, the newest 10). They are files because the launcher deletes a save file by file and
+  fails on a folder. To add something to edit, add a field to its area. Records of rewards already paid (claimed missions, score prizes,
+  Presents) are not offered: changing them would pay twice.
 - **Single-player party** (15-10, tried): schemas worked out offline (agent, `D:\Progetto_Restauro_KH_UX\tmp\party_re\`
   REPORT.md). Create Party = `POST /party/create` (79) `{name, message, playStyle,
   agreeType}` -> `{userParty, party, firstReward int}`; `player.party` in the save. With `partyId` != 0 the chain

@@ -1508,11 +1508,13 @@ function noticesPage(realMs = Date.now(), opts = {}) {
     }
     return out + flushBrief() + close();
   };
-  // below the pinned notices, the way into the options of this server (options.js); the project site has no server to change
+  // below the pinned notices, the way into the options of this server (options.js) and the save editor (save-editor.js); the project
+  // site has no server and no save
   const firstPlain = notices.findIndex((x) => !x.pinned);
-  const optionsRow = opts.web ? '' : '<a class="row" href="/web/options"><span class="d">&#9881;</span><span class="t" style="background:#2e9e3e">OPTIONS</span>'
-    + '<span class="x">Choose how many companions join you</span><span class="a"></span></a>';
-  const rows = notices.map((n, i) => `${i === firstPlain ? optionsRow : ''}<a class="row${n.pinned === 1 ? ' pin' : n.pinned ? ' sub' : ''}" href="#n${i}" onclick="show(${i});return false">`
+  const pageRow = (href, sign, color, tag, text) => `<a class="row" href="${href}"><span class="d">${sign}</span><span class="t" style="background:${color}">${tag}</span><span class="x">${text}</span><span class="a"></span></a>`;
+  const pageRows = opts.web ? '' : pageRow('/web/options', '&#9881;', '#2e9e3e', 'OPTIONS', 'Choose how many companions join you')
+    + pageRow('/web/save', '&#9998;', '#8a4fbf', 'SAVE EDITOR', 'Change your level, Medals, items, story and more');
+  const rows = notices.map((n, i) => `${i === firstPlain ? pageRows : ''}<a class="row${n.pinned === 1 ? ' pin' : n.pinned ? ' sub' : ''}" href="#n${i}" onclick="show(${i});return false">`
     + (n.pinned === 1 ? `<span class="d">&#9733;</span><span class="x"><span class="cap">${esc(n.tag)}</span>${esc(n.title)}</span>`
       : n.pinned ? `<span class="d">&#8627;</span><span class="x">${esc(n.title)}</span>`
         : `<span class="d">${esc(n.date)}</span><span class="t" style="background:${TAG_COLOR[n.tag] || '#3f7fd0'}">${esc(n.tag)}</span><span class="x">${esc(n.title)}</span>`)
