@@ -901,9 +901,11 @@ function servedMasterRowsBase(name, realMs) {
     return [...rows, { rankingId: PARTY_RANKING, category: PARTY_RANKING, startDatetime: date(clock.weekStartOf(week)), endDatetime: date(clock.weekStartOf(week + 1) - 1000),
       startRank: 0, endRank: 0, unionStartRank: none, unionEndRank: none, validReward: 0 }];
   }
+  // a skill Medal (6★ Scrooge) has its skill at the maximum, whatever the file says: in the packages up to 2026-12-23 it is LV 1, which
+  // passes the skill on in one of five tries (official issue #12)
   if (name === 'moogleshop') {
-    const end = clock.fakeString(clock.weekStartOf(clock.weekIndex(realMs) + 1), clock.twinOffset(realMs));
-    return rows.map((r) => (r.display ? { ...r, endDate: end } : r));
+    const end = clock.fakeString(clock.weekStartOf(clock.weekIndex(realMs) + 1), clock.twinOffset(realMs)), skills = skillRowsById();
+    return rows.map((r) => ({ ...r, ...(r.display && { endDate: end }), ...(r.skillId && { skillLv: skills.get(r.skillId).maxLv }) }));
   }
   if (name !== 'mission') return rows;
   const off = clock.twinOffset(realMs);
@@ -5381,7 +5383,7 @@ function respondMoogleshopBuy(res, body) {
     changed.push(medal);
     console.log(`  [moogle shop] trait ${row.shuffleSkillId} sulla medaglia ${medal.userMedalId} (${mrow.name})` +
       `${replace ? `, sostituisce ${replace}` : ''}: ${list.length}/${mrow.shuffleskillSlot}`);
-  } else grantItem(row.itemType, row.itemId, row.itemNum * n, row.skillId ? { skillId: row.skillId, skillLv: row.skillLv } : {}); // I-164: skill medals
+  } else grantItem(row.itemType, row.itemId, row.itemNum * n, row.skillId ? { skillId: row.skillId } : {}); // I-164: skill medals, at the maximum
   player[wallet] = player[wallet] - cost;
   player.moogleshopBought = moogleshopBought();
   player.moogleshopBought[id] = (player.moogleshopBought[id] || 0) + n;

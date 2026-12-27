@@ -47,7 +47,7 @@ function buildRows(source) {
       moogleshopId: id, sortId: s.item?.itemId === 9000999 ? 1 : id + 1, type: s.tab === 'traits' ? TAB_TRAITS : TAB_ITEMS,
       shuffleSkillId: s.trait || 0, itemType: it.itemType || 0, itemId: it.itemId || 0, itemNum: it.itemNum || 0,
       // skill medal (6★ Scrooge + skill): skillType 3 as the WW rows of that kind
-      ...(it.skillId ? { skillType: 3, skillId: it.skillId, skillLv: it.skillLv || 1 } : {}),
+      ...(it.skillId ? { skillType: 3, skillId: it.skillId, skillLv: it.skillLv } : {}),
       payType: s.payType, price: s.price, count: s.count,
       // timed offer: gold row, «N days left» (the served master sets endDate to next Monday), exchanges reset each real week
       frameType: s.weekly ? 0 : 1, display: s.weekly ? 1 : 0,

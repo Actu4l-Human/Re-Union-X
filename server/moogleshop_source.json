@@ -989,7 +989,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1228,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 500,
    "payType": 1,
@@ -1261,7 +1261,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1147,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 100,
    "payType": 1,
@@ -1281,7 +1281,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1264,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 100,
    "payType": 1,
@@ -1301,7 +1301,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1271,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 100,
    "payType": 1,
@@ -1321,7 +1321,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1211,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 100,
    "payType": 1,
@@ -1341,7 +1341,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1225,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 100,
    "payType": 1,
@@ -1361,7 +1361,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1228,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 100,
    "payType": 1,
@@ -1381,7 +1381,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1158,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 100,
    "payType": 1,
@@ -1401,7 +1401,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1177,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 100,
    "payType": 1,
@@ -1421,7 +1421,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1163,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 100,
    "payType": 1,
@@ -1441,7 +1441,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1270,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 100,
    "payType": 1,
@@ -3738,7 +3738,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1203,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 500,
    "payType": 1,
@@ -3758,7 +3758,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1205,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 1000,
    "payType": 1,
@@ -3778,7 +3778,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1156,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 1000,
    "payType": 1,
@@ -3942,7 +3942,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1174,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 2000,
    "payType": 1,
@@ -3962,7 +3962,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1161,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 2000,
    "payType": 1,
@@ -3982,7 +3982,7 @@
     "itemId": 90126,
     "itemNum": 1,
     "skillId": 1166,
-    "skillLv": 1
+    "skillLv": 20
    },
    "price": 2000,
    "payType": 1,

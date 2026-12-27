@@ -1314,7 +1314,7 @@ const RAW_NOTICES = [
     body: ['Medal skills are reconstructed: 25 of the 163 skills use the original values, the other 138 are rebuilt from the community skill list (power and max trigger rate from the wiki, other values estimated). Some long descriptions are shortened.',
       'After each mission, the Skill EXP of the battle goes to every Medal in your deck that has a skill. The original rule is not known, so this one is {rebuilt}.',
       'Combo skills marked "& GA 0", "& GA 1" and "& GA 2" make the special attack cost 0, 1 or 2 gauges; when the skill is checked is our estimate, as no original value was found.',
-      'Scrooge Medals from the **Skills to Thrill** deals and from the VIP! Skill quest come with the skill shown on their banner, at max level. Other new Scrooge Medals get a skill picked by rarity, because the original skill depended on where the Scrooge came from. Scrooges you already own keep their skill.'] },
+      'Scrooge Medals from the **Skills to Thrill** deals, the VIP! Skill quest and the **Moogle Shop** come with the skill shown there, at max level. Other new Scrooge Medals get a skill picked by rarity, because the original skill depended on where the Scrooge came from. Scrooges you already own keep their skill.'] },
   RULES_NOTICE,
   // always right under the rules notice (pinned 2, user 13-11), drawn as a quieter row
   { date: '10/16', tag: 'DETAILS', title: 'Differences in detail', pinned: 2,

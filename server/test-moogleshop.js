@@ -45,6 +45,25 @@ check(r && r.ret !== undefined && !r.userData && t.player.freeStone === before, 
 const items = t.masterRows('moogleshop').filter((x) => x.type === 2);
 check(items[0] && items[0].itemId === 9000999, `prima riga Items: ${items[0] && items[0].itemId}`);
 
+// a 6★ Scrooge from the Shop passes its skill on for certain, like every other Scrooge: one is enough (official issue #12)
+const LAST_QUEST = t.masterRows('stage').find((x) => x.id === 979).stageId;
+const BASE = { userMedalId: 100001, medalId: t.masterRows('medal').find((x) => x.type === 1 && x.rare === 6).medalId, level: 1, exp: 0 };
+Object.assign(t.player, { stageScores: { [LAST_QUEST]: 0 }, money: 1e7 });
+const onSale = new Set(quiet(() => t.moogleshopListed()).map((x) => x.moogleshopId));
+const scrooges = t.servedMasterRows('moogleshop', Date.now()).filter((x) => x.skillId && onSale.has(x.moogleshopId));
+const maxLv = new Map(t.masterRows('skill').map((x) => [x.skillId, x.maxLv]));
+check(scrooges.length > 0, 'no skill Medal on sale after the story');
+const random = Math.random;
+Math.random = () => 0.9999; // the worst luck
+for (const { moogleshopId, skillId, skillLv, price } of scrooges) {
+  Object.assign(t.player, { freeStone: price, medals: [{ ...BASE }], medalSkills: {} });
+  const [bought] = call(t.respondMoogleshopBuy, { moogleshopId }).userMedals;
+  const done = call(t.respondMedalEnhance, { baseUserMedalId: BASE.userMedalId, componentUserMedalIds: [bought.userMedalId], numbers: [1], isOverwriteSkill: 1 });
+  check(skillLv === maxLv.get(skillId) && done.successOverwrite === 1,
+    `skill ${skillId}: on sale at LV ${skillLv} of ${maxLv.get(skillId)}, one Medal passed it on: ${done.successOverwrite}`);
+}
+Math.random = random;
+
 try { fs.unlinkSync(SAVE); } catch { /* gia' tolto */ }
 if (errors.length) { console.log('FAIL\n' + errors.join('\n')); process.exit(1); }
 console.log('test-moogleshop: OK');

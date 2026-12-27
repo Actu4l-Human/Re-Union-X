@@ -14,6 +14,9 @@ References: `reference\moogle_shop\` (moogle_shop_01.png, jp410_136.png). Taps i
   gauge, 20 HP, 30-50 resistances, 60/61 ground/aerial, 70 raid, 80 extra attack, 90 STR, 100 DEF);
   `shuffleskill.type` must be 1, otherwise the row does not appear.
 - `GET /moogleshop/list` -> active rows `{moogleshopId, limitCount}` (empty = «No items available.»).
+- Skill Medals (`skillType` 3, a 6★ Scrooge with `skillId`): the skill comes at its maximum, LV 20, as with every other Scrooge
+  ([medaglie](medaglie.md)). At LV 1 Overwrite Skill works in one of five tries, and the Shop does not show the level. The tables of the
+  packages up to 2026-12-23 say LV 1, so the served rows (`servedMasterRows`) and the purchase take the maximum from the `skill` table.
 - `POST /moogleshop/buy` (248) `{moogleshopId, userMedalId, userShuffleSkillId (0 = free slot)}` ->
   `shuffleskillUserMedals`, `userMedals` (each element with `userShuffleSkills`:
   userShuffleSkillId, shuffleSkillId, userMedalId, getDatetime, type 0), `userSkills`,

@@ -31,7 +31,8 @@ run('traits_and_skills', () => {
   const t = rows.find((r) => r.type === 1);
   assert.ok(t.shuffleSkillId > 0 && !t.itemType);
   const sk = rows.find((r) => r.skillId === 1147);
-  assert.ok(sk && sk.itemId === 90126 && sk.skillType === 3 && sk.skillLv >= 1);
+  assert.ok(sk && sk.itemId === 90126 && sk.skillType === 3);
+  assert.deepStrictEqual(new Set(rows.filter((r) => r.skillId).map((r) => r.skillLv)), new Set([20]), 'at the maximum, or one Medal does not pass the skill on for certain');
 });
 run('universal_row', () => {
   const u = rows.filter((r) => r.itemId === 9000999);
