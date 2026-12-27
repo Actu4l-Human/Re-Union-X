@@ -1005,6 +1005,8 @@ console.log('burst-anim-fix:', JSON.stringify(animFix.applyBurstAnim(bursts, ani
 
 fs.mkdirSync(OUT, { recursive: true });
 if (stagesOut) fs.writeFileSync(stagePath, JSON.stringify(stagesOut));
+// gauge cost and variable power after version 2.3.1 (I-506)
+console.log('burst-original-fix:', require('./burst-original-fix').originalFix(bursts).length, 'rows');
 // Imitation Medals (I-437): the deck position of the copied Medal, read from the attack's text
 for (const b of bursts) b.imitation = require('./burst-imitation').imitationOffset(b.description);
 for (const b of bursts) b.attributeChange = require('./burst-next-medal').nextMedalChange(b.description); // I-464
