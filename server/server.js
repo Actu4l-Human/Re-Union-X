@@ -2662,6 +2662,16 @@ function spendSkipTicket(stageSkip) {
   console.log(`[skip] stage ${player.currentStageId}: ${field} ${have} -> ${player[field]}`);
 }
 
+// the objectives already done that /stage/start names: the client shows them checked and leaves them out of /stage/clear. For a quest
+// of several event runs only those of the run being played (I-491: with those of every run a rerun paid no objective)
+function startMissions(stageId) {
+  try {
+    const run = eventRoutes().isEventStage(Number(stageId)) ? eventRoutes().startMissions(stageId) : null;
+    if (run) return run;
+  } catch (e) { console.log(`[event] startMissions ${stageId}: ${e.message}`); }
+  return stageClearMissions(storyKeyOf(stageId));
+}
+
 function respondStageStart(res, req) {
   // POST /stage/start (azione 113). Corpo: stageId, supportUserId, userKeybladeId
   // (+ stageSkip, eventId, isSteal). Risposta, tutto obbligatorio: userData.userPoint,
@@ -2702,7 +2712,7 @@ function respondStageStart(res, req) {
       stageId: req?.stageId ?? START_STAGE_ID,
       supportUserId: req?.supportUserId ?? 0,
       userKeybladeId: req?.userKeybladeId ?? USER_KEYBLADE_ID,
-      clearMissionIds: stageClearMissions(storyKeyOf(req?.stageId ?? START_STAGE_ID)),
+      clearMissionIds: startMissions(req?.stageId ?? START_STAGE_ID),
       stageSkip: req?.stageSkip ?? 0,
       eventId: req?.eventId ?? 0,
       highScore: hscStartScore(player.currentStageId), // the HSC best (routes-hsc.js), 0 for any other quest

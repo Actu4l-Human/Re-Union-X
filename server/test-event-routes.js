@@ -454,9 +454,11 @@ const tests = {
     const card2 = w.ev.events().find((c) => c.eventStageId === r2.evStageId);
     assert.ok(card2 && card2.stages[0].stageId === sid, 'the card of the second record lists the shared quest');
     assert.deepStrictEqual([card2.stages[0].clearMissionIds, card2.stages[0].playStatus, card2.stages[0].score, card2.complete], [[], 0, 0, 0], 'fresh on the rerun card');
+    assert.deepStrictEqual(w.ev.startMissions(sid), [], 'I-491: the quest starts with no objective done in this run');
     w.ev.onStageClear(sid, [1, 2, 3]);
     assert.deepStrictEqual(w.objectives.map((o) => o.n), [1, 3, 1, 2, 3], 'the rerun pays its objectives again');
     assert.deepStrictEqual(w.player.events.cleared[`R-2:${sid}`], [1, 2, 3]);
+    assert.deepStrictEqual(w.ev.startMissions(sid), [1, 2, 3], 'and with this run\'s own afterwards');
     assert.deepStrictEqual(w.player.events.cleared[`R-1:${sid}`], [1, 3], 'the first run keeps its own progress');
     assert.strictEqual(w.ev.events().find((c) => c.eventStageId === r2.evStageId).complete, 1);
     assert.strictEqual(w.ev.entryOfStage(sid).censusId, 'R-1', 'the entry that built the row');
