@@ -893,7 +893,7 @@ const RAW_NOTICES = [
       '**10 Magic Mirrors**: for Sora & Donald & Goofy and for SP Axel with the Special Attack Bonus unlocked (September 2016).',
       '**Sora & Riku & Kairi** (2 dots): one for each of Illustrated Kairi, Illustrated Sora A and Illustrated Riku A with the Special Attack Bonus unlocked (October 2016).',
       '**HD King Mickey** (3 dots): for HD Sora, and again for HD Riku, with the Special Attack Bonus unlocked (Black Friday 2016).',
-      '**Key Art #1** (2 dots): for Illustrated Xion, for HD Axel and for Casual Roxas with the Special Attack Bonus unlocked (December 2016).',
+      '**Key Art #2** (2 dots, called #1 at the time): for Illustrated Xion, for HD Axel and for Casual Roxas with the Special Attack Bonus unlocked (December 2016).',
       '**Royal Captain**: for a Classic Goofy with a 100% Special Attack Bonus, the title of the Classic Goofy event (January 2017).',
       '**Royal Magician**: for a **Boosted Classic Donald** with the Special Attack Bonus unlocked, the title of the Classic Donald event (January 2017). The Boosted Classic Donald (1,000 more Strength) is a rare drop of the target of the Classic Donald Quest; its drop rate is lost, so it is that of the other Boosted drop of the 2017 event quests (10%) {rebuilt}.',
       '**Key Art #5** (3 dots): for Illustrated KH II Kairi and for Illustrated KH II Sora with the Special Attack Bonus unlocked (April 2017).',

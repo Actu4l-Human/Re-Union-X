@@ -150,6 +150,15 @@ check(real.campaigns.length === cg.load().length, 'every campaign kept');
 const byId = new Map(real.campaigns.map((c) => [c.id, c]));
 const rewardIds = (id) => (byId.get(id)?.reward || []).map((r) => r.id);
 check(rewardIds('tva-2016')[0] === 22166 && byId.get('tva-2016').reward[0].dots === 3, 'TVA: Terra & Ventus & Aqua 6★ (22166) with 3 dots');
+// I-496: the English «Key Art #1» of the December 2016 notices is today's Key Art #2 (the two names were swapped)
+for (const w of ['xion', 'axel', 'roxas']) {
+  const c = byId.get(`ka2-${w}-2016`);
+  check(c && c.reward[0].id === 300778 && c.reward[0].dots === 2, `${w}: Key Art #2 6★ (300778) with 2 dots`);
+  // a player who got the wrong Medal under the old id gets the right one, once
+  const own = { medals: [{ userMedalId: 1, medalId: [...c.condition.options[0][0].ids][0], guiltFactor: 100, traits: 0 }], drawCount: () => 0, cleared: new Set() };
+  const given = { [`ka1-${w}-2016`]: { units: 1, open: true } };
+  check(cg.due([c], own, given).length === 1 && cg.due([c], own, given).length === 0, `${w}: sent once also after the old gift`);
+}
 check(rewardIds('sntva-2019')[0] === 301673, 'Supernova - Terra, Ven, Aqua 301673');
 check(rewardIds('strelitzia-2020').join() === '302036,9000256', 'Strelitzia + Trait Medal #256');
 check(rewardIds('momkairi-2020').join() === '302065,9000284', 'MoM Kairi + Trait Medal #284');
