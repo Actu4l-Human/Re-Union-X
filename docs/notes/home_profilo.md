@@ -291,6 +291,8 @@ Dry run (14-10): package at 81.6% of the reserve, index = installed: a `-Quick` 
   appeared in the Presents («Expires in 29 days»), Daily reset, Weekly «6 days left», new short campaign
   («Special Campaign: Defeat 100 enemies!», 6 days), monthly «12 days left»; master downloaded again (106
   tables), no resources (`ck3_*`).
+  The bonus for all ten Weekly Missions (150 Limited VIP Coins) goes there too since 27 December 2026. This is a rule of this server: the
+  official version hands out only the ten single rewards, and nothing tells what the original did with the bonus.
 - Offline test `node server/test-limited.js`; on the bench the tab shows the parts' icons and names.
 
 <a id="missioni-schede"></a>
