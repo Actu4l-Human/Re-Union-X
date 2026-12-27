@@ -17,7 +17,7 @@ function world(withBots = true) {
     selfElement: (_, partyId) => ({ supportUserId: 1, partyId }), keyblade: () => ({}), weeklyLux: () => player.week, lastStoryQuest: () => 1,
   };
   if (withBots) Object.assign(deps, {
-    recruits: () => [1, 4, 7, 10, 13, 16, 19, 22],
+    recruit: { player, now: Date.UTC(2026, 10, 30, 9), day: 9000, wants: () => false, tell() {}, greet() {} },
     botMembers: (indexes, _, partyId) => indexes.map((i) => ({ supportUserId: 200000 + i, partyId, userRanking: { lux: 10 * i } })),
     rivalParties: () => [2, 3].map((i) => ({ party: { partyId: 300000 + i }, lux: 400 * i })),
     botParties: () => [2, 3].map((i) => ({ leaderIndex: i, members: [i, i + 3],
@@ -55,8 +55,9 @@ run('party_board', () => {
   const w = world();
   assert.deepStrictEqual(shown(w), [[1, 300003, 1200], [2, 300002, 800]], 'without a party');
   w.call('/party/create');
+  w.player.week = 800; // and the 10, 40 and 70 of the first three companions
   for (const path of Object.keys(PARTY_KEYS)) assert.deepStrictEqual(shown(w, path), [[1, 300003, 1200], [2, 1, 920], [3, 300002, 800]]);
-  w.player.week = 280;
+  w.player.week = 1080;
   assert.deepStrictEqual(shown(w), [[1, 1, 1200], [2, 300003, 1200], [3, 300002, 800]], 'a tie is yours');
   const alone = world(false);
   assert.deepStrictEqual(shown(alone), []);
@@ -68,9 +69,8 @@ run('own_party_has_members', () => {
   const { call } = world();
   assert.strictEqual(call('/party/create').firstReward, 1);
   const { party, partyUserList } = call('/party/member/list');
-  assert.strictEqual(partyUserList.length, 9);
-  assert.strictEqual(partyUserList[0].supportUserId, 1);
-  assert.strictEqual(party.memberCount, 9);
+  assert.deepStrictEqual(partyUserList.map((m) => m.supportUserId), [1, 200001, 200004, 200007]);
+  assert.strictEqual(party.memberCount, 4);
   assert.strictEqual(party.leaderUserId, 1);
 });
 run('without_bot_deps', () => {
@@ -136,8 +136,8 @@ run('existing_party_keeps_weekly_progress', () => {
   const { call, deps, player, presents } = world();
   player.party = { name: 'Original', createDate: 123 };
   deps.onPartyChange = () => assert.fail('existing membership must not restart weekly counters');
-  assert.strictEqual(call('/party/login').party.memberCount, 9);
-  assert.strictEqual(call('/party/member/list').partyUserList.length, 9);
+  assert.strictEqual(call('/party/login').party.memberCount, 4);
+  assert.strictEqual(call('/party/member/list').partyUserList.length, 4);
   assert.deepStrictEqual(presents, []);
 });
 run('refused_application_preserves_own_party', () => {

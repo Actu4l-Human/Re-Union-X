@@ -125,7 +125,7 @@ run('party_integration', () => {
   assert.ok(members.some((m) => m.supportUserId === t.botReply('Hi', 2).userId));
   assert.strictEqual(request('/ranking/lux').luxRanking.rankingDatas[12].userData.user.userId, 1);
   request('/party/leave');
-  assert.strictEqual(request('/party/create', { name: 'Mine' }).party.memberCount, 9);
+  assert.strictEqual(request('/party/create', { name: 'Mine' }).party.memberCount, 4);
   assert.strictEqual(t.player.chat.messages.at(-1).userId, 200001);
 });
 run('companions_gain_lux_on_their_own', () => {
@@ -198,8 +198,9 @@ run('a_battle_over_the_end_of_a_week_counts_in_the_new_one', () => {
 });
 run('companions_move_on_in_the_story', () => {
   const quests = () => request('/party/member/list').partyUserList.filter((m) => t.botById(m.supportUserId)).map((m) => m.lastStageId);
-  const real = Date.now, at = (...utc) => { Date.now = () => Date.UTC(...utc); return quests(); };
+  const real = Date.now, had = t.player.party, at = (...utc) => { Date.now = () => Date.UTC(...utc); return quests(); };
   try {
+    t.player.party = { host: 3, members: [3, 6, 9, 12, 15, 18, 21, 24] };
     t.player.lux = 1000000;
     t.player.bots = { seed: 42 };
     const before = at(2026, 9, 7, 9), after = at(2026, 9, 14, 9);
@@ -209,7 +210,7 @@ run('companions_move_on_in_the_story', () => {
     t.player.lux = 3e16;
     t.player.bots = { seed: 42 };
     assert.deepStrictEqual(new Set(quests()), new Set([979]), 'the story ends at Quest 979');
-  } finally { Date.now = real; }
+  } finally { Date.now = real; t.player.party = had; }
 });
 run('parties_compete_by_the_lux_of_the_week', () => {
   const board = () => request('/ranking/party').partyRanking.rankingDatas, ids = () => board().map((row) => row.party.partyId).sort();
@@ -228,7 +229,8 @@ run('parties_compete_by_the_lux_of_the_week', () => {
     assert.deepStrictEqual(Object.keys(rows.find((row) => row !== mine).party).sort(), Object.keys(mine.party).sort());
     assert.strictEqual(mine.lux, memberSum());
     assert.ok(mine.lux > 5000 && rows.every((row, i) => row.rank === i + 1 && (!i || rows[i - 1].lux >= row.lux)));
-    assert.strictEqual(rows.reduce((sum, row) => sum + row.lux, 0), 5000 + t.botProfiles().reduce((sum, p) => sum + p.weekLux, 0), 'every companion counts for one party');
+    const inParty = t.botProfiles().filter((p) => ![10, 13, 16, 19, 22].includes(p.index)); // these five would be in the one the player leads
+    assert.strictEqual(rows.reduce((sum, row) => sum + row.lux, 0), 5000 + inParty.reduce((sum, p) => sum + p.weekLux, 0), 'nobody counts for two parties');
     request('/party/leave');
     assert.deepStrictEqual(ids(), [300001, 300002, 300003]);
     request('/party/application/160310', { partyId: 300003 });
@@ -380,7 +382,7 @@ const chatting = (fn) => () => {
   try {
     at(5);
     Object.assign(t.player, { lux: 1000000, bots: { seed: 42 } });
-    delete t.player.chat;
+    for (const k of ['chat', 'partyOffer']) delete t.player[k];
     request('/party/application/160310', { partyId: 300003 });
     assert.deepStrictEqual(written(), [[200003, 'Welcome to the party!']]);
     fn(at);
@@ -492,6 +494,66 @@ run('messages_of_a_party_you_left_are_hidden', chatting(() => {
   request('/party/leave');
   request('/party/application/160310', { partyId: 300003 });
   assert.deepStrictEqual(written().slice(0, 3), here, 'they are back when you are');
+}));
+run('recruiting_from_another_party', chatting((at) => {
+  const board = () => new Map(request('/ranking/party').partyRanking.rankingDatas.map(({ party, lux }) => [party.partyId, { lux, members: party.memberCount }]));
+  const bot = (index) => t.botProfiles().find((p) => p.index === index), { unionId, name } = bot(5), had = t.player.unionId;
+  const profile = (userId) => { const { party, userData: { userDetail } } = call(t.respondUserProfile, { userId }); return [userDetail.partyId, party.partyId, userDetail.unionId]; };
+  /** invites them and returns who has joined half an hour later */
+  const invite = () => {
+    const now = Date.now();
+    assert.strictEqual(http('/party/invite/offer/170119', { userId: 200005, message: 'Join us!' }).failedStatus, 0);
+    Date.now = () => now + 31 * 60000;
+    return http('/party/notice').newcomerUsers.map((u) => u.userId);
+  };
+  t.player.unionId = 1 + unionId % 5;
+  request('/party/leave');
+  http('/party/create', { name: 'Mine', message: '', playStyle: 1, agreeType: 1 });
+  at(8);
+  const before = board();
+  assert.ok(before.get(300002).lux > before.get(1).lux);
+  assert.deepStrictEqual(invite(), []);
+  assert.ok(written().at(-1)[1].startsWith(`${name} said no`), written().at(-1)[1]);
+  assert.deepStrictEqual(profile(200005), [300002, 300002, unionId]);
+  t.player.weeklyLux = { period: t.weekIndex(Date.now()), lux: 1e12 }; // now the player's party is ahead of theirs
+  assert.deepStrictEqual(invite(), [200005]);
+  assert.strictEqual(written().at(-1)[0], 200005);
+  const { weekLux } = bot(5), after = board();
+  assert.deepStrictEqual([after.get(300002), after.get(1)],
+    [{ lux: before.get(300002).lux - weekLux, members: 7 }, { lux: before.get(1).lux + 1e12 + weekLux, members: 5 }]);
+  assert.deepStrictEqual([profile(200005), profile(1)], [[1, 1, t.player.unionId], [1, 1, t.player.unionId]], 'the client compares the Unions of the leader and the member');
+  assert.deepStrictEqual(profile(200010), [0, 0, bot(10).unionId], 'somebody without a party');
+  http('/party/member/expel', { expelId: 200005 });
+  assert.deepStrictEqual([profile(200005), board().get(300002)], [[300002, 300002, unionId], before.get(300002)], 'back where they were');
+  t.player.unionId = had;
+}));
+run('last_weeks_place_is_that_of_the_party_you_lead', chatting((at) => {
+  const board = () => request('/ranking/party/own').partyRankingOwn;
+  request('/party/leave');
+  http('/party/create', { name: 'Mine', message: '', playStyle: 1, agreeType: 1 });
+  at(11);
+  t.player.party.members = [1];
+  const { rankingDatas: [best, , { party, lux }] } = board();
+  assert.strictEqual(party.partyId, 1);
+  t.player.weeklyLux = { period: t.weekIndex(Date.now()), lux: best.lux - lux - 1 }; // just behind the best, but ahead of it with others
+  assert.strictEqual(board().rankingDatas[1].party.partyId, 1);
+  at(12);
+  assert.strictEqual(board().lastRank, 2);
+}));
+run('a_new_day_brings_requests_or_an_invitation', chatting((at) => {
+  at(6);
+  assert.strictEqual(http('/party/notice').hasNewOffer, 1);
+  const { partyOffers: [offer], partyList: [{ party }] } = http('/party/offer/list');
+  assert.deepStrictEqual([offer.partyId, party.partyId], [300002, 300002], 'the player is in the other one');
+  request('/party/leave');
+  assert.strictEqual(http('/party/offer/agree/170119', { partyOfferId: offer.partyOfferId }).party.partyId, 300002);
+  assert.deepStrictEqual(written(), [[200002, 'Welcome to the party!']]);
+  request('/party/leave');
+  http('/party/create', { name: 'Mine', message: '', playStyle: 1, agreeType: 2 });
+  for (let day = 7; day <= 26; day++) { at(day); unread(); }
+  assert.strictEqual(http('/party/applicant/list').partyApplicants.length, 3);
+  t.player.serverOptions = { party: 0 };
+  assert.deepStrictEqual([http('/party/notice').hasNewApplicant, http('/party/applicant/list').partyApplicants, call(t.respondUserProfile, { userId: 200005 }).party.partyId], [0, [], 0]);
 }));
 run('the_party_chat_can_be_switched_off', chatting((at) => {
   t.player.serverOptions = { chat: 0 };

@@ -818,8 +818,9 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   0.75 to 1.25 for each companion, Quest 979 at most.
 - **Party tab of the Rankings** (137/138/184): a row is `{party, lux, rank}` with the `party` of 83. The companions form three parties
   (`bots.PARTIES`: every third one, led by the first three), and the player's party takes the place of one of them: the one that was
-  joined, or the first for a party the player created. They compete by the Lux their members gained since Monday, which is what their
-  bubbles show as «Weekly Lux». `partyPlace` is the place of the player's party when the last week ended. Emblem, title and time left
+  joined, or the first for a party the player created. That one can take members from all three, and who of the first is not in it has no
+  party (`bots.partyOf`). They compete by the Lux their members gained since Monday, which is what their bubbles show as «Weekly Lux».
+  `partyPlace` is the place of the player's party when the last week ended. Emblem, title and time left
   stay empty («Text Label») until `POST /ranking/reward/check` {type 2} names an open ranking in `openRankingIds`. The client looks that
   number up in the `ranking` table and shows the row's `endDatetime`, and it does not check that the row exists: without it the tab
   crashes. So the served table always ends with row 2, for the week of the session. Tried on the emulator on 26 December 2026.
@@ -852,6 +853,7 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   days, so the same companion writes about who passed whom once a week at most. `answer` looks for a topic in the player's message
   (`TOPICS`, the first match counts) and for a name. To add one, add a row to `TOPICS`, or a kind to `MOMENTS` and a `tellParty(kind, users)`
   where it happens. A message has 40 characters at most, and `test-party-chat.js` checks that all of them fit.
+  Only `refused` has no limit of one a day, because it answers an invitation of the player.
 - **When the client looks for messages**: `GET /chatsvc/user` every 60 seconds, every 15 with the chat open. A `chatUnreadCount` above 0
   puts a red mark on the Chat button, and the open chat loads the new messages. Tried on the emulator on 26 December 2026. The client takes
   a sender's name and picture from the party list and shows «Failed to retrieve data.» for anybody else, so messages of companions who are
@@ -903,7 +905,8 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   - Manage = served scene `PartyTop_JoinManagement_Scene_ver150`, which cites `PartyTop_JoinManagement_Right.json` missing
     in WW (crash): imported from JP (`jp_coco_layouts.txt`). Tabs: 91 `/party/applicant/list`
     {partyApplicants, partyUserList}, 100 `/party/invite/list` {partyOffers, partyUserList}, 102 `/party/offer/list`
-    {partyOffers, partyList}; 89 `/party/application/list` {partyApplicants, partyList}: all empty.
+    {partyOffers, partyList}; 89 `/party/application/list` {partyApplicants, partyList}, always empty, because a request of the
+    player is answered at once. Who is in the other lists: [Recruiting](#recruiting).
   - Rankings = party rankings 137/138/184 (above); Search = 87 `/party/search/active`.
   - «Receive 100 Jewels for joining your first party!» (text of PartyTop_Initial): at the first create `firstReward` 1,
     `flagFirstReward` 1 from then on (`player.partyFirstRewardDone`) and gift «First Party Bonus» Jewel x100 in the Presents
@@ -945,3 +948,32 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
     Same row: position number `img/colosseum/Colosseum_Rank_Num1..10.png` and the balloons
     `img/ranking/Rank_Balloon*` (`Ranking_IconPanel_ver131`), missing from the WW resources:
     from JP (`Rank_Balloon1_01` = copy of `1_02`, missing in JP too).
+
+<a id="recruiting"></a>
+## Recruiting for a party
+
+`party-recruit.js` has the rules, and its header says what the save keeps. `routes-party-ranking.js` answers the client (actions 81 and 91 to
+104). All of it was tried on the emulator on 27 December 2026.
+
+**The rules.** A party of the player starts with three companions, and another one asks to join at once. After that somebody asks about every
+other day of the game, until three requests wait. An invitation is answered after 5 to 30 minutes. A companion without a party always comes. A
+member of another party comes only while the player's party has gained at least as much Lux in the week. The leaders of the other two parties
+never leave theirs. A player who leads no party gets an invitation once a week, and it is open for 72 hours.
+
+**What the client does with the answers:**
+
+- `PUT /party/notice` (81) goes out at the home and on the party screen. `hasNewApplicant` and `hasNewOffer` put the buttons Requests and
+  Invitations on the home screen, and the party screen opens a window for each. Every entry of `newcomerUsers` (`userName`, `userId`,
+  `joinDate`, `message`) is a window of its own, so the server tells each of them once, and three at a time.
+- A request or an invitation has `userId`, `partyId`, `message`, `status`, two dates and its number (`partyApplicantId` or `partyOfferId`).
+  `status` is 0 open, 1 accepted, 2 declined. The client looks up the person in `partyUserList` and the party in `partyList`.
+- `agreeType`, «Approval» in the party settings, is 1 Decline, 2 Manual and 3 Auto.
+- `GET /party/invite/search` (98) sends `level`: 0 for everybody, 1 for LV 1 to 50, 2 for 51 to 100, and so on up to 7 for everything above 300.
+  The server ignores the other filter, `earnLuxRank`. The ID search uses `GET /user/profile`.
+- A member's window offers «Change Leaders», «Promote» and «Remove» only when `userDetail.unionId` is the leader's own, because a party had one
+  Union in the original. So `/user/profile` gives a member of the player's party the Union of the player. The client reads `party` there only
+  with a `userDetail.partyId` other than 0.
+- `failedStatus` other than 0 opens «You cannot join this party.»: 1 marks the line about the Union, 2 the one about 30 members. No number from
+  1 to 8 marks «You are already in a party.». After an accepted invitation (103) the screen of a player who is in a party shows nothing at all.
+- An answer with HTTP 400 and `ret.error` shows that text in a window, and the game goes on. The server uses it for everything that cannot be
+  done: handing over the leadership, an entry that is no longer open, an invitation accepted by a member of a party.

@@ -42,7 +42,7 @@ const SECTIONS = [
   ]],
   ['others', 'avatar', 'Parties and rankings', [
     { id: 'party', choices: SWITCH, def: 1, name: 'Parties', when: 'Open Party again to see it.',
-      text: 'Two parties you can join, and members for your own party.' },
+      text: 'Two parties you can join, and companions who join yours.' },
     { id: 'chat', choices: SWITCH, def: 1, name: 'Party chat', when: 'It counts from the next message.',
       text: 'The members of your party answer you, and tell what they do and what you did together.' },
     { id: 'ranking', choices: SWITCH, def: 1, name: 'Rankings', when: 'Open the Rankings again to see it.',

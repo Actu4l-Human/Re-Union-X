@@ -93,14 +93,21 @@ function luxAt(level, need) {
   return full < need.length ? Math.round(need[full - 1] + (level - full) * (need[full] - need[full - 1])) : need[need.length - 1];
 }
 
-// The companions form three parties, each named after the one who leads it: 1 to 3 in the roster
+// The companions form three parties, each named after the one who leads it: 1 to 3 in the roster. A party that the player leads takes the
+// place of the first one. Its companions (crew) can come from all three (party-recruit.js), and the rest of the first one has no party then
 const PARTIES = [1, 2, 3];
+/** the party of a companion, 0: none; crew: the companions in the party that the player leads, undefined when the player leads none */
+function partyOf(index, crew) {
+  const party = 1 + (index - 1) % PARTIES.length;
+  if (!crew) return party;
+  return crew.includes(index) ? 1 : party === 1 ? 0 : party;
+}
 /** the Lux the companions of a party have gained since the week began */
-const partyLux = ({ lux, from }, party) => lux.reduce((sum, had, k) => ((k + 1 - party) % PARTIES.length ? sum : sum + had - from[k]), 0);
+const partyLux = ({ lux, from }, party, crew) => lux.reduce((sum, had, k) => (partyOf(k + 1, crew) === party ? sum + had - from[k] : sum), 0);
 /** the place of the player's party among them; the player has gained `gained` that week, and wins a tie */
-function partyPlace(state, party, gained) {
-  const own = partyLux(state, party) + gained;
-  return 1 + PARTIES.filter((other) => other !== party && partyLux(state, other) > own).length;
+function partyPlace(state, party, gained, crew) {
+  const own = partyLux(state, party, crew) + gained;
+  return 1 + PARTIES.filter((other) => other !== party && partyLux(state, other, crew) > own).length;
 }
 
 const WEEK = 7; // days, from Monday to Monday; also the most that counts after a break
@@ -111,17 +118,18 @@ const chance = (seed, n) => mulberry32((seed + n * 2654435761) >>> 0)(); // 0 to
  *  the order of the roster), week and from (their Lux when that week began), place and partyPlace (of the player and of the player's party
  *  when the last week ended, none in their first week) and last, the Lux gained in the last week that the player was there for and that is over:
  *  { week, lux (of each), own (the player's), union (the player's unionId) }. player(): lux, need, pace (the levels gained on an average day),
- *  party (which of PARTIES the player is in), union and gained(week), the player's Lux of a week. Returns false when `today` is counted already */
+ *  party (which of PARTIES the player is in), crew (partyOf), union and gained(week), the player's Lux of a week. Returns false when `today` is
+ *  counted already */
 function advance(state, today, player) {
   if (today <= state.day && today > state.day - WEEK) return false; // a clock further back than that had been wrong before: start from there
-  const { lux, need, pace, party, union, gained } = player(), list = roster(state.seed), mine = levelAt(lux, need), played = state.week;
+  const { lux, need, pace, party, crew, union, gained } = player(), list = roster(state.seed), mine = levelAt(lux, need), played = state.week;
   const open = (day) => {
     const week = Math.floor(day / WEEK);
     if (state.week === week) return;
     if (state.from) {
       const own = gained(state.week);
       state.place = 1 + state.lux.filter((theirs) => theirs > lux).length;
-      state.partyPlace = party ? partyPlace(state, party, own) : 0;
+      state.partyPlace = party ? partyPlace(state, party, own, crew) : 0;
       if (week === played + 1) state.last = { week: played, lux: state.lux.map((has, k) => has - state.from[k]), own, union };
     }
     Object.assign(state, { week, from: state.lux });
@@ -155,4 +163,4 @@ const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux,
 const levelOf = (quest) => quest / QUESTS;
 
 module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, UNIONS, SURFACES, PARTIES,
-  on, isBot, roster, build, element, raidUser, partyLux, partyPlace, advance, questAt, levelOf, daily };
+  on, isBot, roster, build, element, raidUser, partyOf, partyLux, partyPlace, advance, questAt, levelOf, daily };

@@ -28,6 +28,8 @@
 // carica il layout PartyTopScene_ver131.json, assente da ogni risorsa WW:
 // layout originali JP in recon/tools/jp_coco_layouts.txt.
 //
+// Recruiting (81, 91 to 104): party-recruit.js has the rules, docs/notes/server.md#recruiting what the client does with the answers.
+//
 // The client looks up the leader in partyUserList. Chain:
 // 83 /party, 86 /party/member/list, 81 /party/notice, 84 /party/detail (solo con partyId), 82 /party/login.
 // - 79 POST /party/create {name, message, playStyle, agreeType}: userParty, party, firstReward int.
@@ -38,6 +40,7 @@
 // - 80 POST /party/update e 85 POST /party/leave: solo userParty.
 
 const { BOT_BASE, BOT_PARTY_BASE } = require('./bots');
+const recruit = require('./party-recruit');
 
 const LUX_KEYS = {
   '/ranking/weekly/user': 'luxRankingWeekly', '/ranking/monthly/user': 'luxRankingMonthly',
@@ -52,11 +55,20 @@ const PARTY_KEYS = {
 
 const PARTY_RANKING = 2; // the type of the Party tab in /ranking/reward/check, and the number and category of its row
 
+// the requests of recruiting -> whether only the leader of a party can make them
+const RECRUIT = {
+  '/party/notice': false, '/party/applicant/list': false, '/party/invite/search': false, '/party/invite/list': false,
+  '/party/offer/list': false, '/party/offer/agree/170119': false, '/party/offer/reject': false,
+  '/party/applicant/agree': true, '/party/applicant/reject': true, '/party/invite/offer/170119': true, '/party/invite/cancel': true,
+  '/party/leader/change': true, '/party/admin/appoint': true, '/party/admin/dismiss': true, '/party/member/expel': true,
+};
+
 function routePartyRanking(p) {
   if (p === '/party/login') return 'partylogin';
   if (p === '/party/create') return 'partycreate';
   if (p === '/party/application/160310') return 'partyapply';
-  if (PARTY_EMPTY_LISTS[p]) return 'partyemptylist';
+  if (p === '/party/application/list') return 'partyemptylist';
+  if (p in RECRUIT) return 'partyrecruit';
   if (p === '/party/update') return 'partyupdate';
   if (p === '/party/leave') return 'partyleave';
   if (p === '/party') return 'party';
@@ -78,44 +90,171 @@ function term({ realNow, serverTimeAt, clock }, monthly) {
 
 const PARTY_ID = 1;
 const FIRST_PARTY_JEWELS = 100;
-// Elenchi del party sempre vuoti (un solo giocatore sul server; schemi del 15-10):
-// 89 91 98 con la chiave partyUserList (stringa), 100 102
-const PARTY_EMPTY_LISTS = {
-  '/party/application/list': { partyApplicants: [], partyList: [] },
-  '/party/applicant/list': { partyApplicants: [], partyUserList: [] },
-  '/party/invite/search': { partyUserList: [] },
-  '/party/invite/list': { partyOffers: [], partyUserList: [] },
-  '/party/offer/list': { partyOffers: [], partyList: [] },
-};
+
+/** The party of the player as the client takes it: userParty, party (undefined without one) and partyId, the elements of its companions (members)
+ *  and which of them leads it (host, undefined when the player does) */
+function partyNow({ player, botMembers, outTime, serverTime, chatUrl }) {
+  const now = serverTime(), pt = player.party, flagFirstReward = player.partyFirstRewardDone ? 1 : 0;
+  if (!pt) return { partyId: 0, members: [], userParty: { userId: 1, partyId: 0, isJoin: 0, isLeader: 0, isAdmin: 0, flagFirstReward, joinDate: now } };
+  const members = Array.isArray(pt.members) && botMembers ? botMembers(pt.members, now, pt.host ? BOT_PARTY_BASE + pt.host : PARTY_ID) : [];
+  const host = pt.host && members.find((m) => m.supportUserId === BOT_BASE + pt.host);
+  const partyId = host ? BOT_PARTY_BASE + pt.host : PARTY_ID, since = outTime(pt.createDate);
+  return {
+    partyId, members, host,
+    userParty: { userId: 1, partyId, isJoin: 1, isLeader: host ? 0 : 1, isAdmin: 0, flagFirstReward, joinDate: since },
+    party: {
+      partyId, unionId: host ? host.unionId : player.unionId || 0, rank: host ? 3 : 1, name: pt.name, playStyle: pt.playStyle,
+      agreeType: pt.agreeType, message: pt.message, memberCount: 1 + members.length, leaderUserId: host ? host.supportUserId : 1,
+      adminUserIds: (pt.admins || []).map((index) => BOT_BASE + index), leaderAppointDate: since, newcomerDate: since, chatId: 1, chatEndpointUrl: chatUrl || '',
+    },
+  };
+}
+
+/** the reward of the player's first party ever: 1 when it is paid now */
+function firstJoin({ player, addPresent }) {
+  if (player.partyFirstRewardDone) return 0;
+  player.partyFirstRewardDone = 1;
+  addPresent(2, 0, FIRST_PARTY_JEWELS, 'First Party Bonus');
+  return 1;
+}
+/** the player joins a party of companions, one of deps.botParties */
+function joinParty(deps, { party: { name, message }, members, leaderIndex }) {
+  deps.player.party = { name, message, playStyle: 0, agreeType: 0, createDate: deps.realNow(), members, host: leaderIndex };
+  deps.onPartyChange?.();
+  const firstReward = firstJoin(deps);
+  deps.savePlayer();
+  deps.greet?.();
+  return firstReward;
+}
+function leaveParty(deps) {
+  console.log(`  [party] sciolto «${deps.player.party.name}»`);
+  deps.weeklyLux(); // a week that is over ends first, with the place of this party
+  delete deps.player.party;
+  deps.onPartyChange?.(); // I-365: leaving drops the Weekly party total
+  deps.savePlayer();
+}
+
+const NEWS = 3; // new members that the game announces at a time: each gets a window of its own
+const LEVELS = 50; // the steps of the level filter: 1 is up to LV 50, 7 everything above LV 300
+// Why something cannot be done. The client shows the text in its error window and goes on
+const LEADER_ONLY = 'Only the leader of a party can do this.';
+const TOO_LATE = 'This is no longer open.\nPlease open the page again.';
+const NOT_FREE = 'This player cannot join your party.';
+const IN_PARTY = 'Please leave your party first.\nThis invitation stays open.'; // failedStatus has no number for it: 1 is another Union, 2 a full party
+const NO_MEMBER = 'This player is not in your party.';
+const STAY = 'Your members want you\nto lead this party.';
+
+/** the answer to a request of recruiting, or the text why it cannot be done */
+function recruiting(deps, p, body) {
+  const { player, recruit: world, outTime } = deps, now = deps.serverTime();
+  const own = world && recruit.leads(player) ? player.party : null; // the party that the player leads
+  if (RECRUIT[p] && !own) return LEADER_ONLY;
+  const { asking, invited } = own || { asking: [], invited: [] };
+  const indexOf = (userId) => Number(userId) - BOT_BASE;
+  const people = (list) => list.flatMap(({ index }) => deps.botMembers([index], now, 0));
+  const current = () => { const { userParty, party } = partyNow(deps); return { userParty, party }; };
+  const saved = (answer) => { deps.savePlayer(); return answer; };
+  const see = (list) => {
+    const fresh = list.filter((x) => !x.seen);
+    for (const x of fresh) x.seen = 1;
+    if (fresh.length) deps.savePlayer();
+  };
+  // status: 0 open, 1 accepted, 2 declined or cancelled
+  const applicant = ({ index, at }, status = 0) => ({ userId: BOT_BASE + index, partyId: PARTY_ID, message: recruit.words('asking', index), status,
+    applicationDate: outTime(at), agreeDate: outTime(at), partyApplicantId: BOT_BASE + index });
+  const offer = (userId, partyId, message, at, partyOfferId, status = 0) => ({ userId, partyId, message, status, offerDate: outTime(at), agreeDate: outTime(at), partyOfferId });
+  const sent = ({ index, at, message }, status) => offer(BOT_BASE + index, PARTY_ID, message, at, BOT_BASE + index, status);
+
+  const open = world && recruit.offerTo(world), from = open && deps.botParties(now).find((x) => x.leaderIndex === open.lead);
+  const received = (status) => offer(1, from.party.partyId, recruit.words('offer', open.lead), open.at, from.party.partyId, status);
+
+  switch (p) {
+    case '/party/notice': {
+      const joined = own ? own.joined.splice(0, NEWS) : [];
+      const answer = { hasNewOffer: from && !open.seen ? 1 : 0, isApply: 0, hasNewApplicant: asking.some((a) => !a.seen) ? 1 : 0, isNewLeader: 0,
+        newcomerUsers: joined.flatMap((index) => people([{ index }]).map(({ supportUserId, userName }) => (
+          { userName, userId: supportUserId, joinDate: now, message: recruit.words('joined', index) }))) };
+      return joined.length ? saved(answer) : answer;
+    }
+    case '/party/applicant/list':
+      see(asking);
+      return { partyApplicants: asking.map((a) => applicant(a)), partyUserList: people(asking) };
+    case '/party/applicant/agree':
+    case '/party/applicant/reject': {
+      const asked = asking.find(({ index }) => index === indexOf(body.partyApplicantId)), agreed = p === '/party/applicant/agree';
+      if (!asked) return TOO_LATE;
+      if (agreed) recruit.join(world, asked.index);
+      else recruit.sendAway(world, asked.index);
+      return saved({ ...current(), failedStatus: 0, firstReward: 0, partyApplicant: applicant(asked, agreed ? 1 : 2) });
+    }
+    case '/party/invite/search': {
+      const level = Number(body.level) || 0, found = own ? people(recruit.free(own).map((index) => ({ index }))) : [];
+      return { partyUserList: found.filter((m) => !level || Math.min(7, Math.ceil(m.level / LEVELS)) === level) };
+    }
+    case '/party/invite/offer/170119': {
+      const index = indexOf(body.userId);
+      if (asking.some((a) => a.index === index)) recruit.join(world, index); // both want it
+      else if (recruit.free(own).includes(index)) own.invited.push({ index, at: world.now, message: String(body.message || '') });
+      else return NOT_FREE;
+      return saved({ failedStatus: 0 });
+    }
+    case '/party/invite/list':
+      return { partyOffers: invited.map((i) => sent(i)), partyUserList: people(invited) };
+    case '/party/invite/cancel': {
+      const taken = invited.find(({ index }) => index === indexOf(body.partyOfferId));
+      if (!taken) return TOO_LATE;
+      own.invited = invited.filter((i) => i !== taken);
+      return saved({ partyOffer: sent(taken, 2) });
+    }
+    case '/party/offer/list':
+      if (from) see([open]);
+      return { partyOffers: from ? [received()] : [], partyList: from ? [{ party: from.party, partyLeader: from.partyLeader }] : [] };
+    case '/party/offer/agree/170119':
+    case '/party/offer/reject':
+      if (from?.party.partyId !== Number(body.partyOfferId)) return TOO_LATE;
+      if (player.party && p !== '/party/offer/reject') return IN_PARTY; // a member's screen would show nothing after an answer without an error
+      open.closed = 1;
+      if (p === '/party/offer/reject') return saved({ partyOffer: received(2) });
+      joinParty(deps, from);
+      return { ...current(), failedStatus: 0, partyOffer: received(1) };
+    case '/party/leader/change':
+      return STAY;
+    default: { // a member: promote, demote, remove
+      const index = indexOf(body.appointId ?? body.dismissId ?? body.expelId);
+      if (!own.members.includes(index)) return NO_MEMBER;
+      if (p === '/party/member/expel') recruit.sendAway(world, index);
+      else own.admins = [...own.admins.filter((i) => i !== index), ...(p === '/party/admin/appoint' ? [index] : [])];
+      return saved(current());
+    }
+  }
+}
 
 // deps: send, ret, serverTime, serverTimeAt, realNow, clock, player, userObject, userDetailData, userAvatarData, savePlayer,
-// selfElement(now, partyId), keyblade()
+// selfElement(now, partyId), keyblade(), recruit (the world of party-recruit.js, null without companions in parties)
 function respondPartyRanking(deps, res, kind, p, body) {
-  const { send, ret, serverTime, player } = deps;
-  if (kind === 'partyemptylist') return send(res, 200, { ret: ret(), ...PARTY_EMPTY_LISTS[p] });
+  const { send, ret, serverTime, player, recruit: world } = deps;
+  const settle = () => { if (world && recruit.leads(player) && recruit.settle(world)) deps.savePlayer(); };
+  settle();
+  if (kind === 'partyrecruit') {
+    const answer = recruiting(deps, p, body || {});
+    return typeof answer === 'string' ? send(res, 400, { ret: { ...ret(), error: answer } }) : send(res, 200, { ret: ret(), ...answer });
+  }
+  if (kind === 'partyemptylist') return send(res, 200, { ret: ret(), partyApplicants: [], partyList: [] }); // 89: a request of the player is answered at once
   const now = serverTime();
   if (kind === 'partysearch') {
     const partyList = player.party || !deps.botParties ? [] : deps.botParties(now).map(({ party, partyLeader }) => ({ party, partyLeader }));
     return send(res, 200, { ret: ret(), partyList });
   }
-  const noParty = () => ({ userId: 1, partyId: 0, isJoin: 0, isLeader: 0, isAdmin: 0, flagFirstReward: player.partyFirstRewardDone ? 1 : 0, joinDate: now });
-  const firstJoin = () => {
-    if (player.partyFirstRewardDone) return 0;
-    player.partyFirstRewardDone = 1;
-    deps.addPresent(2, 0, FIRST_PARTY_JEWELS, 'First Party Bonus');
-    return 1;
-  };
   let firstReward = 0;
   if (kind === 'partycreate') {
     player.party = {
       name: String(body?.name || `${player.name}'s Party`), message: String(body?.message || ''),
       playStyle: Number(body?.playStyle) || 0, agreeType: Number(body?.agreeType) || 0, createDate: deps.realNow(),
-      members: deps.recruits ? deps.recruits() : [],
     };
     deps.onPartyChange?.(); // I-365: the Weekly party total starts from the creation
-    firstReward = firstJoin();
+    firstReward = firstJoin(deps);
+    settle(); // the first companions
     deps.savePlayer();
-    deps.greet?.();
     console.log(`  [party] creato «${player.party.name}» (playStyle ${player.party.playStyle}, agreeType ${player.party.agreeType})` +
       (firstReward ? `, primo party: ${FIRST_PARTY_JEWELS} jewel nei Presents` : ''));
   }
@@ -124,48 +263,17 @@ function respondPartyRanking(deps, res, kind, p, body) {
     const id = typeof body?.partyId === 'string' ? Number(body.partyId) : body?.partyId;
     if (Number.isSafeInteger(id) && id > 0) requestedId = id;
     const target = requestedId && !player.party && deps.botParties?.(now).find((x) => x.party.partyId === requestedId);
-    if (target) {
-      player.party = { name: target.party.name, message: target.party.message, playStyle: 0, agreeType: 0,
-        createDate: deps.realNow(), members: target.members, host: target.leaderIndex };
-      deps.onPartyChange?.();
-      firstReward = firstJoin();
-      deps.savePlayer();
-      deps.greet?.();
-    }
+    if (target) firstReward = joinParty(deps, target);
   }
-  if (kind === 'partyleave' && player.party) {
-    console.log(`  [party] sciolto «${player.party.name}»`);
-    deps.weeklyLux(); // a week that is over ends first, with the place of this party
-    delete player.party;
-    deps.onPartyChange?.(); // I-365: leaving drops the Weekly party total
-    deps.savePlayer();
-  }
+  if (kind === 'partyleave' && player.party) leaveParty(deps);
   const pt = player.party;
-  if (pt && !pt.host && !pt.members?.length && kind !== 'partycreate' && kind !== 'partyapply') {
-    const recruits = deps.recruits?.();
-    if (recruits?.length) {
-      pt.members = recruits;
-      deps.savePlayer();
-      deps.greet?.();
-    }
-  }
-  const members = Array.isArray(pt?.members) && deps.botMembers ? deps.botMembers(pt.members, now, pt.host ? BOT_PARTY_BASE + pt.host : PARTY_ID) : [];
-  const host = pt?.host && members.find((m) => m.supportUserId === BOT_BASE + pt.host);
-  const partyId = !pt ? 0 : host ? BOT_PARTY_BASE + pt.host : PARTY_ID;
-  if (kind === 'partyupdate' && pt && !host) {
+  if (kind === 'partyupdate' && pt && !partyNow(deps).host) {
     for (const k of ['name', 'message']) if (typeof body?.[k] === 'string') pt[k] = body[k];
     for (const k of ['playStyle', 'agreeType']) if (body && k in body) pt[k] = Number(body[k]) || 0;
     deps.savePlayer();
     console.log(`  [party] modificato: ${JSON.stringify(pt)}`);
   }
-  const userParty = pt
-    ? { userId: 1, partyId, isJoin: 1, isLeader: host ? 0 : 1, isAdmin: 0, flagFirstReward: player.partyFirstRewardDone ? 1 : 0, joinDate: deps.outTime(pt.createDate) }
-    : noParty();
-  const party = pt && {
-    partyId, unionId: host ? host.unionId : player.unionId || 0, rank: host ? 3 : 1, name: pt.name, playStyle: pt.playStyle,
-    agreeType: pt.agreeType, message: pt.message, memberCount: 1 + members.length, leaderUserId: host ? host.supportUserId : 1, adminUserIds: [],
-    leaderAppointDate: deps.outTime(pt.createDate), newcomerDate: deps.outTime(pt.createDate), chatId: 1, chatEndpointUrl: deps.chatUrl || '',
-  };
+  const { userParty, party, partyId, members, host } = partyNow(deps);
   const withParty = (o) => (pt ? { ret: ret(), userParty, party, ...o } : { ret: ret(), userParty, ...o });
   if (kind === 'partycreate') return send(res, 200, withParty({ firstReward }));
   if (kind === 'partyapply') {
@@ -217,4 +325,4 @@ function respondPartyRanking(deps, res, kind, p, body) {
   return send(res, 200, { ret: ret(), [PARTY_KEYS[p]]: { ...base, rankingDatas, lastRank: rivals.length ? deps.lastPartyRank() : 0 } });
 }
 
-module.exports = { routePartyRanking, respondPartyRanking, LUX_KEYS, PARTY_KEYS, PARTY_RANKING };
+module.exports = { routePartyRanking, respondPartyRanking, partyNow, LUX_KEYS, PARTY_KEYS, PARTY_RANKING };

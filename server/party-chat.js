@@ -78,12 +78,15 @@ const MOMENTS = {
   hosted: () => ['We beat my raid boss! Thank you!', 'My raid boss is gone. Thanks to you!'],
   cross: () => ['That was a good Union Cross run!', 'Union Cross with you is fun!'],
   door: ({ joins }) => [joins ? 'Tap Begin Now and I will come with you!' : 'The party room is stuck. Tap Begin Now!'],
+  joined: () => ['Hello! I am new here.', 'Hi everyone! Thanks for having me.'],
+  refused: ({ names: [first, ...others] }) => [`${[first, ...(others.length > 1 ? [`${others.length} more`] : others)].join(' & ')} said no. We need Lux!`],
 };
-/** One of `users` (userId, damage, joins) writes about it: { userId, text }, or null when there is nothing new to say. Each kind once a day */
+/** One of `users` (userId, damage, joins, names: of the companions it is about) writes about it: { userId, text }, or null when there is
+ *  nothing new to say. Each kind once a day, but an answer to the player's invitations every time */
 function moment(kind, users, { day, told }) {
   const pick = dice(day), topic = ({ userId }) => `${kind}/${userId}`;
   const there = kind === 'passed' ? users.filter((u) => due(told, topic(u), day, RIVALRY)) : users;
-  if (!there.length || !due(told, kind, day, 1)) return null;
+  if (!there.length || (kind !== 'refused' && !due(told, kind, day, 1))) return null;
   const who = pick(there);
   told[kind] = day;
   if (kind === 'passed') told[topic(who)] = day;
@@ -136,4 +139,4 @@ function answer({ text, n, crew, ...facts }) {
   return { userId: who.userId, text: pick(about(who, { ...facts, said })) };
 }
 
-module.exports = { WELCOME, dayNews, moment, answer };
+module.exports = { WELCOME, dice, dayNews, moment, answer };

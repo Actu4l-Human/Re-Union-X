@@ -84,6 +84,14 @@ run('a_moment_is_worth_one_message_a_day', () => {
   assert.strictEqual(passed(-300, SECOND), SECOND, 'a clock that had been wrong');
 });
 
+run('who_turned_an_invitation_down_is_told_every_time', () => {
+  const told = {}, said = (...names) => moment('refused', [{ userId: SECOND, names }], { day: 1, told }).text;
+  assert.match(said('Jarek'), /^Jarek said no\./);
+  assert.match(said('Jarek'), /^Jarek said no\./);
+  assert.match(said('Jarek', 'Nyra'), /^Jarek & Nyra said no\./);
+  assert.match(said('Jarek', 'Nyra', 'Ulla'), /^Jarek & 2 more said no\./);
+});
+
 run('two_messages_at_most_the_most_important_first', () => {
   const news = night({ away: 9, place: 2, was: { lux: 990, level: 49 }, now: { lux: 1001, level: 51 } });
   assert.strictEqual(news.length, 2);
@@ -158,6 +166,8 @@ run('every_message_fits_the_chat', () => {
   }
   for (const kind of ['passed', 'help', 'host', 'hosted', 'cross', 'door']) for (const day of times(12)) see(moment(kind, [big], { day, told: {} }).text);
   see(moment('door', [{ ...big, joins: true }], { day: 1, told: {} }).text);
+  for (const day of times(12)) see(moment('joined', [big], { day, told: {} }).text);
+  for (const n of [1, 2, 14]) see(moment('refused', [{ ...big, names: times(n).map(() => big.name) }], { day: 1, told: {} }).text);
   const said = ['hi', 'thanks', 'bye', 'lux', 'story', 'party', 'raid', 'union cross', 'how are you', 'qwertz', 'ISTAMP:TALKS:10'];
   for (const text of said) for (const n of times(12)) for (const me of [ME, { name: 'W'.repeat(30), ...most, lux: 1e13 }]) {
     for (const more of [{}, { bossUp: true }, { host: LEADER }]) for (const joins of [true, false]) {
