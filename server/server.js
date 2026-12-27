@@ -41,6 +41,8 @@ const infoAlbum = require('./routes-info-album');
 const routesRaid = require('./routes-raid'); // raid routes (docs/notes/raid.md)
 const routesEvents = require('./routes-events'); // event quest routes (docs/notes/events.md)
 const darkSave = require('./dark-save'); // Save User Data: Dark Road responses (I-018)
+// I-495: the scene mark of this device (dark-scene.js), next to the resource state; not .json, so it is never taken for a save
+const darkScene = require('./dark-scene').darkScene({ file: path.join(process.env.KHUX_RESOURCE_STATE ? path.dirname(process.env.KHUX_RESOURCE_STATE) : path.join(__dirname, 'save'), 'dark_scene.state') });
 const darkRes = require('./dark-resource'); // Dark Road data download: resources and masters (I-327)
 const buffCap = require('./buff-cap'); // buff / debuff cap by Story (misc 312)
 const routesHsc = require('./routes-hsc'); // High Score Challenges (Events Part 8 Task 5)
@@ -6999,9 +7001,11 @@ function handler(scheme) {
       // (user 11-12); our in-game Notices, as the KHUX popup (informationPopup). The same call at the Dark home entry opens
       // the Notices popup by itself, as in the original (the crash after it on a fresh install was the missing misc table)
       if (dp === '/dark/system/information/list') return send(res, 200, { ret: ret(), ...infoAlbum.informationPopup(SESSION_BASE) });
+      player.dark = player.dark || {};
+      darkScene.before(req.method, dp, player.dark);
       const dark = darkSave.darkResponse(req.method, req.url, { ret, serverTime, userName: player.name,
-        dark: (player.dark = player.dark || {}), body: entry.bodyDecoded, save: savePlayer });
-      if (dark) return send(res, 200, dark);
+        dark: player.dark, body: entry.bodyDecoded, save: savePlayer });
+      if (dark) return send(res, 200, darkScene.after(req.method, dp, player.dark, dark));
       if (kind === 'status') return respondStatus(res);
       if (kind === 'login') return respondLogin(res);
       if (kind === 'coppa') return respondCoppa(res);
