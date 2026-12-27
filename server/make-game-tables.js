@@ -1088,7 +1088,7 @@ fs.writeFileSync(path.join(OUT, 'stamp.json'), JSON.stringify(require('./stamp-t
 // valore ogni 1%, peso uniforme (medal-guilt.js guiltProbRows; prima vuota)
 const guiltProb = guilt.guiltProbRows();
 fs.writeFileSync(path.join(OUT, 'guiltProb.json'), JSON.stringify(guiltProb));
-if (enemies) { require('./enemy-name-fix').applyEnemyNameFix(enemies); fs.writeFileSync(path.join(OUT, 'enemy.json'), JSON.stringify(enemies)); }
+if (enemies) { require('./enemy-name-fix').applyEnemyNameFix(enemies); require('./enemy-original-fix').enemyOriginalFix(enemies); fs.writeFileSync(path.join(OUT, 'enemy.json'), JSON.stringify(enemies)); }
 // Moogle Shop: moogleshop + shuffleskill 1-13 and the row windows (I-164, make-moogleshop.js); the patches below add the rest
 require('./make-moogleshop').main(OUT);
 // x3 [ex tres]: lsiGame (Classic Kingdom) + xtresMisc (I-391, make-xtres.js)

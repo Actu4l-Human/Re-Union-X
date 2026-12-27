@@ -1,0 +1,55 @@
+// Enemy rows whose top level value was a placeholder in the old table (I-507, 27-12). In 22 rows the DEF at the fifth level
+// (LV 999, 900 for the Keyblade Wielders) was the fourth value x 5 (36,750 for Possessors instead of 7,436; 2003 had the
+// value of 2002): above LV 300 the DEF climbed to several times the original one. Row 1023 (Behemoth) held the HP / STR / DEF of
+// the Keyblade Wielder row 2003. Values of the original table; original footage agrees (Possessors LV 999: the same area
+// attack takes 170,539 from it and about 151,000 from the other LV 999 enemies of its attribute, so its DEF is the lowest).
+// make-game-tables.js applies it before writing enemy.json; alone, idempotent, it fixes server/master_data in place:
+//   node server/enemy-original-fix.js [master folder]
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+// DEF at the fifth level -> rows
+const TOP_DEF = {
+  7436: [71, 10071, 160510071], // Possessors
+  9250: [113, 140, 184, 2001, 2002, 2003, 10140, 10184, 12001, 160510184], // Cloud, Hades, Enraged Elk, Hercules, Keyblade Wielder
+  9750: [73, 112, 169, 10073, 10112, 10113, 10169, 160510112, 160510169], // Master Ava, Cerberus, Playing Cards, Cloud
+};
+const ROWS = {
+  1023: { hp: [38000, 52000, 250000, 550000, 2040000], defense: [1000, 1200, 1400, 6250, 8063], attack: [1650, 2160, 3247, 11607, 19192] }, // Behemoth
+};
+
+// A sixth level (LV 9999) for the one row used above LV 999 («No Continues: Gem - 3/5», LV 1500); the other per-level
+// values keep the ones of LV 999
+const LV9999 = { 10071: { hp: 176256000, defense: 320004, attack: 11272650 } };
+const PER_LEVEL = ['exp', 'money', 'raidPoint', 'lux', 'score'];
+
+// -> ids of the rows changed
+function enemyOriginalFix(enemies) {
+  const top = new Map(Object.entries(TOP_DEF).flatMap(([def, ids]) => ids.map((id) => [id, Number(def)])));
+  const changed = [];
+  for (const e of enemies) {
+    const before = JSON.stringify(e);
+    if (top.has(e.enemyId)) e.defense[4] = top.get(e.enemyId);
+    for (const [k, v] of Object.entries(ROWS[e.enemyId] || {})) v.forEach((x, i) => { e[k][i] = x; });
+    const last = LV9999[e.enemyId];
+    if (last && e.validGrowth === 5) {
+      e.validGrowth = 6;
+      e.baseLv[5] = 9999;
+      Object.assign(e, Object.fromEntries(Object.entries(last).map(([k, v]) => [k, [...e[k].slice(0, 5), v]])));
+      for (const k of PER_LEVEL) if (e[k]) e[k][5] = e[k][4];
+    }
+    if (JSON.stringify(e) !== before) changed.push(e.enemyId);
+  }
+  return changed;
+}
+
+if (require.main === module) {
+  const file = path.join(process.argv[2] || path.join(__dirname, 'master_data'), 'enemy.json');
+  const enemies = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const n = enemyOriginalFix(enemies);
+  if (n.length) fs.writeFileSync(file, JSON.stringify(enemies));
+  console.log(`enemy-original-fix: ${n.length} rows${n.length ? ' (raise KHUX_REVISION)' : ''}`);
+}
+
+module.exports = { enemyOriginalFix, TOP_DEF, ROWS, LV9999 };
