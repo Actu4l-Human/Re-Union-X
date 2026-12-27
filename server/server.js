@@ -2629,9 +2629,10 @@ function selfPlayerElement(now, medal, partyId = 0) {
 // date or on a change to the player's Keyblades.
 var botMemo = null;
 const ownParty = () => (player.party ? player.party.host || 1 : 0); // which of bots.PARTIES the player is in
-function botState() {
+/** lets the companions' days pass; lux: what the player had in them, so without a battle that has just ended */
+function botState(lux = player.lux || 0) {
   const state = (player.bots ||= { seed: (realNow() & 0x7fffffff) || 1 }), before = { ...state }, own = player.weeklyLux;
-  if (bots.advance(state, clock.dayIndex(realNow()), () => ({ lux: player.lux || 0, need: luxLevels(), pace: options.valueOf(player.serverOptions, 'pace') / 100,
+  if (bots.advance(state, clock.dayIndex(realNow()), () => ({ lux, need: luxLevels(), pace: options.valueOf(player.serverOptions, 'pace') / 100,
     party: ownParty(), gained: (week) => (own?.period === week ? own.lux : 0) }))) {
     partyNews(before, state);
     savePlayer();
@@ -3352,7 +3353,8 @@ function skillExpOf(stageId, exp) {
 function addBattleLux(lux) {
   const luxBefore = player.lux, rankBefore = luxRankFor(luxBefore);
   const apBefore = apState().ap; // con la soglia del livello di prima
-  player.lux += lux; // before anybody writes: this battle can begin a new day, whose news compares Lux as well
+  player.lux += lux;
+  if (player.bots) botState(luxBefore); // a battle can begin a new day: its Lux counts in the news, but not in the week before
   tellParty('passed', chatCrew().filter((p) => p.lux > luxBefore && p.lux <= player.lux));
   if (luxRankFor(player.lux) > rankBefore) {
     player.ap = apBefore + maxAp();

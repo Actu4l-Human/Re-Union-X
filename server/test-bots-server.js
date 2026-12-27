@@ -180,6 +180,22 @@ run('the_board_shows_the_place_of_last_week', () => {
     assert.strictEqual(board().lastRank, 1, 'alone on the board, as in the official version');
   } finally { Date.now = real; delete t.player.serverOptions; }
 });
+run('a_battle_over_the_end_of_a_week_counts_in_the_new_one', () => {
+  const board = () => request('/ranking/lux').luxRanking;
+  const place = ({ rankingDatas }) => rankingDatas.find((row) => row.userData.user.userId === 1).rank;
+  const real = Date.now, had = t.player.party, party = { host: 3, members: [3, 6, 9] };
+  try {
+    for (const [what, now] of Object.entries({ 'in a party': { party }, 'without the chat': { party, serverOptions: { chat: 0 } }, 'without a party': {} })) {
+      Date.now = () => Date.UTC(2026, 9, 11, 9); // a Sunday
+      Object.assign(t.player, { lux: 3000000, bots: { seed: 42 }, party: undefined, serverOptions: {} }, now);
+      const sunday = place(board());
+      assert.ok(sunday > 1, `number ${sunday}`);
+      Date.now = () => Date.UTC(2026, 9, 12, 9);
+      t.addBattleLux(9000000000); // the first thing the server hears of on Monday
+      assert.deepStrictEqual([board().lastRank, place(board())], [sunday, 1], what);
+    }
+  } finally { Date.now = real; t.player.party = had; delete t.player.serverOptions; }
+});
 run('companions_move_on_in_the_story', () => {
   const quests = () => request('/party/member/list').partyUserList.filter((m) => t.botById(m.supportUserId)).map((m) => m.lastStageId);
   const real = Date.now, at = (...utc) => { Date.now = () => Date.UTC(...utc); return quests(); };
