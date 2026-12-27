@@ -352,6 +352,8 @@ const tests = {
     assert.strictEqual(entry(out, 'E-1').days, undefined);
     const daily = build([record('E-D', [quest(700060, 1, [501])], { evStage: [donorEv({ startTime: '2019-04-01 07:00:00', endTime: '2019-04-02 06:59:59' })] })]);
     assert.strictEqual(entry(daily, 'E-D').days, undefined);
+    // I-494: a window that ends before it starts (a wrong year) stops the run, it is not a short window
+    assert.throws(() => build([record('E-W', [quest(700061, 1, [501], { window: ['2017-01-19', '2016-01-26'] })])]), /E-W.*ends before it starts/);
   },
   // Event Catalog banner (Task 5): evStage catalogEvStage of the config, the Training Grounds quest of the Special Catalog, Details ->
   // /web/event/catalog, as the Raid Catalog banner; only when that stage row is in the master; never a record's id

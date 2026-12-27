@@ -1627,6 +1627,8 @@ function buildEvents(records0, config, master, ids, anchors = {}, maps = null, b
       const { row: donorRow, guess: rowGuess } = rowOfQuest(donorRows, q0);
       const item = { key, donorStageId: q.stageId, donorRow: donorRow ? donorRow.eventStageId : null, ...(rowGuess ? { rowGuess: true } : {}), stageId, name: q.displayName || q.name, ap: q.ap, level: q.level, window: q.window || null, served: false, status: NOT_SERVED,
         why: null, labels: qLabels, mapKey, mapStatus: gen ? 'generated' : (q.map || {}).status || null };
+      // I-494: a wrong year (EV-0124, 2017-01-19 .. 2016-01-26) made a week-long challenge open on one weekday only
+      if (q.window && utcMs(q.window[1]) < utcMs(q.window[0])) throw new Error(`events: ${rec.censusId} quest ${q.stageId ?? key}: the window ends before it starts (${q.window.join(' .. ')})`);
       if (q.window && isShort(q.window, config.shortWindowHours)) item.days = daysOf(q.window);
       if (q0.apPeriods !== undefined) item.apPeriods = apPeriodsOf(q0, `${rec.censusId} quest ${q0.stageId}`);
       if (unionOfStage.has(q0.stageId)) item.union = unionOfStage.get(q0.stageId);
