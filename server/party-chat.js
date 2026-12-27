@@ -77,8 +77,9 @@ const MOMENTS = {
   host: () => ['My raid boss is up. Can you help me?', 'I found a raid boss! Come and help!'],
   hosted: () => ['We beat my raid boss! Thank you!', 'My raid boss is gone. Thanks to you!'],
   cross: () => ['That was a good Union Cross run!', 'Union Cross with you is fun!'],
+  door: ({ joins }) => [joins ? 'Tap Begin Now and I will come with you!' : 'The party room is stuck. Tap Begin Now!'],
 };
-/** One of `users` (userId, damage) writes about it: { userId, text }, or null when there is nothing new to say. Each kind once a day */
+/** One of `users` (userId, damage, joins) writes about it: { userId, text }, or null when there is nothing new to say. Each kind once a day */
 function moment(kind, users, { day, told }) {
   const pick = dice(day), topic = ({ userId }) => `${kind}/${userId}`;
   const there = kind === 'passed' ? users.filter((u) => due(told, topic(u), day, RIVALRY)) : users;

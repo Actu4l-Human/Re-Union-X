@@ -471,7 +471,16 @@ byte decides between `/multi/start` and the lobby (`0x93a12c`). A host and a gue
 client asks who the master client is. A start sent by another player (`ubct` false) is accepted only in the states an open lobby sets.
 
 So the server refuses the room before the lobby opens: `JoinRandomGame` (225) with a party ID (`T9fo`) gets a DISCONNECT, which the
-client treats as a connection error. To make the button work, graft the widget into the layout (`graft=Button_LockStart` in
+client treats as a connection error. It shows «A connection error has occurred» and reports the code 1043 to `/system/errorlog`. That
+window takes its text from the client, and a `ret.error` in the answer to the report is ignored (emulator, 26-12-2026). So someone of the
+party writes in the party chat that «Begin Now» is the way (`respondErrorLog`, once a day). Our server closes no other connection itself:
+1043 always means this button, and a connection that was really lost is a 1040.
+
+**The button cannot stay grey while the player has companions in the party.** The client counts the members in the last answer to
+`/party/member/list` (86), the only one it stores them from. It asks for that list when Quests opens, long before the deck screen, and the
+party chat, the profiles and the story map use the same list.
+
+To make the button work, graft the widget into the layout (`graft=Button_LockStart` in
 `jp_coco_layouts.txt`, see [risorse_layout](risorse_layout.md#jp-originali); it needs the JP 4.3.1 data) and build the resources again.
 Then remove the guard on operation 225 in `photon.js`. Untested: the lobby enables Start for a master client with more than one player in
 the room, so the companions should be enough to start from there.

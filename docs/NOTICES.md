@@ -366,7 +366,7 @@ Tap **Begin**, then **Begin Now** under your deck: the room opens, **generated c
 
 Under **Other › Notices › Options** you choose how many come along, from none to five, who joins, how hard they hit and how fast they help you up. Until you change it, one comes along: a member of your party, or another generated player who changes every day. A companion then deals half of your damage and helps you up after about five seconds.
 
-Nobody else can join: this restoration has a single player, so party play, public matching and invitations are not available (not original). **Begin with Party** can be pressed when you are in a party, but it only shows a connection error: its waiting room is incomplete in our data.
+Nobody else can join: this restoration has a single player, so party play, public matching and invitations are not available (not original). **Begin with Party** can be pressed when you are in a party, but it only shows a connection error: its waiting room is incomplete in our data. Tap **Begin Now** instead.
 
 The room runs on a small **room server** inside this server, written by the **ReLux Team**: the game connects to it as it did to the original online service.
 

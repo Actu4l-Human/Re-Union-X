@@ -361,6 +361,27 @@ run('whoever_played_union_cross_with_you_writes_about_it', chatting(() => {
   assert.deepStrictEqual(finish(200001, 200006), [200006]);
   assert.deepStrictEqual(finish(200006), [200006], 'once a day');
 }));
+run('a_refused_party_room_is_explained_in_the_party_chat', chatting((at) => {
+  let count = 1;
+  const press = (code, ...crew) => {
+    t.player.multiRoom = { roomId: 1, crew };
+    http('/system/errorlog', { errorMessages: [{ type: 100, code, message: 'connectionErrorReturn' }] });
+    const news = written().slice(count);
+    count += news.length;
+    return news;
+  };
+  assert.deepStrictEqual(press('1040', 200006), [], 'a connection that was really lost');
+  assert.deepStrictEqual(press('1043', 200001, 200006), [[200006, 'Tap Begin Now and I will come with you!']], 'the one who would come along');
+  assert.deepStrictEqual(press('1043', 200006), [], 'once a day');
+  at(6);
+  written(); // whatever the new day brings
+  count = written().length;
+  const [[id, text]] = press('1043', 200001); // the player has chosen somebody else for Union Cross
+  assert.ok(request('/party/member/list').partyUserList.some((m) => m.supportUserId === id) && /Tap Begin Now/.test(text) && !/I will come/.test(text), `${id}: ${text}`);
+  delete t.player.party;
+  at(7);
+  http('/system/errorlog', { errorMessages: [{ type: 100, code: '1043' }] }); // without a party nobody writes, and nothing breaks
+}));
 run('companions_answer_with_their_own_numbers', chatting((at) => {
   const { name, level, quest } = t.botById(200003), ask = (text) => { write(text); return written().at(-1); };
   for (const [text, number] of [[`${name}, what is your level?`, `LV ${level}`], [`and the story, ${name}?`, `Quest ${quest}`]]) {

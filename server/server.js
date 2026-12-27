@@ -358,6 +358,7 @@ function route(url) {
   if (p === '/web/beginner') return 'beginnerpage';
   if (p.startsWith('/web/beginner/img/')) return 'beginnerimg';
   if (p.startsWith('/web/darkhelp/')) return 'darkhelp';
+  if (p === '/system/errorlog') return 'errorlog';
   if (p === '/system/information/list') return 'infolist';
   if (p.startsWith('/system/information/list/')) return 'infopopup';
   if (p === '/web/notices') return 'noticespage';
@@ -4380,6 +4381,16 @@ function tellParty(kind, users) {
   const word = there.length && partyChat.moment(kind, there, { day: clock.dayIndex(realNow()), told: (player.bots.told ||= {}) });
   if (word) writeAs(word);
 }
+/** POST /system/errorlog { errorMessages: [{ type, code, message }] }: 1043 = the room server closed the connection, and ours does that only
+ *  to a party room (photon.js, operation 225). The game just says «connection error», so someone of the party says what to do instead */
+function respondErrorLog(res, body) {
+  if (body?.errorMessages?.some(({ code }) => code === '1043')) {
+    const crew = player.multiRoom?.crew || [];
+    const mates = partyMates().map(({ userId }) => ({ userId, joins: crew.includes(userId) })), coming = mates.filter((m) => m.joins);
+    tellParty('door', coming.length ? coming : mates);
+  }
+  return send(res, 200, { ret: ret() });
+}
 /** the answer to `text`, the message number `n` of the chat; null when there is nobody to give one */
 function botReply(text, n) {
   const crew = chatCrew();
@@ -7499,6 +7510,7 @@ function handler(scheme) {
       if (kind === 'session') return respondSession(res);
       if (kind === 'bootstrap') return respondBootstrap(res);
       if (kind === 'multiclear') return respondMultiClear(res, entry.bodyDecoded || {}); // Union Cross clear (I-056)
+      if (kind === 'errorlog') return respondErrorLog(res, entry.bodyDecoded);
       if (kind && kind.startsWith('multi')) return multi().respond(kind, res, entry.bodyDecoded);
 
       // PUT /emblem/list (188, login chain and the profile «Boosters» list): the owned Boosters; another player's profile: none

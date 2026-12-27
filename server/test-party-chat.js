@@ -156,7 +156,8 @@ run('every_message_fits_the_chat', () => {
       for (const m of dayNews({ crew, me: { ...ME, quest: was.quest === 900 ? 950 : 979, lux: was.lux === 0 ? 1 : most.lux }, away, place, day, told: {} })) see(m.text);
     }
   }
-  for (const kind of ['passed', 'help', 'host', 'hosted', 'cross']) for (const day of times(12)) see(moment(kind, [big], { day, told: {} }).text);
+  for (const kind of ['passed', 'help', 'host', 'hosted', 'cross', 'door']) for (const day of times(12)) see(moment(kind, [big], { day, told: {} }).text);
+  see(moment('door', [{ ...big, joins: true }], { day: 1, told: {} }).text);
   const said = ['hi', 'thanks', 'bye', 'lux', 'story', 'party', 'raid', 'union cross', 'how are you', 'qwertz', 'ISTAMP:TALKS:10'];
   for (const text of said) for (const n of times(12)) for (const me of [ME, { name: 'W'.repeat(30), ...most, lux: 1e13 }]) {
     for (const more of [{}, { bossUp: true }, { host: LEADER }]) for (const joins of [true, false]) {
