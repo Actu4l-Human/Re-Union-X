@@ -29,6 +29,8 @@ The app updates its game data by itself, and that puts the official server in pl
 
 The command compares the server files of the app with the official repository, and merges the commit they come from. It leaves out anything newer, because newer code can need data the app does not have yet. Then it runs all test suites with the app's own tables, which takes a few minutes. It copies the saves and the files it replaces to `%LOCALAPPDATA%\ReunionX\backups`, and installs the last commit. At the next **Play** the game asks to download its tables again. They come from the local server.
 
+The command also fixes a bug in the program of the game, which can leave the game on its loading screen for ever (`tools/android/game-fix.js`). For this, the emulator needs a system image without Google Play. The app takes the fix away when it builds the game again. Run the command once more to get it back.
+
 The code of a package can reach the official repository hours after the package. Until then the command stops and names the closest commit, and the app runs the official version. Run the command again later.
 
 A conflict or a failing test changes nothing, neither in your branch nor in the app. If the copy to the app breaks off, the old files go back.
@@ -37,7 +39,7 @@ A conflict or a failing test changes nothing, neither in your branch nor in the 
 |---|---|
 | `--check` | Only says what is new. |
 | `--commit <id>` | Takes in this official commit instead of looking for the one of the package. |
-| `--undo` | Puts the server files of the last backup back. A second `--undo` reverses the first. |
+| `--undo` | Puts the server files of the last backup back, and the program of the game if that run changed it. A second `--undo` reverses the first. |
 | `--undo --saves` | Puts the saves of that backup back too. |
 | `--serial <device>` | Chooses the device when more than one has the app. |
 

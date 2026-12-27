@@ -2,12 +2,13 @@
 // Keeps our version of the server in the Re-Union X app on the emulator, while the official project goes on (server/README.md).
 //   node tools/android/update.js            takes in the official changes, runs the tests, backs up the saves, installs our version
 //   node tools/android/update.js --check    only says what is new
-//   node tools/android/update.js --undo     puts the server files of the last backup back; with --saves its saves too
+//   node tools/android/update.js --undo     puts the files of the last backup back; with --saves its saves too
 //   --commit <id>                           takes in this official commit, when none has exactly the files of the app
 //   --serial <id>                           the device, when more than one has the app
 // The app updates its data by itself (Settings > Check for updates), which puts the official code in place of ours. So: first the app, then this.
 // It merges the official commit the app's code comes from and nothing after it: newer code can need data the app does not have yet.
 // The merge and the tests run in a worktree of their own. After a conflict or a failing test the checkout and the app are as before.
+// It also fixes a bug in the program of the installed game (game-fix.js). That goes when the app builds the game again, and comes back with this.
 'use strict';
 const { execFileSync, spawn } = require('child_process');
 const crypto = require('crypto');
@@ -15,6 +16,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { parseArgs } = require('util');
+const { state, fix } = require('./game-fix');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OFFICIAL = 'https://github.com/Re-Union-X/Re-Union-X.git';
@@ -28,6 +30,7 @@ const SUITES = ['server/test-*.js', 'tools/**/test-*.js'];
 const JOBS = Math.max(2, Math.min(12, os.availableParallelism() >> 1));
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(KHUX|RX)_/.test(k)));
 const APP = 'org.reunionx.app', GAME = 'org.reunionx.game';
+const PROGRAM = 'libcocos2dcpp.so';                               // the program of the game, on the device and in a backup
 
 /** the user has to do something first: the message says what */
 class Stop extends Error {}
@@ -46,6 +49,8 @@ function adbDevice(adb, serial) {
   const run = (...args) => execFileSync(adb, ['-s', serial, ...args], { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] }).replace(/\r/g, '');
   const quoted = (names) => names.map((n) => `'${n}'`).join(' ');
   const hashes = (dir, names) => new Map(!names.length ? [] : lines(run('shell', `cd ${dir} && sha256sum ${quoted(names)} 2>/dev/null || true`)).map((l) => [l.slice(66), l.slice(0, 64)]));
+  const hashOf = (file) => run('shell', `sha256sum '${file}'`).slice(0, 64);
+  const gameFile = () => run('shell', `f=$(pm path ${GAME} | sed -n 's,^package:\\(.*\\)/base.apk$,\\1/lib/arm64/${PROGRAM},p'); [ -f "$f" ] && echo "$f" || true`).trim();
   const arrived = (names, there, dir) => { for (const n of names) if (there.get(n) !== fileHash(path.join(dir, n))) throw new Error(`${n} was not copied correctly`); };
   // adb copies many files only into one folder, and Windows limits the length of a command
   const byFolder = (names, copy) => { for (const [folder, all] of Map.groupBy(names, (n) => path.posix.dirname(n))) for (let i = 0; i < all.length; i += 100) copy(folder, all.slice(i, i + 100)); };
@@ -76,6 +81,29 @@ function adbDevice(adb, serial) {
       run('shell', `for f in ${quoted(names)}; do mv -f "${fresh}/$f" "${files}/${at}/$f" || exit 1; done; rm -rf ${fresh}`);
     },
     remove: (at, names) => { if (names.length) run('shell', `cd ${files}/${at} && rm -f ${quoted(names)}`); },
+    rooted: () => run('shell', 'su 0 id -u 2>/dev/null || true').trim() === '0',
+    /** the program of the installed game, or null without the game */
+    readGame() {
+      const file = gameFile();
+      if (!file) return null;
+      const program = execFileSync(adb, ['-s', serial, 'exec-out', `cat '${file}'`], { maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] });
+      if (sha256(program) !== hashOf(file)) throw new Error('The program of the game was not read correctly.');
+      return program;
+    },
+    /** needs root. The new program is complete beside the old one, with its owner and rights, before it takes its place */
+    writeGame(program) {
+      const file = gameFile(), fresh = `${file}.rx-new`, parked = '/data/local/tmp/rx-game', local = path.join(os.tmpdir(), `reunionx-game-${process.pid}`);
+      try {
+        fs.writeFileSync(local, program);
+        run('push', local, parked);
+        run('shell', `su 0 sh -c "cp -p '${file}' '${fresh}' && cat ${parked} > '${fresh}'"`);
+        if (hashOf(fresh) !== sha256(program)) throw new Error('it was not copied correctly.');
+        run('shell', `su 0 mv -f '${fresh}' '${file}'`);
+      } finally {
+        fs.rmSync(local, { force: true });
+        run('shell', `rm -f ${parked}; su 0 rm -f '${fresh}'`);
+      }
+    },
   };
 }
 
@@ -193,39 +221,70 @@ async function test(tree, official, say) {
 
 const different = (device, dir, names) => { const there = device.hashes('pkg', names); return names.filter((n) => there.get(n) !== fileHash(path.join(dir, n))); };
 
-/** keeps what the app has of `names`, and all its saves; backup.json comes last, so a backup without it was cut off */
-function backup(device, names, backups) {
-  const folder = path.join(backups, new Date().toISOString().replace(/[:.]/g, '-')), there = device.hashes('pkg', names);
-  const kept = { package: device.package(), had: names.filter((n) => there.has(n)), lacked: names.filter((n) => !there.has(n)), saves: device.list('data/saves', ['.']) };
+/** keeps what the app has of `names`, all its saves, and with `game` the program of the game; backup.json comes last, so a backup without it was cut off */
+function backup(device, names, backups, game) {
+  const folder = path.join(backups, new Date().toISOString().replace(/[:.]/g, '-')), there = device.hashes('pkg', names), program = game ? device.readGame() : null;
+  const kept = { package: device.package(), had: names.filter((n) => there.has(n)), lacked: names.filter((n) => !there.has(n)), saves: device.list('data/saves', ['.']), game: Boolean(program) };
+  fs.mkdirSync(folder, { recursive: true });
   device.pull('pkg', kept.had, path.join(folder, 'pkg'));
   device.pull('data/saves', kept.saves, path.join(folder, 'saves'));
+  if (program) fs.writeFileSync(path.join(folder, PROGRAM), program);
   fs.writeFileSync(path.join(folder, 'backup.json'), JSON.stringify(kept, null, 1));
   return folder;
 }
 const contents = (folder) => JSON.parse(fs.readFileSync(path.join(folder, 'backup.json'), 'utf8'));
+/** true when the program of the game went back too. One the app built since then stays: the old program belongs to another game */
 function putBack(device, folder) {
-  const { had, lacked } = contents(folder);
-  device.push('pkg', had, path.join(folder, 'pkg'));
+  const { had, lacked, game } = contents(folder);
+  if (had.length) device.push('pkg', had, path.join(folder, 'pkg'));
   device.remove('pkg', lacked);
+  if (!game) return false;
+  const old = fs.readFileSync(path.join(folder, PROGRAM)), now = device.readGame();
+  if (!now || now.equals(old) || !fix(now).equals(fix(old))) return false;
+  device.writeGame(old);
+  return true;
 }
 const closed = (device) => { if (device.playing()) throw new Stop('The game is open. Close it and run this again.'); };
+
+/** the program of the game with its bug fixed. Nothing when it has the fix, or when it cannot get it, and then it says why */
+function repairedGame(device, say) {
+  const program = device.readGame(), is = program && state(program);
+  if (!program || is === 'fixed') return undefined;
+  if (is === 'original' && device.rooted()) return fix(program);
+  say(`The game can still get stuck on its loading screen: ${is === 'original' ? 'changing it needs root rights, so an emulator image without Google Play' : 'its program is not the one tools/android/game-fix.js knows'}.`);
+  return undefined;
+}
+
+/** puts `names` of `dir` and the repaired game in place, after a backup of what they replace. False when there is nothing to do */
+function replace(device, dir, names, backups, say) {
+  const game = repairedGame(device, say);
+  if (!names.length && !game) return false;
+  device.stop();
+  const folder = backup(device, names, backups, Boolean(game));
+  say(`Backup of the saves and of the files to replace: ${folder}`);
+  try { if (names.length) device.push('pkg', names, dir); } catch (e) {
+    say('The install broke off. Putting the old files back. If the device is gone, start it again and run this with --undo.');
+    putBack(device, folder);
+    throw e;
+  }
+  if (game) {
+    try {
+      device.writeGame(game);
+      say('Fixed a bug in the game that could leave it stuck on its loading screen.');
+    } catch (e) { say(`The game can still get stuck on its loading screen, because its program could not be changed: ${e.message}`); }
+  }
+  device.start();
+  return true;
+}
 
 /** `origin`: the package and the official commit our version was merged with and tested on */
 function install(device, tree, origin, backups, say) {
   closed(device);
   if (device.package() !== origin.package) throw new Stop('The app took an update while the tests ran. Run this again.');
-  device.stop();
   const version = git(tree, 'rev-parse', 'HEAD');
   fs.writeFileSync(path.join(tree, STAMP), `${JSON.stringify({ version, ...origin, installed: new Date().toISOString() })}\n`);
   const names = [...different(device, tree, tracked(tree, ...CODE)), STAMP];
-  const folder = backup(device, names, backups);
-  say(`Backup of the saves and of the files to replace: ${folder}`);
-  try { device.push('pkg', names, tree); } catch (e) {
-    say('The install broke off. Putting the old files back. If the device is gone, start it again and run this with --undo.');
-    putBack(device, folder);
-    throw e;
-  }
-  device.start();
+  replace(device, tree, names, backups, say);
   say(`Installed our version ${version.slice(0, 8)}: ${names.length} files. The game loads its tables again at the next Play ("Download").`);
 }
 
@@ -247,7 +306,12 @@ async function update({ root = ROOT, official = OFFICIAL, backups = BACKUPS, dev
   if (git(root, 'merge-base', base, target) !== base) throw new Stop(`Your branch has official changes from after package ${pkg}, and they can need data this app does not have. ${newer || 'Wait for the next package.'}`);
   const news = Number(git(root, 'rev-list', '--count', `HEAD..${target}`));
   say(`App ${app} on ${device.name}, package ${pkg}, now with ${stamp ? 'our' : 'the official'} code. New official commits to take in: ${news}.`);
-  if (check) { say(`${different(device, root, tracked(root, ...CODE)).length} server files of the app differ from this folder.`); if (newer) say(newer); return; }
+  if (check) {
+    say(`${different(device, root, tracked(root, ...CODE)).length} server files of the app differ from this folder.`);
+    if (repairedGame(device, say)) say('The game has a bug that can leave it stuck on its loading screen. The update fixes it.');
+    if (newer) say(newer);
+    return;
+  }
 
   if (git(root, 'status', '--porcelain', '--untracked-files=no')) throw new Stop('Commit your changes first: this installs the last commit.');
   const place = () => `${git(root, 'rev-parse', '--abbrev-ref', 'HEAD')} ${git(root, 'rev-parse', 'HEAD')}`, start = place();
@@ -258,8 +322,9 @@ async function update({ root = ROOT, official = OFFICIAL, backups = BACKUPS, dev
   fs.mkdirSync(path.join(work, 'tmp'));
   git(root, 'worktree', 'add', '--quiet', '--detach', tree, 'HEAD');
   try {
-    if (!news && !different(device, tree, tracked(tree, ...CODE)).length) say('The app already has our version.');
-    else {
+    if (!news && !different(device, tree, tracked(tree, ...CODE)).length) {
+      if (!replace(device, tree, [], backups, say)) say('The app already has our version.');
+    } else {
       if (news) startMerge(tree, target);
       const { launcherVersion } = require(path.join(tree, 'server', 'android-launcher.js'));
       if (app !== launcherVersion) throw new Stop(`The app is version ${app} and our server knows ${launcherVersion}. Check server/android-launcher.js with the new app first.`);
@@ -287,9 +352,10 @@ function undo({ backups = BACKUPS, device, saves = false, say = console.log }) {
   if (kept.package !== pkg) throw new Stop(`The last backup is from package ${kept.package} and the app has ${pkg}: that code does not fit this data.`);
   closed(device);
   device.stop();
-  const now = backup(device, [...kept.had, ...kept.lacked], backups);
+  const now = backup(device, [...kept.had, ...kept.lacked], backups, kept.game);
+  let game;
   try {
-    putBack(device, folder);
+    game = putBack(device, folder);
     if (saves) device.push('data/saves', kept.saves, path.join(folder, 'saves'));
   } catch (e) {
     fs.rmSync(path.join(now, 'backup.json'));   // so that the next undo goes back to the same backup, not to this one
@@ -297,7 +363,7 @@ function undo({ backups = BACKUPS, device, saves = false, say = console.log }) {
     throw e;
   }
   device.start();
-  say(`Back to ${folder}: ${kept.had.length} server files${saves ? ` and ${kept.saves.filter((n) => n.endsWith('/player.json')).length} saves` : ', saves as they were'}.\nWhat they replaced is in ${now}.`);
+  say(`Back to ${folder}: ${kept.had.length} server files${game ? ', the program of the game' : ''}${saves ? ` and ${kept.saves.filter((n) => n.endsWith('/player.json')).length} saves` : ', saves as they were'}.\nWhat they replaced is in ${now}.`);
 }
 
 async function main() {

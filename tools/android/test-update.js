@@ -20,6 +20,12 @@ const walk = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: tru
 /** server.js with another first or last line: changes to the one merge with changes to the other */
 const server = (first, last) => ({ 'server/server.js': `${first}\ntwo\nthree\nfour\nfive\n${last}\n` });
 
+/** the places of game-fix.js in the program of the game: [place in the file, instruction of the original, instruction of the fix] */
+const PLACES = [[17781884, '9169d397', '1f2003d5'], [17781984, '3b0300b4', '3b0b00b4'], [17782092, 'f61300f9', 'f51300f9'], [17782100, '6f64d397', '1f2003d5']];
+const ORIGINAL = 1, FIXED = 2;
+/** a program of the game; `build` stands for all the rest of it */
+const program = (which, build = 1) => { const b = Buffer.alloc(17782200, build); for (const p of PLACES) b.write(p[which], p[0], 'hex'); return b; };
+
 const OLD = '2026-12-01.1000', NEW = '2026-12-09.1200';
 const base = path.join(TMP, 'base');
 fs.mkdirSync(path.join(base, 'official'), { recursive: true });
@@ -54,7 +60,7 @@ function setup() {
   const official = path.join(dir, 'official'), root = path.join(dir, 'ours'), app = path.join(dir, 'app'), backups = path.join(dir, 'backups');
   const hash = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
   const device = {
-    name: 'test', version: '0.2.33', open: false, calls: [],
+    name: 'test', version: '0.2.33', open: false, calls: [], root: true, game: null,
     appVersion: () => device.version, package: () => read(app, 'package.id'), playing: () => device.open,
     installed: () => JSON.parse(read(app, 'pkg/server/installed.json')),
     stop: () => device.calls.push('stop'), start: () => device.calls.push('start'),
@@ -63,8 +69,11 @@ function setup() {
     pull: (at, names, to) => { for (const n of names) write(to, { [n]: fs.readFileSync(path.join(app, at, n)) }); },
     push: (at, names, from) => { device.calls.push(`push ${at}`); for (const n of names) { if (n === device.breaksAt) { device.breaksAt = null; throw new Error('cable out'); } write(path.join(app, at), { [n]: fs.readFileSync(path.join(from, n)) }); } },
     remove: (at, names) => { for (const n of names) fs.rmSync(path.join(app, at, n), { force: true }); },
+    rooted: () => device.root, readGame: () => device.game,
+    writeGame: (b) => { if (device.breaksAt === 'game') { device.breaksAt = null; throw new Error('cable out'); } device.calls.push('game'); device.game = Buffer.from(b); },
   };
-  const said = [], say = (l) => said.push(l), t = { dir, official, root, app, backups, device, said, head: () => git(root, 'rev-parse', 'HEAD') };
+  const game = (which, build) => assert.ok(device.game.equals(program(which, build)), `expected the ${which === FIXED ? 'fixed' : 'original'} program`);
+  const said = [], say = (l) => said.push(l), t = { dir, official, root, app, backups, device, game, said, head: () => git(root, 'rev-parse', 'HEAD') };
   t.run = (o = {}) => update({ root, official, backups, device, say, ...o });
   t.undo = (o = {}) => undo({ backups, device, say, ...o });
   t.server = () => Object.fromEntries(walk(path.join(app, 'pkg')).map((f) => [f, read(app, `pkg/${f}`)]));
@@ -253,6 +262,60 @@ fs.writeFileSync(f('${me}'), ''); setTimeout(() => { const crowded = fs.existsSy
     const t = setup();
     await t.run(); t.publish({ 'server/theirs.js': 'their module\n' });
     await stops(t, new RegExp(OLD), () => t.undo());
+  },
+  async 'fixes the loading screen of the game too, and gives the original back'() {
+    const t = setup(); t.device.game = program(ORIGINAL);
+    const before = t.server();
+    await t.run(); t.game(FIXED);
+    assert.deepStrictEqual(t.device.calls, ['stop', 'push pkg', 'game', 'start']);
+    const after = t.server();
+    t.undo(); t.game(ORIGINAL); assert.deepStrictEqual(t.server(), before);
+    t.undo(); t.game(FIXED); assert.deepStrictEqual(t.server(), after);
+  },
+  async 'fixes a game the app built again, without the tests and without a new install of the server'() {
+    const t = setup(); t.device.game = program(ORIGINAL);
+    await t.run(); const before = t.server();
+    t.device.game = program(ORIGINAL, 2); t.device.calls.length = t.said.length = 0;
+    await t.run(); t.game(FIXED, 2);
+    assert.deepStrictEqual([t.server(), t.device.calls, t.said.some((l) => /tests/.test(l))], [before, ['stop', 'game', 'start'], false]);
+    t.undo(); t.game(ORIGINAL, 2); assert.deepStrictEqual(t.server(), before);
+  },
+  async 'does nothing to a game that has the fix'() {
+    const t = setup(); t.device.game = program(FIXED);
+    await t.run(); t.device.calls.length = 0;
+    await t.run(); t.game(FIXED);
+    assert.deepStrictEqual([t.device.calls, t.said.at(-1)], [[], 'The app already has our version.']);
+  },
+  async 'leaves a game it does not know alone, and says so'() {
+    const t = setup(), other = program(ORIGINAL); other.write('00000000', PLACES[2][0], 'hex'); t.device.game = Buffer.from(other);
+    await t.run();
+    assert.ok(t.device.game.equals(other)); assert.match(t.said.join('\n'), /loading screen/);
+    assert.strictEqual(t.server()['server/ours.js'], 'new module\n');
+  },
+  async 'installs the server on an emulator without root rights, and says what stays'() {
+    const t = setup(); t.device.game = program(ORIGINAL); t.device.root = false;
+    await t.run(); t.game(ORIGINAL);
+    assert.match(t.said.join('\n'), /loading screen[^\n]*root/);
+    assert.strictEqual(t.server()['server/ours.js'], 'new module\n');
+    t.undo(); t.game(ORIGINAL);
+  },
+  async 'installs the server also when the game cannot be changed'() {
+    const t = setup(), before = t.server(); t.device.game = program(ORIGINAL); t.device.breaksAt = 'game';
+    await t.run(); t.game(ORIGINAL);
+    assert.match(t.said.join('\n'), /loading screen[^\n]*cable out/);
+    assert.strictEqual(t.server()['server/ours.js'], 'new module\n');
+    t.undo(); t.game(ORIGINAL); assert.deepStrictEqual(t.server(), before);
+  },
+  async 'does not put the program of an older game into a newer one'() {
+    const t = setup(), before = t.server(); t.device.game = program(ORIGINAL);
+    await t.run(); t.device.game = program(ORIGINAL, 2);
+    t.undo(); t.game(ORIGINAL, 2); assert.deepStrictEqual(t.server(), before);
+  },
+  async 'only names the loading screen with --check'() {
+    const t = setup(); t.device.game = program(ORIGINAL);
+    await t.run({ check: true }); t.game(ORIGINAL);
+    assert.deepStrictEqual([t.device.calls, fs.existsSync(t.backups)], [[], false]);
+    assert.match(t.said.join('\n'), /loading screen/);
   },
   async 'has nothing to undo before the first install'() {
     const t = setup();
