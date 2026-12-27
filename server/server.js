@@ -1462,11 +1462,14 @@ const player = {
   created: false, // true dopo POST /user/create: non e' piu' un nuovo giocatore
   tutorialPhase: 0, // ultima fase di PUT /tutorial/status (50 prima del Prologue, 995 dopo)
 };
-try {
-  Object.assign(player, JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8')));
-  console.log(`[save] giocatore caricato da ${SAVE_FILE}: ${player.name}, fase ${player.tutorialPhase}, ${player.lux} Lux`);
-} catch {
-  console.log(`[save] nessun salvataggio in ${SAVE_FILE}: nuovo giocatore`);
+{
+  // I-486: a damaged file is repaired or replaced by its backup, never silently by a new player (save-file.js)
+  const { data, from } = require('./save-file').readSave(SAVE_FILE);
+  if (data) {
+    Object.assign(player, data);
+    console.log(`[save] giocatore caricato da ${SAVE_FILE}: ${player.name}, fase ${player.tutorialPhase}, ${player.lux} Lux`);
+  } else console.log(`[save] nessun salvataggio in ${SAVE_FILE}: nuovo giocatore`);
+  if (from !== 'file' && from !== 'none') console.warn(`[save] DAMAGED save file (${from}), kept as ${SAVE_FILE}.damaged`);
 }
 // Salvataggi di prima degli Avatar Coin: si accreditano una volta quelli degli obiettivi
 // gia' compiuti
