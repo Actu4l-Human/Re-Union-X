@@ -9,7 +9,7 @@ This file exists **only to restart**: current state and next step. Problems are 
 
 ## 27-12: player reports being fixed, local commits only (read first)
 
-No push, no package until after the end of the year (owner). Fixed and benched: I-485..I-509, I-511..I-518 (see ISSUES). For the next package: master revision above 519 (the bench uses 520), resources 351, `server/master_data` and `server/game_data` regenerated. I-510 (Quests 179/180 on wide screens: `widen_rooms.py`, a hunk in `build-resources.ps1`) is written but not committed: it needs a wide screen to be tested. When the server tests run in parallel, test-keyblades, test-multi-clock, test-orgxiii-migration and test-package-save can fail: run them alone.
+No push, no package until after the end of the year (owner). Fixed and benched: I-485..I-509, I-511..I-520 (see ISSUES). For the next package: master revision above 519 (the bench uses 521), resources 352, `server/master_data` and `server/game_data` regenerated. Full master regeneration needs every source variable, `KHUX_PVP_SRC` included (without it the PvP rows vanish without a warning): run `tmp/genmaster.sh` of the project folder. I-510 (Quests 179/180 on wide screens: `widen_rooms.py`, a hunk in `build-resources.ps1`) is written but not committed: it needs a wide screen to be tested. When the server tests run in parallel, test-keyblades, test-multi-clock, test-orgxiii-migration and test-package-save can fail: run them alone.
 
 ## 05-11 late night: research round finished (START HERE on 06-11)
 

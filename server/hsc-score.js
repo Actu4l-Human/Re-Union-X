@@ -1,15 +1,18 @@
-// I-493: points of the enemies of the rebuilt High Score Challenge maps.
+// I-493, I-519: points of the enemies of the High Score Challenges.
 //
-// The maps of the 2016-2018 worldwide challenges are lost and generated from the wiki pages with the base row of each enemy
-// (label hscBaseRows). From October 2016 on the original rows gave many more points: with ours a full clear was worth 5-30 % of
-// the top prize. What players reported then (private hsc_ranking.json) gives one rule: the top point prize = a full clear with about
-// +65 % of bonus medals (FULL_BONUS; 7 readings of 2017-2018 with it: 4.33M / 4.39M, 10.6M / 10.6M, 3.67M / 3.64M, 30.6M / 30.3M ...).
-// A generated map whose best path is worth less than MIN_SHARE of the top prize gets rows of its own: a copy of each enemy's row with
-// `score` multiplied by one factor, HP, attack and everything else the same. Prizes and thresholds stay the original ones. The
-// challenges of July-September 2016 are above MIN_SHARE and match the one reading we have (349,277), so they stay as they are.
+// Many maps of the worldwide challenges are lost: they are generated from the wiki pages, or copies of the Japanese ones, with the base
+// row of each enemy (label hscBaseRows). The original rows gave many more points: what players reported then (private hsc_ranking.json:
+// 55M at rank 5,000 in March 2018, 175M in May 2018, 119M in October 2018 ...) is far above a full clear with ours.
+// The battle pays exactly the `score` of each enemy beaten x (1 + the rates of the bonus medals in the deck), nothing else (bench 27-12:
+// quest 4003798, squad after squad). So the rule: a full clear with the five best bonus medals of the challenge, each one once, is worth
+// MARGIN times its goal, the highest of the top point prize and of the top rank border: a run that skips some squads still reaches it.
+// A quest worth less gets rows of its own: a copy of each enemy's row with `score` multiplied by one factor, HP, attack and everything
+// else the same. Prizes and borders stay the original ones; a quest worth more stays as it is.
 'use strict';
 
-const FULL_BONUS = 1.65, MIN_SHARE = 0.4;
+const MARGIN = 1.2;
+const bonusOf = (e) => 1 + [...((e.hsc && e.hsc.bonusMedals) || [])].map((x) => x.rate).sort((a, b) => b - a).slice(0, 5).reduce((t, r) => t + r, 0) / 10000;
+const goalOf = (e) => Math.max(0, ...['milestones', 'thresholds'].flatMap((k) => ((e.hsc && e.hsc[k]) || []).map((m) => m.score || 0)));
 const ID_BASE = 1300000000, ID_END = 1399999999; // 13 SSS EEEEE: last 3 digits of the quest, last 5 of the base enemy id (as the original month rows)
 const cloneId = (stageId, enemyId) => ID_BASE + (stageId % 1000) * 100000 + (enemyId % 100000);
 const isScoreRow = (id) => id >= ID_BASE && id <= ID_END;
@@ -30,12 +33,27 @@ function bestPath(map, rowOf) {
   const worth = (m, n = m.n) => scoreAt(rowOf(m.enemyId), m.level || map.level) * n;
   const target = map.targetId ? scoreAt(rowOf(map.targetId), map.level) : 0;
   const areas = map.areas && map.areas.length ? map.areas : [{ enemies: map.enemies }];
-  const best = [];
-  for (let k = areas.length - 1; k >= 0; k--) {
-    const next = areas[k].next && areas[k].next.length ? areas[k].next : k + 1 < areas.length ? [k + 1] : [];
-    best[k] = squads(areas[k]).reduce((t, m) => t + worth(m), 0) + Math.max(0, ...next.map((n) => best[n]));
-  }
-  return best[0] + target + (map.targetWith || []).reduce((t, m) => t + worth(m), 0);
+  // the rooms a room leads to: its doors when the map places them (EV-0368: three one-way arms, only one can be walked), else the next one
+  const nextOf = areas.map((a, k) => {
+    const doors = ((a.layout && a.layout.doors) || []).map((d) => d.to).filter((n) => Number.isInteger(n) && areas[n]);
+    return doors.length ? doors : a.next && a.next.length ? a.next : k + 1 < areas.length ? [k + 1] : [];
+  });
+  const from = (k) => { const s = new Set([k]); for (const x of s) for (const n of nextOf[x]) s.add(n); return s; };
+  // the last room ends the walk unless the start can be reached again from it: nobody is asked to walk back into the end of another arm
+  if (!from(areas.length - 1).has(0)) nextOf[areas.length - 1] = [];
+  const reach = areas.map((_, k) => from(k));
+  const own = areas.map((a) => squads(a).reduce((t, m) => t + worth(m), 0));
+  // rooms that lead to each other are walked together, whatever the order
+  const memo = [];
+  const walk = (k) => {
+    if (memo[k] !== undefined) return memo[k];
+    const group = [...reach[k]].filter((n) => reach[n].has(k));
+    const out = group.flatMap((n) => nextOf[n]).filter((n) => !group.includes(n));
+    const v = group.reduce((t, n) => t + own[n], 0) + Math.max(0, ...out.map(walk));
+    for (const n of group) memo[n] = v;
+    return v;
+  };
+  return walk(0) + target + (map.targetWith || []).reduce((t, m) => t + worth(m), 0);
 }
 
 // maps (event_gen_maps.json entries), entries (events.json, with hsc), enemies (master rows). Changes the enemy ids of the maps that
@@ -45,15 +63,16 @@ function bestPath(map, rowOf) {
 function apply(maps, entries, enemies, imported = { items: [], full: {} }) {
   const byId = new Map(enemies.filter((e) => !isScoreRow(e.enemyId)).map((e) => [e.enemyId, e]));
   const rowOf = (id) => { const r = byId.get(id); if (!r) throw new Error(`hsc-score: no enemy row ${id}`); return r; };
-  const top = new Map();
+  const top = new Map(); // quest -> points a full clear has to be worth without bonus medals
   for (const e of entries) {
-    const ms = (e.hsc && e.hsc.milestones) || [];
-    if (ms.length) for (const q of e.quests || []) top.set(q.stageId, Math.max(...ms.map((m) => m.score)));
+    if (e.hsc && (e.hsc.milestones || []).length) for (const q of e.quests || []) top.set(q.stageId, goalOf(e) * MARGIN / bonusOf(e));
   }
   const rows = new Map(), from = new Map(), report = [];
   const copyRow = (stageId, id, factor) => {
-    const nid = cloneId(stageId, id), src = rowOf(id);
-    if ((from.get(nid) ?? id) !== id) throw new Error(`hsc-score: quest ${stageId}: enemies ${from.get(nid)} and ${id} share the id ${nid}`);
+    const src = rowOf(id);
+    let nid = cloneId(stageId, id);
+    // two rows with the same last digits (the monthly rows 1906011508, 1906111508): the second one takes a free number from 99999 down
+    if ((from.get(nid) ?? id) !== id) for (nid = cloneId(stageId, 99999); (from.get(nid) ?? id) !== id; nid--);
     from.set(nid, id);
     if (!rows.has(nid)) rows.set(nid, { ...JSON.parse(JSON.stringify(src)), enemyId: nid, score: src.score.map((s) => Math.min(2000000000, Math.max(0, Math.round(s * factor)))) });
     return nid;
@@ -63,24 +82,28 @@ function apply(maps, entries, enemies, imported = { items: [], full: {} }) {
     const members = [...new Set([...(map.enemies || []).flat(), ...(map.areas || []).flatMap(squads), ...(map.targetWith || [])])];
     for (const m of members) m.enemyId = baseIdOf(m.enemyId);
     if (map.targetId) map.targetId = baseIdOf(map.targetId);
-    const full = bestPath(map, rowOf), prize = top.get(map.stageId);
-    if (!(full > 0) || full >= prize * MIN_SHARE) { report.push({ stageId: map.stageId, full, prize, factor: 1 }); continue; }
-    const factor = prize / FULL_BONUS / full, own = (id) => copyRow(map.stageId, id, factor);
+    const full = bestPath(map, rowOf), need = top.get(map.stageId);
+    if (!(full > 0) || full >= need) { report.push({ stageId: map.stageId, full, need, factor: 1 }); continue; }
+    const factor = need / full, own = (id) => {
+      if (id >= 100000) throw new Error(`hsc-score: quest ${map.stageId}: enemy ${id} is not a base id`); // baseIdOf reads it back at the next run
+      return copyRow(map.stageId, id, factor);
+    };
     for (const m of members) m.enemyId = own(m.enemyId);
     if (map.targetId) map.targetId = own(map.targetId);
-    report.push({ stageId: map.stageId, full, prize, factor });
+    report.push({ stageId: map.stageId, full, need, factor });
   }
   for (const [k, full] of Object.entries(imported.full || {})) {
-    const stageId = Number(k), item = imported.items.find((x) => x.stageId === stageId), prize = top.get(stageId);
-    if (!item || !prize) continue;
-    const factor = prize / FULL_BONUS / full, seen = new Map();
+    const stageId = Number(k), item = imported.items.find((x) => x.stageId === stageId), need = top.get(stageId);
+    if (!item || !need) continue;
+    if (full >= need) { report.push({ stageId, full, need, factor: 1 }); continue; }
+    const factor = need / full, seen = new Map();
     const own = (id) => { if (!seen.has(id)) seen.set(id, copyRow(stageId, id, factor)); return seen.get(id); };
     for (const m of item.enemies) m.enemyId = own(m.enemyId);
     item.targets = item.targets.map(own);
     item.enemySwaps = [...(item.enemySwaps || []), ...[...seen].map(([from, to]) => ({ from, to }))];
-    report.push({ stageId, full, prize, factor });
+    report.push({ stageId, full, need, factor });
   }
   return { rows: [...rows.values()], report };
 }
 
-module.exports = { apply, bestPath, scoreAt, cloneId, baseIdOf, isScoreRow, FULL_BONUS, MIN_SHARE };
+module.exports = { apply, bestPath, scoreAt, cloneId, baseIdOf, isScoreRow, bonusOf, goalOf, MARGIN };

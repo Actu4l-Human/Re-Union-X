@@ -48,7 +48,8 @@ function addGroupCodes(medals, groups, boosterCodes = new Set()) {
   for (const [code, ids] of Object.entries(groups || {})) for (const id of ids) (by.get(id) || by.set(id, []).get(id)).push(Number(code));
   let changed = 0;
   for (const m of medals) {
-    const codes = by.get(m.medalId);
+    // a copy (2,xxx,xxx boosted, 1,xxx,xxx Nova ...) the records do not name has the codes of its base medal
+    const codes = by.get(m.medalId) || (m.medalId >= 1000000 && m.medalId < 4000000 ? by.get(m.medalId % 1000000) : undefined);
     if (!codes) continue;
     const src = (m.source || []).slice(0, 3);
     while (src.length < 3) src.push(0);

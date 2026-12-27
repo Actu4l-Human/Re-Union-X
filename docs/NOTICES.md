@@ -246,6 +246,8 @@ In the Story Quests (and in their Proud Mode) the rare enemies — **Munny Eggs*
 
 The Present Box holds up to **500** presents and **500** Jewel presents, where the original held 200 (not original): campaigns that start when your Story reaches them can send many presents at once. Presents are never deleted: not for being over the limit, and **they never expire**, where the original deleted them after 30 days (not original). The expiry date shown on each present is only a placeholder far in the future.
 
+Between one **Spirit Training** and the next your Spirit rests for 20 hours, as in the original game. Skipping the rest is **free** here (not original): the original asked for Jewels, 100 for the first two times of the day, then 200, 500 and 1,000.
+
 Spirit Training slots that were bought in the original game open in other ways (not original):
 
 Slot 2 ("Purchase Weekly Jewels"): open while you have the **VIP benefit** of the Weekly Missions.
@@ -929,6 +931,8 @@ The **High Score Challenges** are back: **74 High Score Challenges** of 2016 to 
 In the original game the ranking rewards went to the players by **leaderboard position**. This server has one player, so each rank bracket became a **score threshold** (not original): reach it with your best run and you receive the original rewards of that bracket, **once** per event. Only the highest bracket you reach is paid; a better run later pays only the **difference**. The rank shown on the Rankings screen is the best rank of the bracket you reached.
 
 The thresholds are the **original scores** of each bracket, from the players' results of the time (leaderboard screens in videos, posts of the community), or estimated from the other events of the same years where an event left none. The brackets above **rank 1,000** were reached only by the best players in the world, so they are lowered to the score of rank 1,000 (not original): the rank 1 rewards need that score. The event's **Details** show each threshold, with the original score beside a lowered one («Original:»). This applies to **74** events. No threshold is lower than half of the event's first point milestone.
+
+The **points of the enemies** were adjusted where the surviving data gave too few of them (not original): when you defeat every group of one route with five different **Score Bonus Medals** of the event in your Keyblade, your score passes the highest point prize and the highest rank threshold by at least 20 percent. HP, attack, prizes and thresholds of these quests did not change.
 
 When a run reaches a new bracket, the original **Score Ranking Results** popup opens at your next visit to the Home screen, and the rewards are in your **Presents**.
 

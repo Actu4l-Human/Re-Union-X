@@ -38,6 +38,10 @@ const tests = {
     assert.deepStrictEqual(medals[0].source, [2, 181101, 0]); assert.strictEqual(medals[0].validSource, 2);
     assert.deepStrictEqual(medals[1].source, [7, 0, 0]);
     assert.strictEqual(me.addGroupCodes(medals, { 181101: [10] }), 0);
+    // a boosted copy the records do not name takes the codes of its base medal; an own row (4,000,000 and up) does not
+    const copies = [{ medalId: 1000010, validSource: 1, source: [7, 0, 0] }, { medalId: 9000010, validSource: 1, source: [7, 0, 0] }];
+    assert.strictEqual(me.addGroupCodes(copies, { 181101: [10] }), 1);
+    assert.deepStrictEqual(copies.map((m) => m.source), [[7, 181101, 0], [7, 0, 0]]);
   },
   // three group codes and a series code no Booster uses (Prime - Illustrated Roxas / Axel 7★ R: Org XIII, 7★ R, Prime 7★):
   // the series code gives its slot; a series code a Booster uses is kept (the extra group code is then left out)
