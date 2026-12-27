@@ -4838,9 +4838,10 @@ function evolvedCellElement(baseId, evolvedMedalId, now) {
   return userMedalElement(cell || { ...base, medalId: evolvedMedalId, level: 1, exp: 0 }, now);
 }
 
-function touchedMedalsData(baseId, comps, now, baseMedalId) {
-  const ids = new Set(comps.map((m) => m.medalId));
-  if (baseMedalId) ids.add(baseMedalId); // Evolve: la pila in cui e' entrata la medaglia evoluta
+// baseMedalIds (Evolve): the stack the evolved medal joined, and the one the base left, whose first cell has another id now (I-487:
+// evolving one Fantasia Mickey A of a stack made the others vanish from the client until the next one was earned)
+function touchedMedalsData(baseId, comps, now, baseMedalIds = []) {
+  const ids = new Set([...comps.map((m) => m.medalId), ...baseMedalIds]);
   return stackedMedalList().filter((m) => m.userMedalId === baseId || ids.has(m.medalId))
     .map((m) => userMedalElement(m, now));
 }
@@ -5061,7 +5062,7 @@ function respondMedalEvolve(res, body) {
   send(res, 200, {
     ret: ret(),
     userData: { userPoint: userPointData(now) },
-    userMedals: touchedMedalsData(base.userMedalId, comps, now, row.evolveId),
+    userMedals: touchedMedalsData(base.userMedalId, comps, now, [base.medalId, row.evolveId]),
     beforeEvolveUserMedal: before,
     afterEvolveUserMedal: evolvedCellElement(base.userMedalId, row.evolveId, now),
     pet: { petSubslot: petSubslotNow() }, // come l'azione 55 (usato solo se il pet c'e')

@@ -442,5 +442,31 @@ log('15. I-305: spending copies of a full stack cell removes the old head ids of
 
 // medaglia 1 (Stock Medal) intatta
 assert.equal(byId.get(1).imageId, 90000);
+// I-487: the screen of the client after an Evolve (it upserts userMedals by id and drops attachmentMedalIds) is the real list.
+// Evolving one Fantasia Mickey A of a stack left the others out of the answer: the whole stack vanished from the screen until
+// the next one was earned (Mixael, RiceMov, JamesNunez, 23/26-12)
+{
+  const cells = () => new Map(t.stackedMedalList().map((m) => [m.userMedalId, `${m.medalId}x${m.number}`]));
+  const evolve = (baseUserMedalId, attachmentMedalIds) => {
+    const screen = cells();
+    let out;
+    const res = { writeHead: () => {}, end: (x) => { out = JSON.parse(x.toString('utf8')); } };
+    console.log = () => {};
+    try { t.respondMedalEvolve(res, { baseUserMedalId, attachmentMedalIds }); } finally { console.log = log; }
+    for (const m of out.userMedals) screen.set(m.userMedalId, `${m.medalId}x${m.number}`);
+    for (const id of out.attachmentMedalIds) screen.delete(id);
+    assert.deepStrictEqual([...screen].sort(), [...cells()].sort(), `screen after evolving ${baseUserMedalId}`);
+    return out;
+  };
+  const A = 90085, BROOM = 300948, B = byId.get(A).evolveId;
+  Object.assign(p, { money: 10000000, medals: [], medalState: {} });
+  const a = give(A, 4), brooms = give(BROOM, 12);
+  evolve(a[0], Array(5).fill(brooms[0]));
+  assert.ok([...cells().values()].includes(`${A}x3`), 'three Mickey A left');
+  evolve(a[1], Array(5).fill(brooms[5])); // the evolved copy joins the stack of Mickey B
+  assert.ok([...cells().values()].includes(`${B}x2`) && [...cells().values()].includes(`${A}x2`), 'two and two');
+  log('I-487: the rest of an evolved stack stays on the screen: ok');
+}
+
 try { fs.unlinkSync(SAVE); } catch {}
 log('OK');
