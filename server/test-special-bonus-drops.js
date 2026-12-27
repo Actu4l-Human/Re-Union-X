@@ -20,10 +20,20 @@ const pays = (stageId) => {
   }
   return sum;
 };
-assert.deepStrictEqual(pays(970551), { 90104: 15, 90105: 15 }, '5★ Speed');
-assert.deepStrictEqual(pays(970550), { 90104: 10, 90105: 10 }, '4★ Speed unchanged');
-assert.deepStrictEqual(pays(970531), { 90094: 15, 90095: 15 }, '5★ Power unchanged');
-assert.deepStrictEqual(pays(970541), { 90114: 15, 90115: 15 }, '5★ Magic unchanged');
+// I-490: each quest of a series drops its own Medals (khuxwiki, page of the quest), no longer all those of the series
+const only = (stageId, ids, n) => {
+  const p = pays(stageId);
+  assert.deepStrictEqual(Object.keys(p).map(Number), ids, `quest ${stageId}: ${JSON.stringify(p)}`);
+  if (n) assert.equal(Object.values(p).reduce((a, b) => a + b, 0), n, `quest ${stageId}: amount`);
+};
+only(970551, [90105], 30); // 5★ Speed: as many as Power and Magic (I-446)
+only(970550, [90104], 20);
+only(970531, [90095], 30);
+only(970541, [90115], 30);
+only(970530, [90094]); only(970540, [90114]);
+only(970560, [90081]); only(970561, [90082]); only(970562, [90083]); // Cheshire Cat, Merlin, Fairy Godmother
+only(970570, [90084]); only(970571, [90085]); // Yen Sid, Fantasia Mickey A
+only(970580, [90011, 90013]); only(970581, [90011, 90013, 90015]); only(970582, [90011, 90013, 90015, 90016]); // Moogle 1-3★, 1-5★, 1-6★
 // the details page: x3 for the 5★ quest, x1 for the 4★ one
 const pages = require('./special-pages');
 const html = pages.detailPage(require('./game_data/special.json'), 7055, { period: 1, periods: require('./special').PERIODS, weekday: 'Mon',

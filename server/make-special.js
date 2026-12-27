@@ -845,6 +845,19 @@ function build(rules, catalogue, masterRows, look = {}) {
       }
       for (const s of stages) if (!s.bonusDrop) s.bonusDrop = false;
     }
+    // I-490: ownDrops {quest name: [medal id]}: each quest drops its own Medals (the khuxwiki page of the quest: «the Player can
+    // easily farm ... Medals»), not all those of the series. The rows already exist (this entry or an earlier one); layoutDrops
+    // keeps the enemies of the map as they were: only the reward of each enemy changes (mapsOf)
+    for (const [quest, ids] of Object.entries(en.ownDrops || {})) {
+      const st = stages.find((s) => s.quest === quest);
+      if (!st) throw new Error(`special: ${en.key}: ownDrops quest «${quest}» not in the entry`);
+      st.layoutDrops = st.dropRewardIds;
+      st.dropRewardIds = ids.map((id) => {
+        const row = rewardRows.find((x) => entryDropIds.includes(x.rewardId) && x.id[0] === id) || rewardRows.find((x) => x.type[0] === 3 && x.id[0] === id && x.num[0] === 1 && x.validReward === 1);
+        if (!row) throw new Error(`special: ${en.key}: ownDrops Medal ${id} has no reward row`);
+        return row.rewardId;
+      });
+    }
     // first-clear item of a quest (entry clearItems {quest name: {type, id, num}}): the keyblade of «A New Keyblade: Moogle
     // O' Glory» (I-278); the client builds the BattleResult_KB popup from these stage fields
     for (const [quest, it] of Object.entries(en.clearItems || {})) {
@@ -857,7 +870,7 @@ function build(rules, catalogue, masterRows, look = {}) {
     const stageIds = stages.map((s) => s.stageId);
     if (stageIds.some((id) => CLIENT_DROPPED.includes(id))) throw new Error(`special: ${en.key}: stage 95100/95200`);
     evStageRows.push(evStageRow(en.evStageId, stageIds, { resetFlag: base.resetGroup ? 1 : 0 }));
-    entries.push({ ...base, stageIds, useAp, stages, dropRewardIds });
+    entries.push({ ...base, stageIds, useAp, stages, dropRewardIds: en.ownDrops ? [...new Set(stages.flatMap((s) => s.dropRewardIds))] : dropRewardIds });
   }
   // I-348: the weeks of the original weekly rotation of a donorStages entry (rules.donorWeeks, comment above DONOR_STAGES_SRC)
   for (const w of (rules.donorWeeks || []).filter((x) => x.of)) {
@@ -915,11 +928,11 @@ function mapsOf(index, stageRows, rewardRows, masterRows, L) {
   return stages.map((s) => {
     const row = stageRows.find((r) => r.stageId === s.stageId);
     // reward of each enemy: the entry's drop rows round-robin; row 1 for an entry without drops and for training
-    const rr = s.stageId === TRAINING_STAGE ? [] : s.dropRewardIds || [];
+    const rr = s.stageId === TRAINING_STAGE ? [] : s.layoutDrops || s.dropRewardIds || [];
     let k = 0;
     const next = () => (rr.length ? rr[k++ % rr.length] : 1);
     const normal = () => Array.from({ length: TARGET_PER_GROUP }, () => ({ name: s.target, enemyId: s.normalEnemyId || L.mapEnemyId(s.target, false), n: 1, reward: next() }));
-    const carriers = (s.dropRewardIds || []).map((rid) => {
+    const carriers = (s.layoutDrops || s.dropRewardIds || []).map((rid) => {
       const rw = rewardRows.find((r) => r.rewardId === rid);
       const name = carrierOf(rw.type[0] === 3 ? medalName.get(rw.id[0]) : '');
       return { name, enemyId: L.mapEnemyId(name, false), n: 1, reward: rid };
@@ -949,9 +962,18 @@ function mapsOf(index, stageRows, rewardRows, masterRows, L) {
       if (fit) fit.push(x); else groups.push([x]);
     }
     const mats = KM_MATERIALS[String(s.stageId)];
-    return { stageId: s.stageId, world: s.worldId, name: s.quest, room: s.room, target: s.target, targetId: s.targetId,
-      targetReward: next(), level: s.wikiLv || 1, enemies: groups, treasures: [], rooms: 1,
+    let targetReward = next();
+    if (s.layoutDrops) { // I-490: same enemies, the rewards of this quest in turn
+      let n = 0;
+      const own = () => s.dropRewardIds[n++ % s.dropRewardIds.length];
+      for (const g of groups) for (const x of g) x.reward = own();
+      targetReward = own();
+      delete s.layoutDrops;
+    }
+    const map = { stageId: s.stageId, world: s.worldId, name: s.quest, room: s.room, target: s.target, targetId: s.targetId,
+      targetReward, level: s.wikiLv || 1, enemies: groups, treasures: [], rooms: 1,
       ...(mats ? { materials: mats.map((m) => ({ materialId: m.materialId, n: m.n })) } : {}) };
+    return map;
   });
 }
 
