@@ -122,16 +122,19 @@ run('every_bot_can_join_a_cross_room', () => {
   delete t.player.party;
 });
 run('in_a_cross_room_the_level_of_a_companion_counts', () => {
-  t.player.lux = 1000000;
-  t.player.bots = { seed: t.player.bots.seed }; // a save from before they had a Lux of their own
-  const own = t.luxRankFor(t.player.lux), profiles = t.botProfiles(), weaker = profiles.filter((p) => p.level < own);
-  assert.ok(weaker.length && weaker.length < profiles.length, `${weaker.length} of them are below level ${own}`);
-  for (const p of profiles) {
-    t.player.party = { members: [p.index] };
-    const [{ power }] = t.crossCompanions(), share = 50 * p.level / own, who = `${p.name}, level ${p.level} of ${own}: ${power}%`;
-    assert.ok(share >= 50 ? power === 50 : power >= share && power < share + 1, who);
+  // 93019: level 50, with companions of level 28 and 14, whose shares are whole: 28% and 14%. The tests below go on with 1000000
+  for (const lux of [93019, 1000000]) {
+    t.player.lux = lux;
+    t.player.bots = { seed: t.player.bots.seed }; // a save from before they had a Lux of their own
+    const own = t.luxRankFor(lux), profiles = t.botProfiles(), weaker = profiles.filter((p) => p.level < own);
+    assert.ok(weaker.length && weaker.length < profiles.length, `${weaker.length} of them are below level ${own}`);
+    for (const p of profiles) {
+      t.player.party = { members: [p.index] };
+      const [{ power }] = t.crossCompanions(), share = 50 * p.level / own, who = `${p.name}, level ${p.level} of ${own}: ${power}%`;
+      assert.ok(share >= 50 ? power === 50 : power >= share && power < share + 1, who);
+    }
+    delete t.player.party;
   }
-  delete t.player.party;
 });
 run('selected_profile', () => {
   const p = t.botProfiles()[0];

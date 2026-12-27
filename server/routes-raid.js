@@ -283,7 +283,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       const day = clock.dayIndex(nowMs);
       const host = r.reliefDay !== day && reliefHost();
       if (host) {
-        const next = fight.reliefBoss(boss, nowMs, 1 - RELIEF_SHARE * strength(host.level, raidUser().level));
+        const next = fight.reliefBoss(boss, nowMs, 1 - strength(host.level, raidUser().level, RELIEF_SHARE));
         r.relief = { boss: next, host, hostDamage: next.parts.reduce((sum, p) => sum + p.maxHp - p.hp, 0) };
         r.reliefDay = day;
         tell('host', [{ userId: host.userId }]);
@@ -320,8 +320,9 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
 
   // After a lost fight. boss.helpers keeps who took how much: the results come later, when others may be on the options page or on duty
   function helpersStrike(boss) {
-    const own = raidUser().level, team = helpers().map((user, i) => ({ user, share: HELP_SPLIT[i] * strength(user.level, own) }));
-    const all = team.reduce((sum, { share }) => sum + share, 0), taken = fight.helpFight(boss, HELP_SHARE * all / 100);
+    // share: a whole number (hence `* own`), or one helper alone would be named with less than the boss lost
+    const own = raidUser().level, team = helpers().map((user, i) => ({ user, share: strength(user.level, own, HELP_SPLIT[i] * own) }));
+    const all = team.reduce((sum, { share }) => sum + share, 0), taken = fight.helpFight(boss, HELP_SHARE * all / (100 * own));
     if (!taken) return;
     boss.helpers ||= [];
     const joined = [];

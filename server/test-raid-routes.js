@@ -197,6 +197,13 @@ const tests = {
     assert.strictEqual(w.call('list').selfRaid.raid.parts[0].hp, 900 - 165);
     assert.deepStrictEqual(w.call('member', { raidId }).cooperators.slice(1).map((c) => [c.user.userId, c.damage]), struck);
   },
+  one_helper_is_named_with_all_the_boss_lost() {
+    const w = world({ user: { ...USER, level: 77 }, helpers: () => [{ ...helpers()[0], level: 16 }] });
+    const { raidId } = w.spawn();
+    w.start(); w.clearParts([900, 100, 200]);
+    assert.strictEqual(w.call('list').selfRaid.raid.parts[0].hp, 900 - 25);
+    assert.strictEqual(w.call('member', { raidId }).cooperators[1].damage, 25);
+  },
   the_boss_of_a_companion_below_the_players_level_has_lost_less() {
     const w = world({ user: { ...USER, level: 100 }, reliefHost: () => ({ ...helpers()[0], level: 50 }) });
     w.spawn(); w.start(); w.clearParts([0, 0, 0]);

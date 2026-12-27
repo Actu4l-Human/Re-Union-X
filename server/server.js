@@ -7731,7 +7731,7 @@ let multiInstance = null;
 function crossCompanions() {
   const power = options.valueOf(player.serverOptions, 'power'), own = luxRankFor(player.lux || 0);
   return closestBots(botCount('cross'), chosenCompanions('crew'))
-    .map((p) => ({ userId: p.userId, name: p.name, look: p.userAvatar, power: Math.ceil(power * bots.strength(p.level, own)) }));
+    .map((p) => ({ userId: p.userId, name: p.name, look: p.userAvatar, power: Math.ceil(bots.strength(p.level, own, power)) }));
 }
 // what the next Union Cross room gets (multi.js -> photon.js -> cross-companion.js)
 const crossCompany = () => ({ crew: crossCompanions(), help: options.valueOf(player.serverOptions, 'help') });

@@ -111,8 +111,9 @@ function element(profile, base, partyId = 0) {
     keybladeId: profile.keybladeId, partyId, isParty: partyId ? 1 : 0, userMedal: profile.userMedal, userSkills: [], userAvatar: profile.userAvatar };
 }
 
-/** how much of what a companion can do in a battle they do beside a player of level `own`: all of it from that level on, less below it */
-const strength = (level, own) => Math.min(1, level / own);
+/** how much of `most` a companion does in a battle beside a player of level `own`: all of it from that level on, less below it. It divides
+ *  last, so that a whole result stays whole */
+const strength = (level, own, most = 1) => Math.min(most, most * level / own);
 
 function raidUser(profile) {
   return { userId: profile.userId, name: profile.name, level: profile.level, userAvatar: profile.userAvatar };
