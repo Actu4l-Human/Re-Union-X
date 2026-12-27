@@ -189,8 +189,9 @@ chain before action 251 or without a session; the errors stay `:251` for the who
   install. The first session of a save that finds another time than the session before it raises `player.installRev` by one
   (`installSession`), because the app may have run the official code at the same `KHUX_REVISION` in between. The client then
   downloads its tables from the local server (emulator: 51909070 -> 51909071, «Approx. 60.53 MB»).
-- **Loading screen that never ends** (27-12, emulator, `tools/android/game-fix.js`): 4 of 95 starts stayed on the black screen with the
-  heart. The server log then has two `GET /` (the launcher and the game's own check) and no request of the client. A bug in the client:
+- **Loading screen that never ends** (27-12, emulator, `tools/android/game-fix.js`): the game stays on the black screen with the heart. The
+  server log then has two `GET /` (the launcher and the game's own check) and no request of the client. That was so in 4 of 95 starts, two
+  of them seen on the screen; a later one was examined while it was stuck. A bug in the client:
   - Cause: `networkThread` of cocos2d-x's `HttpClient` finds the request queue empty, unlocks `s_requestQueueMutex`, locks `s_SleepMutex`
     and waits. `send` adds a request and notifies without `s_SleepMutex`. A request between the look and the wait wakes nobody: it stays in
     the queue, the thread sleeps, and the game waits for ever. `HOME` and back did not help (tried on one stuck game), a new start did.
@@ -201,6 +202,8 @@ chain before action 251 or without a session; the errors stay `:251` for the who
   - The gap is there after every request, not only at the start: two of those four got stuck at the second one. The emulator translates the
     ARM code, which probably makes the gap wider, so it should be rarer on a phone (neither is measured). The server cannot help, because
     the client has not reached it yet.
+  - With the installed fix 35 starts in a row got in, 3 of them with the pause. One took 70 s: the display of the whole emulator stood still
+    (launcher, Android and game skipped 3,700 frames together, cause unknown, seen twice). That is not this bug: the game goes on by itself.
   - The rule is still not to patch the client for features. The user chose this one change for the emulator on 27-12. For everyone it belongs
     into the launcher's own patch list (`assets/game/patchset.txt`), which already changes this file. `TextureCache` and `DataReaderHelper`
     of the engine wait in the same way and are not changed: no case of them seen.
