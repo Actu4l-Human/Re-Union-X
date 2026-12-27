@@ -3340,11 +3340,10 @@ function skillExpOf(stageId, exp) {
 // level up: si aggiunge un pieno di AP (il nuovo maxAp) a quello che c'era, anche
 // oltre il massimo (il client lo ammette: non ricarica sopra maxAp)
 function addBattleLux(lux) {
-  const rankBefore = luxRankFor(player.lux);
+  const luxBefore = player.lux, rankBefore = luxRankFor(luxBefore);
   const apBefore = apState().ap; // con la soglia del livello di prima
-  const ahead = chatCrew().filter((p) => p.lux > player.lux);
-  player.lux += lux;
-  tellParty('passed', ahead.filter((p) => p.lux <= player.lux));
+  player.lux += lux; // before anybody writes: this battle can begin a new day, whose news compares Lux as well
+  tellParty('passed', chatCrew().filter((p) => p.lux > luxBefore && p.lux <= player.lux));
   if (luxRankFor(player.lux) > rankBefore) {
     player.ap = apBefore + maxAp();
     player.apTime = realNow();
@@ -4347,7 +4346,7 @@ function botParties(now, leads = bots.PARTIES.slice(1)) {
 
 // The party chat: the companions in the player's party write there (party-chat.js), their leader is the first of them
 const isMate = (userId) => Boolean(botCount('party') && player.party?.members?.includes(userId - bots.BOT_BASE));
-const partyMates = () => (player.party ? botProfiles().filter((p) => isMate(p.userId)) : []);
+const partyMates = () => (botCount('party') && player.party ? botProfiles().filter((p) => isMate(p.userId)) : []);
 const chatCrew = () => (botCount('chat') ? partyMates() : []);
 const chatMe = () => ({ name: player.name, lux: player.lux || 0, quest: stageNumber(lastStoryStageId()) });
 const writeAs = ({ userId, text }) => chatRoutes.addMessage({ player, savePlayer, serverTime }, text, userId);

@@ -326,6 +326,13 @@ run('whoever_you_pass_in_battle_says_so', chatting((at) => {
   pass(6);
   assert.deepStrictEqual(told(), [200006, 200009, 200006]);
 }));
+run('nobody_claims_to_be_ahead_after_a_battle_over_the_change_of_day', chatting((at) => {
+  t.player.lux = t.botById(200006).lux + 5; // passed overnight
+  at(6);
+  t.addBattleLux(1e7); // and first again with this battle, by which the server learns of the new day
+  const news = written().slice(1).map(([, text]) => text);
+  assert.ok(news.some((text) => /passed me|more Lux than me/.test(text)) && !news.some((text) => /just passed you|My Lux is higher/.test(text)), `${news}`);
+}));
 run('whoever_played_union_cross_with_you_writes_about_it', chatting(() => {
   const { multiStageId } = t.masterRows('multiStage')[0];
   const finish = (...crew) => {
@@ -372,6 +379,9 @@ run('the_party_chat_can_be_switched_off', chatting((at) => {
   at(12);
   unread();
   assert.deepStrictEqual(written(), [[200003, 'Welcome to the party!'], [1, 'Hello']]);
+  t.player.serverOptions = { party: 0 };
+  delete t.player.bots;
+  assert.deepStrictEqual([written(), t.player.bots], [[[1, 'Hello']], undefined], 'without parties there is nobody to look for');
 }));
 // The boards with a score. `fn` gets the function that sets the clock to a time in the week of October 5, 2026, which begins on Monday at 08:00 UTC
 const competing = (fn) => () => {
