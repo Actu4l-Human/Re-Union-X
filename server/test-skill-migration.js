@@ -135,6 +135,16 @@ try {
   assert.strictEqual(n.skillId, scroogeSkill(medals.get(S6), 300, skills).skillId, 'Scrooge nuova');
   assert.ok(!(300 in p.medalSkills));
   assert.strictEqual(n.exp, expToReach(curve(n.skillId), skills.find((r) => r.skillId === n.skillId).maxLv), 'Scrooge nuova: EXP al massimo');
+
+  // 5. I-515: a Scrooge sold by the Moogle Shop with its skill at LV 1 goes to the maximum level; another Medal's skill stays
+  const up = skills.find((r) => r.maxLv === 20 && r.name === 'Attack Boost XV Max');
+  const other = [...medals.values()].find((r) => r.type === 1 && r.rare === 6).medalId;
+  p.medals.push({ userMedalId: 301, medalId: S6, level: 1, exp: 0, getDatetime: T6 }, { userMedalId: 302, medalId: other, level: 1, exp: 0, getDatetime: T6 });
+  for (const id of [301, 302]) p.medalSkills[id] = { userSkillId: 9000 + id, skillId: up.skillId, level: 1, exp: 0, getDatetime: T6 };
+  assert.strictEqual(quiet(() => t.raiseScroogeSkills()), 1);
+  assert.strictEqual(p.medalSkills[301].level, 20); assert.strictEqual(p.medalSkills[302].level, 1);
+  assert.strictEqual(p.medalSkills[301].exp, expToReach(curve(up.skillId), 20));
+  assert.strictEqual(quiet(() => t.raiseScroogeSkills()), 0);
 } finally {
   for (const f of [SAVE, SAVE + '.tmp']) try { fs.unlinkSync(f); } catch {}
 }

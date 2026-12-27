@@ -4666,6 +4666,22 @@ function migrateSkills() {
   savePlayer();
 }
 
+// I-515: the Moogle Shop sold its Scrooges with the skill at LV 1 (20% Overwrite Skill chance instead of 100%); a Scrooge never
+// levels its skill, so the ones a save still holds go up to the maximum level
+function raiseScroogeSkills() {
+  const t = medalSkillTables();
+  let n = 0;
+  for (const m of userMedalList()) {
+    const s = player.medalSkills?.[m.userMedalId], row = s && t.byId.get(s.skillId);
+    if (!row || !medalSkill.isSkillMedal(t.medals.get(m.medalId)) || !((s.level || 1) < row.maxLv)) continue;
+    s.level = row.maxLv;
+    if (t.expRows.get(row.expType)) s.exp = medalSkill.expToReach(t.expRows.get(row.expType), row.maxLv);
+    n++;
+  }
+  if (n) savePlayer();
+  return n;
+}
+
 // Organizzazione XIII (medalMapVersion 1): il master ha tolto i 13 doppioni 6★ «X A» 3004xx/3006xx (erano
 // le stesse medaglie degli id SE) e le 23 Tier 8 potenziate 20xxxxx/21xxxxx dei deal 2018 (ora la 6★ [+]
 // potenziata). Fonte: D:\Progetto_Restauro_KH_UX\tmp\sp2b\g4\medal_mapping_audit.md. Le 7★ «X A» restano.
@@ -7662,7 +7678,7 @@ else if (masterRows('medal').some((r) => r.type === 1 && r.maxLv === 120)) {
   if (n) console.log(`[save] I-476: ${n} 7★ Medal entries moved to the original level curve (old maximum LV 100 -> LV 120)`);
   if (pending) savePlayer();
 }
-if (player.created) migrateSkills(); else player.skillVersion = 1; // nuovo giocatore: gia' sulla tabella completa
+if (player.created) { migrateSkills(); raiseScroogeSkills(); } else player.skillVersion = 1; // nuovo giocatore: gia' sulla tabella completa
 
 if (player.created) {
   const before = JSON.stringify(player.keyblades || []);
@@ -7718,7 +7734,7 @@ module.exports._test = {
   // server/test-objective-skill.js (VIP! Skill, round 18)
   grantObjectiveReward, giveSkill,
   // server/test-skill-migration.js
-  migrateSkills, migrateMedalMap,
+  migrateSkills, raiseScroogeSkills, migrateMedalMap,
   // server/test-clock-migration.js
   migrateClock, clockMonthIndex: clock.monthIndex, userSkillElement, userSphereData, userKeybladeData,
   // server/test-clock-server.js
