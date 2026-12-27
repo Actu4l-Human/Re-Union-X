@@ -3,22 +3,23 @@
 const assert = require('assert');
 const clock = require('./clock');
 const { respondChat } = require('./routes-chat');
-const { respondPartyRanking, routePartyRanking, LUX_KEYS } = require('./routes-party-ranking');
+const { respondPartyRanking, routePartyRanking, LUX_KEYS, PARTY_KEYS } = require('./routes-party-ranking');
 const run = (name, fn) => { fn(); console.log(`ok ${name}`); };
 const now = '2026-11-30 09:00:00';
 function world(withBots = true) {
-  const player = { name: 'Player', lux: 1000000 };
+  const player = { name: 'Player', lux: 1000000, week: 0 };
   const presents = [];
   const deps = {
     player, clock, ret: () => ({}), send: (_, code, body) => { assert.strictEqual(code, 200); return body; },
     realNow: () => Date.UTC(2026, 10, 30, 9), serverTime: () => now, serverTimeAt: (ms) => clock.fakeString(ms, 0),
     userObject: () => ({ userId: 1 }), userDetailData: () => ({}), userAvatarData: () => ({}),
     publicUrl: 'http://localhost', outTime: () => now, savePlayer() {}, addPresent: (...args) => presents.push(args),
-    selfElement: (_, partyId) => ({ supportUserId: 1, partyId }), keyblade: () => ({}), weeklyLux: () => 0, lastStoryQuest: () => 1,
+    selfElement: (_, partyId) => ({ supportUserId: 1, partyId }), keyblade: () => ({}), weeklyLux: () => player.week, lastStoryQuest: () => 1,
   };
   if (withBots) Object.assign(deps, {
     recruits: () => [1, 4, 7, 10, 13, 16, 19, 22],
-    botMembers: (indexes, _, partyId) => indexes.map((i) => ({ supportUserId: 200000 + i, partyId })),
+    botMembers: (indexes, _, partyId) => indexes.map((i) => ({ supportUserId: 200000 + i, partyId, userRanking: { lux: 10 * i } })),
+    rivalParties: () => [2, 3].map((i) => ({ party: { partyId: 300000 + i }, lux: 400 * i })),
     botParties: () => [2, 3].map((i) => ({ leaderIndex: i, members: [i, i + 3],
       party: { partyId: 300000 + i, name: `Group ${i}`, message: 'Welcome', leaderUserId: 200000 + i },
       partyLeader: { supportUserId: 200000 + i } })),
@@ -26,7 +27,7 @@ function world(withBots = true) {
   if (withBots) deps.botRows = () => Array.from({ length: 24 }, (_, i) => ({
     userData: { user: { userId: 200001 + i }, userDetail: {} }, userAvatar: {}, lux: 999989 + i,
   }));
-  if (withBots) deps.lastLuxRank = () => 14;
+  if (withBots) Object.assign(deps, { lastLuxRank: () => 14, lastPartyRank: () => 2 });
   const call = (path, body = {}) => respondPartyRanking(deps, {}, routePartyRanking(path), path, body);
   return { player, deps, call, presents };
 }
@@ -44,7 +45,23 @@ run('lux_board', () => {
     assert.strictEqual(rows[13].lux, 1000000);
     assert.strictEqual(world(false).call(path)[key].lastRank, 1);
   }
-  assert.deepStrictEqual(world().call('/ranking/party').partyRanking.rankingDatas, []);
+});
+run('party_board', () => {
+  const shown = ({ call }, path = '/ranking/party') => {
+    const board = call(path)[PARTY_KEYS[path]];
+    assert.deepStrictEqual([board.rankingStatus, board.lastRank], [2, board.rankingDatas.length > 1 ? 2 : 0], 'no rivals, no place');
+    return board.rankingDatas.map((row) => [row.rank, row.party.partyId, row.lux]);
+  };
+  const w = world();
+  assert.deepStrictEqual(shown(w), [[1, 300003, 1200], [2, 300002, 800]], 'without a party');
+  w.call('/party/create');
+  for (const path of Object.keys(PARTY_KEYS)) assert.deepStrictEqual(shown(w, path), [[1, 300003, 1200], [2, 1, 920], [3, 300002, 800]]);
+  w.player.week = 280;
+  assert.deepStrictEqual(shown(w), [[1, 1, 1200], [2, 300003, 1200], [3, 300002, 800]], 'a tie is yours');
+  const alone = world(false);
+  assert.deepStrictEqual(shown(alone), []);
+  alone.call('/party/create');
+  assert.deepStrictEqual(shown(alone), [[1, 1, 0]]);
 });
 const apply = '/party/application/160310';
 run('own_party_has_members', () => {

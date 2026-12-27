@@ -69,7 +69,7 @@ const eventPages = require('./event-pages'); // Event Catalog web pages (Events 
 const gameCatalogPages = require('./game-catalog-pages'); // Game Catalog hub page (user 26-11)
 const makeGameCatalog = require('./make-game-catalog'); // Game Catalog banner (evStage 5000)
 const legalPages = require('./legal-pages');
-const { routePartyRanking, respondPartyRanking } = require('./routes-party-ranking');
+const { routePartyRanking, respondPartyRanking, PARTY_RANKING } = require('./routes-party-ranking');
 const chatRoutes = require('./routes-chat'); // chat del party (I-210)
 const routesXtres = require('./routes-xtres'); // x3 [ex tres] top and Classic Kingdom (I-391)
 const medalSkill = require('./medal-skill');
@@ -894,6 +894,12 @@ function servedMasterRowsBase(name, realMs) {
   // pvp / rankingPvp: the live PvP week runs over this game week in fake time, every other row in the past (routes-pvp.js servedRows)
   if (name === 'pvp' || name === 'rankingPvp') {
     try { return pvp().servedRows(name, rows, realMs); } catch (e) { console.log(`[pvp] served rows: ${e.message}`); return rows; }
+  }
+  // ranking: the party ranking of this week. The game shows its end on the Party tab, once openRankingIds names it
+  if (name === 'ranking') {
+    const week = clock.weekIndex(realMs), date = (ms) => clock.fakeString(ms, clock.twinOffset(realMs)), none = [0, 0, 0, 0, 0];
+    return [...rows, { rankingId: PARTY_RANKING, category: PARTY_RANKING, startDatetime: date(clock.weekStartOf(week)), endDatetime: date(clock.weekStartOf(week + 1) - 1000),
+      startRank: 0, endRank: 0, unionStartRank: none, unionEndRank: none, validReward: 0 }];
   }
   if (name === 'moogleshop') {
     const end = clock.fakeString(clock.weekStartOf(clock.weekIndex(realMs) + 1), clock.twinOffset(realMs));
@@ -2618,17 +2624,24 @@ function selfPlayerElement(now, medal, partyId = 0) {
 // The save keeps the seed and what the companions have gained (bots.advance). The rest is rebuilt on a new day of the game, on a new story
 // date or on a change to the player's Keyblades.
 var botMemo = null;
+const ownParty = () => (player.party ? player.party.host || 1 : 0); // which of bots.PARTIES the player is in
+function botState() {
+  const state = (player.bots ||= { seed: (realNow() & 0x7fffffff) || 1 }), own = player.weeklyLux;
+  if (bots.advance(state, clock.dayIndex(realNow()), () => ({ lux: player.lux || 0, need: luxLevels(), pace: options.valueOf(player.serverOptions, 'pace') / 100,
+    party: ownParty(), gained: (week) => (own?.period === week ? own.lux : 0) }))) savePlayer();
+  return state;
+}
 function botProfiles() {
-  const today = clock.dayIndex(realNow()), state = (player.bots ||= { seed: (realNow() & 0x7fffffff) || 1 });
-  if (bots.advance(state, today, () => ({ lux: player.lux || 0, need: luxLevels(), pace: options.valueOf(player.serverOptions, 'pace') / 100 }))) savePlayer();
+  const state = botState();
   const ids = ownedKeyblades().map((k) => k.keybladeId);
   const date = String(storyCtx().shopFrom).slice(0, 10);
   const key = [state.seed, state.day, state.lux, date, ids].join('|');
   if (botMemo && botMemo.key === key) return botMemo.list;
   const ctx = pvpOpponentCtx({ startTime: date, holdKeyblade: ids, validHoldKeyblade: ids.length }, 0);
   const avatar = userAvatarData();
-  const progress = (k) => ({ lux: state.lux[k], weekLux: state.lux[k] - state.from[k], level: luxRankFor(state.lux[k]) });
-  botMemo = { key, list: bots.roster(state.seed).map((b, k) => bots.build({ ...b, ...progress(k) }, ctx, avatar)).filter(Boolean) };
+  const need = luxLevels(), progress = (b, k) => ({ lux: state.lux[k], weekLux: state.lux[k] - state.from[k], level: luxRankFor(state.lux[k]),
+    quest: bots.questAt(b, state.lux[k], need, STORY_LAST) });
+  botMemo = { key, list: bots.roster(state.seed).map((b, k) => bots.build({ ...b, ...progress(b, k) }, ctx, avatar)).filter(Boolean) };
   return botMemo.list;
 }
 const botById = (userId) => (bots.isBot(userId) ? botProfiles().find((p) => p.userId === Number(userId)) : undefined);
@@ -4225,7 +4238,10 @@ function limitedGone(row, realMs) {
 // delle missioni settimanali (missionType 3), player.weeklyLux = {period, lux}. weeklyLux(n) aggiunge, weeklyLux() legge.
 function weeklyLux(n = 0) {
   const period = clock.weekIndex(realNow());
-  if (!player.weeklyLux || player.weeklyLux.period !== period) player.weeklyLux = { period, lux: 0 };
+  if (player.weeklyLux?.period !== period) {
+    if (player.bots) botState(); // their week ends with the number of the old one
+    player.weeklyLux = { period, lux: 0 };
+  }
   player.weeklyLux.lux += n;
   return player.weeklyLux.lux;
 }
@@ -4296,15 +4312,16 @@ function monthlyUntil(realMs = realNow()) {
   return Number.isInteger(m) && now >= m && now <= m + 1 ? clock.monthEndOf(m + 1) : 0;
 }
 
-function botParties(now) {
+// the companions form three groups. The search offers the parties of the last two; the first group joins a party the player creates
+function botParties(now, leads = bots.PARTIES.slice(1)) {
   if (!botCount('party')) return [];
   const all = botProfiles();
-  return [2, 3].map((lead) => {
+  return leads.map((lead) => {
     const leader = all.find((p) => p.index === lead);
     if (!leader) return null;
     const members = all.filter((p) => p.index % 3 === lead % 3).map((p) => p.index);
     const partyId = bots.BOT_PARTY_BASE + lead;
-    return { leaderIndex: lead, members, partyLeader: botElement(leader, now, partyId),
+    return { leaderIndex: lead, members, lux: bots.partyLux(player.bots, lead), partyLeader: botElement(leader, now, partyId),
       party: { partyId, unionId: leader.unionId, rank: 3, name: `${leader.name}'s Party`, playStyle: 0, agreeType: 0,
         message: bots.COMMENT, memberCount: members.length, leaderUserId: leader.userId, adminUserIds: [], leaderAppointDate: now, newcomerDate: now,
         chatId: 1, chatEndpointUrl: chatRoutes.CHAT_URL({ publicUrl: PUBLIC_URL }) } };
@@ -4325,12 +4342,14 @@ function partyDeps() {
       userData: { user: botUser(p, now), userDetail: botDetail(p) }, userAvatar: p.userAvatar, lux: p.lux,
     })) : [],
     lastLuxRank: () => (botCount('ranking') ? player.bots?.place || 0 : 1),
+    lastPartyRank: () => player.bots?.partyPlace || 0,
+    rivalParties: (now) => (botCount('ranking') ? botParties(now, bots.PARTIES.filter((lead) => lead !== ownParty())) : []),
     botParties,
     recruits: () => botCount('party') ? botProfiles().filter((p) => p.index % 3 === 1).map((p) => p.index) : [],
     botMembers: (indexes, now, partyId) => botCount('party') ? botProfiles().filter((p) => indexes.includes(p.index)).map((p) => ({
       ...botElement(p, now, partyId), userKeyblade: p.userKeyblade, userRanking: { lux: p.weekLux, rank: botRank(p) }, // the home shows «Weekly Lux»
-      lastStageId: stageNumber(lastStoryStageId()), comment: bots.COMMENT, linkPlatformId: '', userColosseumRanking: 0, userPvpRanking: 0,
-      raidHelpNumber: p.index * 3,
+      lastStageId: p.quest, comment: bots.COMMENT, linkPlatformId: '', userColosseumRanking: 0, userPvpRanking: 0,
+      raidHelpNumber: player.raid?.helped?.[p.userId] || 0,
     })) : [],
     greet: () => {
       const m = chatMembers();
@@ -7324,6 +7343,9 @@ function handler(scheme) {
         let body = { lastRankingResults: [], rankingRewardIds: [], openRankingIds: [], rankingReward: [] };
         try { body = pvp().rewardCheck(); } catch (e) { console.log(`[pvp] rewardCheck: ${e.message}`); }
         return send(res, 200, { ret: ret(), ...body });
+      }
+      if (kind === 'rankingrewardcheck' && Number(entry.bodyDecoded?.type) === PARTY_RANKING) {
+        return send(res, 200, { ret: ret(), lastRankingResults: [], rankingRewardIds: [], openRankingIds: [PARTY_RANKING], rankingReward: [] });
       }
       if (kind === 'rankingrewardcheck') return hsc().respondRewardCheck(res, entry.bodyDecoded); // HSC only on {type: 5}
       if (kind === 'hscranking') return hsc().respondRanking(res, req.url.split('?')[0].toLowerCase());

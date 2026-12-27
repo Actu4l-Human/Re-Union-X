@@ -187,11 +187,40 @@ run('your_place_last_week', () => {
   assert.strictEqual(state.place, sunday, 'the same all week');
 });
 
+run('your_party_last_week', () => {
+  // a week from Monday to Monday (5005 to 5012) in the party of one of the first three companions; before the end the board shows `sums`
+  const week = (party, lux) => {
+    const state = from(200, 5005), asked = [], player = () => ({ ...game(200)(), party, gained: (n) => { asked.push(n); return lux; } });
+    bots.advance(state, 5011, player);
+    const sums = bots.PARTIES.map((p) => bots.partyLux(state, p));
+    bots.advance(state, 5012, player);
+    assert.deepStrictEqual(asked, party ? [5005 / 7] : [], 'asks for the week that ends');
+    return { place: state.partyPlace, sums };
+  };
+  const { place, sums } = week(0, 0), order = [...bots.PARTIES].sort((a, b) => sums[b - 1] - sums[a - 1]), [best, middle, last] = order;
+  assert.strictEqual(place, 0, 'no party, no place');
+  assert.strictEqual(sums.reduce((a, b) => a + b), (() => { const s = from(200, 5005); bots.advance(s, 5011, game(200)); return s.lux.reduce((sum, x, k) => sum + x - s.from[k], 0); })(), 'everyone is in one party');
+  assert.deepStrictEqual([best, middle, last].map((p) => week(p, 0).place), [1, 2, 3]);
+  const gap = sums[best - 1] - sums[last - 1];
+  assert.deepStrictEqual([week(last, gap - 1).place, week(last, gap).place], [2, 1], 'you win a tie');
+});
+
 run('the_last_level_is_the_end', () => {
   const state = from(998);
   const start = state.lux;
   for (let day = 5001; day < 5400; day++) bots.advance(state, day, game(999, 4));
   assert(state.lux.every((lux, k) => lux === Math.max(start[k], NEED[998])), 'at the last level, and nobody loses Lux');
+});
+
+run('their_place_in_the_story', () => {
+  const quest = (bot, level) => bots.questAt(bot, NEED[level - 1], NEED, 979), list = bots.roster(42);
+  const at100 = list.map((bot) => quest(bot, 100)), mean = at100.reduce((a, b) => a + b) / 24;
+  assert(mean > 360 && mean < 440, `about four quests a level: ${at100}`);
+  assert(new Set(at100).size > 12 && Math.max(...at100) < 2 * Math.min(...at100), `quests ${at100}`);
+  for (const bot of list) {
+    const way = Array.from({ length: 999 }, (_, i) => quest(bot, i + 1));
+    assert(way[0] >= 1 && way[998] === 979 && way.every((q, i) => Number.isInteger(q) && (!i || q >= way[i - 1])), 'nobody goes back in the story');
+  }
 });
 
 run('daily', () => {

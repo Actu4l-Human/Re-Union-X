@@ -32,6 +32,8 @@ const call = (fn, body) => {
   fn({ writeHead(code) { assert.strictEqual(code, 200); }, end(buf) { out = JSON.parse(buf); } }, body);
   return out;
 };
+const { respondPartyRanking } = require('./routes-party-ranking');
+const request = (path, body) => call((res) => respondPartyRanking(t.partyDeps(), res, t.route(path), path, body));
 run('on_by_default', () => {
   const list = t.supportBots();
   assert.ok(list.length >= 1 && list.length <= 5);
@@ -110,8 +112,6 @@ run('selected_profile', () => {
   try { assert.strictEqual(profile(p.userId).userData.user.userId, 1); } finally { delete process.env.KHUX_BOTS; }
 });
 run('party_integration', () => {
-  const { respondPartyRanking } = require('./routes-party-ranking');
-  const request = (path, body) => call((res) => respondPartyRanking(t.partyDeps(), res, t.route(path), path, body));
   const { partyList } = request('/party/search/active');
   assert.deepStrictEqual(partyList.map((row) => row.party.partyId), [300002, 300003]);
   const joined = request('/party/application/160310', { partyId: partyList[0].party.partyId, message: 'Hi' });
@@ -129,8 +129,6 @@ run('party_integration', () => {
   assert.strictEqual(t.player.chat.messages.at(-1).userId, 200001);
 });
 run('companions_gain_lux_on_their_own', () => {
-  const { respondPartyRanking } = require('./routes-party-ranking');
-  const request = (path) => call((res) => respondPartyRanking(t.partyDeps(), res, t.route(path), path));
   const board = () => new Map(request('/ranking/lux').luxRanking.rankingDatas.filter((row) => t.botById(row.userData.user.userId))
     .map((row) => [row.userData.user.userId, { lux: row.lux, level: row.userData.userDetail.luxRank }]));
   const party = () => request('/party/member/list').partyUserList.filter((m) => t.botById(m.supportUserId));
@@ -164,8 +162,7 @@ run('companions_gain_lux_on_their_own', () => {
   } finally { Date.now = real; delete t.player.serverOptions; }
 });
 run('the_board_shows_the_place_of_last_week', () => {
-  const { respondPartyRanking } = require('./routes-party-ranking');
-  const board = () => call((res) => respondPartyRanking(t.partyDeps(), res, t.route('/ranking/lux'), '/ranking/lux')).luxRanking;
+  const board = () => request('/ranking/lux').luxRanking;
   const place = ({ rankingDatas }) => rankingDatas.find((row) => row.userData.user.userId === 1).rank;
   const real = Date.now, at = (...utc) => { Date.now = () => Date.UTC(...utc); return board(); };
   try {
@@ -182,5 +179,96 @@ run('the_board_shows_the_place_of_last_week', () => {
     t.player.serverOptions = { ranking: 0 };
     assert.strictEqual(board().lastRank, 1, 'alone on the board, as in the official version');
   } finally { Date.now = real; delete t.player.serverOptions; }
+});
+run('companions_move_on_in_the_story', () => {
+  const quests = () => request('/party/member/list').partyUserList.filter((m) => t.botById(m.supportUserId)).map((m) => m.lastStageId);
+  const real = Date.now, at = (...utc) => { Date.now = () => Date.UTC(...utc); return quests(); };
+  try {
+    t.player.lux = 1000000;
+    t.player.bots = { seed: 42 };
+    const before = at(2026, 9, 7, 9), after = at(2026, 9, 14, 9);
+    assert.strictEqual(before.length, 8);
+    assert.ok(new Set(before).size > 4, `quests ${before}`);
+    assert.ok(after.every((q, i) => q >= before[i]) && after.some((q, i) => q > before[i]), `quests ${before} -> ${after}`);
+    t.player.lux = 3e16;
+    t.player.bots = { seed: 42 };
+    assert.deepStrictEqual(new Set(quests()), new Set([979]), 'the story ends at Quest 979');
+  } finally { Date.now = real; }
+});
+run('parties_compete_by_the_lux_of_the_week', () => {
+  const board = () => request('/ranking/party').partyRanking.rankingDatas, ids = () => board().map((row) => row.party.partyId).sort();
+  const memberSum = () => request('/party/member/list').partyUserList.reduce((sum, m) => sum + m.userRanking.lux, 0);
+  const real = Date.now;
+  try {
+    Date.now = () => Date.UTC(2026, 9, 7, 9); // a Wednesday
+    t.player.lux = 1000000;
+    t.player.bots = { seed: 42 };
+    t.botProfiles();
+    Date.now = () => Date.UTC(2026, 9, 9, 9);
+    t.player.weeklyLux = { period: require('./clock').weekIndex(Date.now()), lux: 5000 };
+    const rows = board(), mine = rows.find((row) => row.party.partyId === 1);
+    assert.deepStrictEqual(ids(), [1, 300002, 300003]);
+    assert.deepStrictEqual(mine.party, request('/party').party);
+    assert.deepStrictEqual(Object.keys(rows.find((row) => row !== mine).party).sort(), Object.keys(mine.party).sort());
+    assert.strictEqual(mine.lux, memberSum());
+    assert.ok(mine.lux > 5000 && rows.every((row, i) => row.rank === i + 1 && (!i || rows[i - 1].lux >= row.lux)));
+    assert.strictEqual(rows.reduce((sum, row) => sum + row.lux, 0), 5000 + t.botProfiles().reduce((sum, p) => sum + p.weekLux, 0), 'every companion counts for one party');
+    request('/party/leave');
+    assert.deepStrictEqual(ids(), [300001, 300002, 300003]);
+    request('/party/application/160310', { partyId: 300003 });
+    assert.deepStrictEqual([ids(), board().find((row) => row.party.partyId === 300003).party.memberCount], [[300001, 300002, 300003], 9]);
+    assert.strictEqual(board().find((row) => row.party.partyId === 300003).lux, memberSum());
+    t.player.serverOptions = { ranking: 0 };
+    assert.deepStrictEqual(ids(), [300003]);
+    t.player.serverOptions = { party: 0 };
+    assert.deepStrictEqual(board().map((row) => [row.rank, row.lux]), [[1, 5000]], 'without companions the player is alone');
+  } finally { Date.now = real; delete t.player.serverOptions; delete t.player.party; delete t.player.weeklyLux; }
+});
+// what the game does for one request: `body` goes out encrypted with the key of the session
+const http = (url, body) => {
+  const req = Object.assign(new (require('events'))(), { url, method: body ? 'POST' : 'GET', headers: {} });
+  let out;
+  t.handler('http')(req, { writeHead() {}, end(buf) { out = JSON.parse(buf); } });
+  if (body) req.emit('data', Buffer.from(require('./khux-codec').encode(body, http('/system/session').sharedSecurityKey)));
+  req.emit('end');
+  return out;
+};
+run('the_party_tab_says_when_the_week_ends', () => {
+  const open = (type) => http('/ranking/reward/check', { type });
+  const { rankingTermStart, rankingTermEnd } = request('/ranking/lux').luxRanking;
+  const row = t.servedMasterRows('ranking', Date.now()).find((r) => r.rankingId === open(2).openRankingIds[0]);
+  assert.deepStrictEqual([row.startDatetime, row.endDatetime], [rankingTermStart, rankingTermEnd], 'the same week as the Solo tab');
+  assert.deepStrictEqual(Object.keys(row).sort(), Object.keys(t.masterRows('ranking')[0]).sort(), 'the game wants every column');
+  assert.deepStrictEqual([open(2).lastRankingResults, open(4).openRankingIds], [[], []], 'no results window, and Solo needs no row');
+});
+run('the_party_tab_shows_the_place_of_last_week', () => {
+  const board = () => request('/ranking/party/own').partyRankingOwn;
+  const real = Date.now, at = (...utc) => { Date.now = () => Date.UTC(...utc); };
+  try {
+    at(2026, 9, 5, 9); // a Monday
+    t.player.lux = 1000000;
+    t.player.bots = { seed: 42 };
+    t.botProfiles();
+    at(2026, 9, 11, 9);
+    const { lastRank, rankingDatas: [best, middle, last] } = board(), { partyId } = last.party;
+    assert.strictEqual(lastRank, 0);
+    request('/party/application/160310', { partyId });
+    const sunday = JSON.stringify(t.player), period = t.weekIndex(Date.now());
+    [[3, 0], [2, middle.lux - last.lux], [1, best.lux - last.lux]].forEach(([place, lux]) => {
+      // on Monday the player's own number starts again, whoever asks first
+      for (const first of [() => board(), () => request('/party/member/list'), () => t.partyDeps().weeklyLux()]) {
+        at(2026, 9, 11, 9);
+        Object.assign(t.player, JSON.parse(sunday), { weeklyLux: { period, lux } });
+        assert.strictEqual(board().rankingDatas.find((row) => row.party.partyId === partyId).rank, place);
+        at(2026, 9, 12, 9);
+        first();
+        assert.deepStrictEqual([board().lastRank, t.partyDeps().weeklyLux()], [place, 0]);
+      }
+    });
+    for (const off of [{ ranking: 0 }, { party: 0 }]) {
+      t.player.serverOptions = off;
+      assert.deepStrictEqual([board().rankingDatas.length, board().lastRank], [1, 0], 'without rivals there is no place');
+    }
+  } finally { Date.now = real; delete t.player.serverOptions; delete t.player.party; delete t.player.weeklyLux; }
 });
 console.log('test-bots-server: OK');

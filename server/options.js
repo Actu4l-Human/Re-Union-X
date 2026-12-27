@@ -44,7 +44,7 @@ const SECTIONS = [
     { id: 'party', choices: SWITCH, def: 1, name: 'Parties', when: 'Open Party again to see it.',
       text: 'Two parties you can join, members for your own party, and answers in the party chat.' },
     { id: 'ranking', choices: SWITCH, def: 1, name: 'Lux rankings', when: 'Open the Rankings again to see it.',
-      text: 'Generated players above and below you on the Lux boards.' },
+      text: 'Generated players and their parties compete with you on the Lux boards.' },
     { id: 'pace', of: 'ranking', choices: [[0, '0'], [50, '½'], [100, '1'], [200, '2'], [400, '4']], def: 100, name: 'Levels a day', when: 'It counts from the next day.',
       text: 'What a companion gains on average. Each has their own pace: those behind you hurry, those ahead take it easier.' },
   ]],

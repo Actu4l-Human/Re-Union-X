@@ -777,7 +777,15 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   goes back further had been wrong before, and the count goes on from there. `from` is their Lux at the start of
   the week: the home bubble «Weekly Lux» of the party shows the difference. `place` is the player's place among them at that moment, the
   «Last Week» of the Lux boards (`lastRank`, 0 in the first week). The profile, the party list and the boards show the level that belongs
-  to the Lux.
+  to the Lux. Their story quest follows from the level as well (`questAt`): four quests a level, as in two saves of a tester, times
+  0.75 to 1.25 for each companion, Quest 979 at most.
+- **Party tab of the Rankings** (137/138/184): a row is `{party, lux, rank}` with the `party` of 83. The companions form three parties
+  (`bots.PARTIES`: every third one, led by the first three), and the player's party takes the place of one of them: the one that was
+  joined, or the first for a party the player created. They compete by the Lux their members gained since Monday, which is what their
+  bubbles show as «Weekly Lux». `partyPlace` is the place of the player's party when the last week ended. Emblem, title and time left
+  stay empty («Text Label») until `POST /ranking/reward/check` {type 2} names an open ranking in `openRankingIds`. The client looks that
+  number up in the `ranking` table and shows the row's `endDatetime`, and it does not check that the row exists: without it the tab
+  crashes. So the served table always ends with row 2, for the week of the session. Tried on the emulator on 26 December 2026.
 - **Save editor** (`save-editor.js`, `GET /web/save`, opened from the Save editor row of Other > Notices): the player changes the save
   by the game's own rules. An area (`save-edit-*.js`) describes its pages as data: each field says what it accepts and how to set it, so
   the page offers exactly that and the server refuses the rest. What follows from a value changes with it, through the function the game
@@ -826,7 +834,7 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
     in WW (crash): imported from JP (`jp_coco_layouts.txt`). Tabs: 91 `/party/applicant/list`
     {partyApplicants, partyUserList}, 100 `/party/invite/list` {partyOffers, partyUserList}, 102 `/party/offer/list`
     {partyOffers, partyList}; 89 `/party/application/list` {partyApplicants, partyList}: all empty.
-  - Rankings = party rankings 137/138/184 (empty); Search = 87 `/party/search/active` (empty).
+  - Rankings = party rankings 137/138/184 (above); Search = 87 `/party/search/active`.
   - «Receive 100 Jewels for joining your first party!» (text of PartyTop_Initial): at the first create `firstReward` 1,
     `flagFirstReward` 1 from then on (`player.partyFirstRewardDone`) and gift «First Party Bonus» Jewel x100 in the Presents
     (`addPresent`): the client shows nothing after the 79 and does not re-read the jewels. Bench 15-10: Collect -> «Received

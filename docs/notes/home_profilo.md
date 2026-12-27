@@ -30,8 +30,9 @@ History: [../journal/fino-al-2026-10-11.md](../journal/fino-al-2026-10-11.md). T
   Quest Progress = `lastStageId` shown as is (quest number, not the stageId: with the stageId «Quest 5020»):
   now the most advanced story quest (id 1-979 since 21-10) cleared (`lastStoryStageId`, «Quest 132»). Weekly Lux = `userRanking.lux`:
   previously the total Lux, now `player.weeklyLux` {period, lux} (week of the weekly missions, added at every
-  /stage/clear). Raid Support `raidHelpNumber` 0, PVE/PVP «---» (`userColosseumRanking`/`userPvpRanking` 0): correct
-  as long as raids, Colosseum and PvP do not exist.
+  /stage/clear). Raid Support = `raidHelpNumber`, in how many raids somebody helped (`player.raid.helped`): a companion once for every
+  boss of the player they strike at, the player once for every raid boss of a companion won. PVE/PVP «---»
+  (`userColosseumRanking`/`userPvpRanking` 0). What a companion shows as Quest Progress: [server](server.md) «The companions' own progress».
 - Tap on the plaza: whoever is not in a
   party (`userParty.isJoin` 0) sees Chirithy with the speech bubble `MyPage_ChirishiBaloon.json`
   (`Txt_Name`, text 101000022, «Join a party and make new friends!»), generated from

@@ -13,9 +13,11 @@
 //   Senza la 133: «200 ERROR :133» toccando Rankings (banco 14-10).
 // - High score, 135/136/179 (highscoreRanking,...Own,...Border): server/routes-hsc.js (elemento = record completo del giocatore).
 // - Party, 137/138/184 (partyRanking,...Own,...Border): rankingDatas, rankingStatus,
-//   lastRank, updateTime, nextUpdateTime.
+//   lastRank, updateTime, nextUpdateTime; row = {party (as in 83), lux uint64, rank uint} (parser at 687548 of the arm64 client).
+//   The header (c52ce4) shows the emblem of the Union, the title and the end only when /ranking/reward/check {type 2} names an open
+//   ranking: PARTY_RANKING, a row of the `ranking` table (servedMasterRows). A number without a row would crash the client.
 // - Coliseum, 139/140/180 (colosseumRanking,...Own,...Border): server/routes-colosseum.js.
-// Only the Lux boards include companions. The player wins ties.
+// Only the Lux and the party board include companions. The player and their party win ties.
 //
 // Party: 83 /party, 86 /party/member/list, 81 PUT /party/notice e 24 /payment/info hanno gia' uno
 // schema verificato (api_responses_ww431.json). Qui:
@@ -44,9 +46,11 @@ const LUX_KEYS = {
 };
 // High Score (135/136/179) is answered by routes-hsc.js (Events Part 8 Task 5), the Coliseum (139/140/180) by routes-colosseum.js
 // (Coliseum Part 1 Task 3)
-const EMPTY_KEYS = {
+const PARTY_KEYS = {
   '/ranking/party': 'partyRanking', '/ranking/party/own': 'partyRankingOwn', '/ranking/party/border': 'partyRankingBorder',
 };
+
+const PARTY_RANKING = 2; // the type of the Party tab in /ranking/reward/check, and the number and category of its row
 
 function routePartyRanking(p) {
   if (p === '/party/login') return 'partylogin';
@@ -59,7 +63,7 @@ function routePartyRanking(p) {
   if (p === '/party/member/list') return 'partymembers';
   if (p === '/party/detail') return 'partydetail';
   if (p === '/party/search/active') return 'partysearch';
-  if (LUX_KEYS[p] || EMPTY_KEYS[p]) return 'rankinglist';
+  if (LUX_KEYS[p] || PARTY_KEYS[p]) return 'rankinglist';
   return null;
 }
 
@@ -183,7 +187,7 @@ function respondPartyRanking(deps, res, kind, p, body) {
     const partyUserList = pt ? [{
       ...deps.selfElement(now, partyId),
       userKeyblade: deps.keyblade(), userRanking: { lux: deps.weeklyLux(), rank: 1 }, lastStageId: deps.lastStoryQuest(),
-      comment: player.comment || '', linkPlatformId: '', userColosseumRanking: 0, userPvpRanking: 0, raidHelpNumber: 0,
+      comment: player.comment || '', linkPlatformId: '', userColosseumRanking: 0, userPvpRanking: 0, raidHelpNumber: player.raid?.helped?.[1] || 0,
     }, ...members] : [];
     return send(res, 200, withParty({ partyUserList }));
   }
@@ -205,7 +209,11 @@ function respondPartyRanking(deps, res, kind, p, body) {
     // «Last Week»: the player's place, 0 = none yet; alone on the board it is 1
     return send(res, 200, { ret: ret(), [LUX_KEYS[p]]: { ...base, rankingDatas: rows, lastRank: deps.lastLuxRank ? deps.lastLuxRank() : 1 } });
   }
-  return send(res, 200, { ret: ret(), [EMPTY_KEYS[p]]: { ...base, rankingDatas: [] } });
+  // the parties by the Lux their members gained this week: the sum of the «Weekly Lux» in their bubbles
+  const own = party ? [{ party, lux: members.reduce((sum, m) => sum + m.userRanking.lux, deps.weeklyLux()) }] : [];
+  const rivals = deps.rivalParties?.(now) || [];
+  const rankingDatas = [...own, ...rivals].sort((a, b) => b.lux - a.lux).map((row, i) => ({ party: row.party, lux: row.lux, rank: i + 1 }));
+  return send(res, 200, { ret: ret(), [PARTY_KEYS[p]]: { ...base, rankingDatas, lastRank: rivals.length ? deps.lastPartyRank() : 0 } });
 }
 
-module.exports = { routePartyRanking, respondPartyRanking, LUX_KEYS, EMPTY_KEYS };
+module.exports = { routePartyRanking, respondPartyRanking, LUX_KEYS, PARTY_KEYS, PARTY_RANKING };

@@ -68,7 +68,7 @@ function build(bot, ctx, ownAvatar) {
   const userKeyblade = ctx.keybladeElement(rows[0], BOT_KB_BASE + bot.index, 0, [], attack, defense);
   const userAvatar = [1, 2].some((g) => ctx.parts?.[g]?.[2]?.length)
     ? { ...ownAvatar, ...pickLook(mulberry32(bot.seed * 13 + 5), ctx.parts) } : ownAvatar;
-  return { index: bot.index, userId: bot.userId, name: bot.name, lux: bot.lux, weekLux: bot.weekLux, level: bot.level,
+  return { index: bot.index, userId: bot.userId, name: bot.name, lux: bot.lux, weekLux: bot.weekLux, level: bot.level, quest: bot.quest,
     unionId: 1 + Math.floor(rng() * 5), keybladeId: rows[0].keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade };
 }
 
@@ -92,20 +92,34 @@ function luxAt(level, need) {
   return full < need.length ? Math.round(need[full - 1] + (level - full) * (need[full] - need[full - 1])) : need[need.length - 1];
 }
 
+// The companions form three parties, each named after the one who leads it: 1 to 3 in the roster
+const PARTIES = [1, 2, 3];
+/** the Lux the companions of a party have gained since the week began */
+const partyLux = ({ lux, from }, party) => lux.reduce((sum, had, k) => ((k + 1 - party) % PARTIES.length ? sum : sum + had - from[k]), 0);
+/** the place of the player's party among them; the player has gained `gained` that week, and wins a tie */
+function partyPlace(state, party, gained) {
+  const own = partyLux(state, party) + gained;
+  return 1 + PARTIES.filter((other) => other !== party && partyLux(state, other) > own).length;
+}
+
 const WEEK = 7; // days, from Monday to Monday; also the most that counts after a break
 const NEAR = 20; // as many levels behind the player, a companion gains twice as much; as many ahead, half as much
 const chance = (seed, n) => mulberry32((seed + n * 2654435761) >>> 0)(); // 0 to 1, always the same for a companion and a day
 
 /** Lets the days of the game up to `today` pass for the companions of `state` (player.bots): seed, day (the last one counted), lux (of each, in
- *  the order of the roster), week and from (their Lux when that week began), place (the player's among them at that moment, none in their
- *  first week). player(): lux, need, and pace, the levels gained on an average day. Returns false when `today` is counted already */
+ *  the order of the roster), week and from (their Lux when that week began), place and partyPlace (of the player and of the player's party
+ *  when the last week ended, none in their first week). player(): lux, need, pace (the levels gained on an average day), party (which of
+ *  PARTIES the player is in) and gained(week), the player's Lux of a week. Returns false when `today` is counted already */
 function advance(state, today, player) {
   if (today <= state.day && today > state.day - WEEK) return false; // a clock further back than that had been wrong before: start from there
-  const { lux, need, pace } = player(), list = roster(state.seed), mine = levelAt(lux, need);
+  const { lux, need, pace, party, gained } = player(), list = roster(state.seed), mine = levelAt(lux, need);
   const open = (day) => {
     const week = Math.floor(day / WEEK);
     if (state.week === week) return;
-    if (state.from) state.place = 1 + state.lux.filter((theirs) => theirs > lux).length;
+    if (state.from) {
+      state.place = 1 + state.lux.filter((theirs) => theirs > lux).length;
+      state.partyPlace = party ? partyPlace(state, party, gained(state.week)) : 0;
+    }
     Object.assign(state, { week, from: state.lux });
   };
   if (!state.lux) {
@@ -130,5 +144,9 @@ function daily(list, day, count) {
   return Array.from({ length: count }, (_, i) => list[(start + i) % list.length]);
 }
 
-module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, CHAT_LINES, SURFACES,
-  on, isBot, roster, build, element, raidUser, advance, daily };
+const QUESTS = 4; // the story quests that go with a level, as in two saves of a tester: Quest 310 at LV 76, all 979 before LV 296
+/** the story quest a companion is at, `last` at most: it follows from their level, and some care more for the story than others */
+const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux, need) * QUESTS * (0.75 + 0.5 * chance(bot.seed, 1)))); // day 1 is long past
+
+module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, CHAT_LINES, SURFACES, PARTIES,
+  on, isBot, roster, build, element, raidUser, partyLux, advance, questAt, daily };

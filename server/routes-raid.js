@@ -275,6 +275,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       r.lastFight.host = rel.host;
       r.lastFight.hostDamage = rel.hostDamage;
       r.relief = null;
+      countHelp(USER_ID);
     } else {
       r.boss = null;
       const day = clock.dayIndex(nowMs);
@@ -308,6 +309,12 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
     for (const it of rewards.entryItems(entry, rows)) if (it.type === 7) grantItem(it);
   }
 
+  // «Raid Support» of the party list: in how many raids somebody helped (player.raid.helped, { userId: number })
+  function countHelp(userId) {
+    const helped = player.raid.helped ||= {};
+    helped[userId] = (helped[userId] || 0) + 1;
+  }
+
   // After a lost fight. boss.helpers keeps who took how much: the results come later, when others may be on the options page or on duty
   function helpersStrike(boss) {
     const team = helpers(), taken = fight.helpFight(boss, HELP_SHARE * helpOf(team) / 100);
@@ -317,7 +324,10 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       const damage = Math.floor(taken * HELP_SPLIT[i] / helpOf(team));
       const known = boss.helpers.find((h) => h.user.userId === user.userId);
       if (known) known.damage += damage;
-      else boss.helpers.push({ user, damage });
+      else {
+        boss.helpers.push({ user, damage });
+        countHelp(user.userId);
+      }
     });
   }
 

@@ -189,6 +189,21 @@ const tests = {
       assert.deepStrictEqual(w.call('member', { raidId }).cooperators.slice(1).map((c) => [c.user.userId, c.damage]), split);
     }
   },
+  raid_support_counts_the_raids_helped_in() {
+    const w = world({ helpers, reliefHost: () => helpers()[0] }), helped = () => w.player.raid.helped;
+    w.spawn();
+    w.start(); w.clearParts([900, 100, 200]);
+    w.start(); w.clearParts([600, 100, 200]);
+    assert.deepStrictEqual(helped(), { 200001: 1, 200002: 1, 200003: 1 }, 'two fights against one boss are one raid');
+    w.start(); w.clearParts([0, 100, 200]);
+    const { raidId } = w.call('list').raids[0].raid;
+    w.call('start', { raidId });
+    w.call('clear', { parts: [{ partsId: 1, hp: 0, damage: 600 }] });
+    assert.deepStrictEqual(helped(), { 1: 1, 200001: 1, 200002: 1, 200003: 1 }, "the player helped by winning a companion's raid");
+    w.now += 2000;
+    w.spawn(); w.start(); w.clearParts([900, 100, 200]);
+    assert.deepStrictEqual(helped(), { 1: 1, 200001: 2, 200002: 2, 200003: 2 });
+  },
   // the player can change the options, or a new day the helpers, between the fight and its results
   results_name_who_struck() {
     let team = helpers(), host = helpers()[0];
@@ -1696,8 +1711,9 @@ function wiring() {
   fs.readFileSync = (f, ...a) => (String(f).endsWith('raidReward.json') ? JSON.stringify([coinRow]) : readFile(f, ...a));
   Object.assign(bossRow, { rewardId: [REWARD, REWARD, REWARD, REWARD, REWARD], mvpRewardId: [REWARD, REWARD, REWARD, REWARD, REWARD], destroyAllRewardId: [REWARD, REWARD, REWARD, REWARD, REWARD] });
   const fight = require('./raid-fight');
-  p.raid.boss = fight.newBoss({ key: 'K/Beginner', tier: 'Beginner', stageId: t.masterRows('stage')[0].stageId, enemy: bossRow, level: 1, upMinutes: 20, useAp: 10, nowMs: TUE,
+  const newBoss = () => fight.newBoss({ key: 'K/Beginner', tier: 'Beginner', stageId: t.masterRows('stage')[0].stageId, enemy: bossRow, level: 1, upMinutes: 20, useAp: 10, nowMs: TUE,
     partRows: [{ raidEnemyId: bossRow.raidEnemyId, weakness: 1, hp: 1000, attribute: 1, rare: 1 }], hasStartDemo: false, hasEscapeDemo: true });
+  p.raid.boss = newBoss();
   const raidId = p.raid.boss.raidId, coins = t.userPointData(t.serverTime()).raidSpherePoint;
   assert.strictEqual(call(t.raid().list).selfRaid.raidStatus, 3);
   const started = call(t.raid().start, { raidId, supportUserId: 0, userKeybladeId: 0 });
@@ -1751,6 +1767,14 @@ function wiring() {
     assert(!(p.vip && Number.isInteger(p.vip.earnedWeek)), `VIP unearned: ${JSON.stringify(p.vip)}`);
     console.log('ok raid_missions_count (VIP unearned until Union Cross)');
   } catch (e) { failed++; console.error(`FAIL raid_missions_count VIP: ${e.message}`); }
+  // who strikes after a lost fight is counted, and the party list shows it (Raid Support)
+  p.raid.boss = newBoss();
+  call(t.raid().start, { raidId: p.raid.boss.raidId, supportUserId: 0, userKeybladeId: 0 });
+  call(t.raid().clear, { parts: [{ raidEnemyId: bossRow.raidEnemyId, partsId: 1, hp: 900, damage: 100 }] });
+  const struck = p.raid.boss.helpers.map((h) => h.user.userId).sort();
+  const support = t.partyDeps().botMembers(Array.from({ length: 24 }, (_, i) => i + 1), t.serverTime(), 1).filter((m) => m.raidHelpNumber);
+  assert.strictEqual(struck.length, 3);
+  assert.deepStrictEqual(support.map((m) => [m.supportUserId, m.raidHelpNumber]), struck.map((id) => [id, 1]));
   Object.assign(bossRow, original);
   fs.readFileSync = readFile;
   Date.now = realDateNow;

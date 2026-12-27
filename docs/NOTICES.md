@@ -70,7 +70,9 @@ Re-Union X is a fan restoration that works **completely offline**: there are **n
 
 Where the original showed other players, you meet **generated companions** (not original): shared Medals before a quest, parties and their chat, Lux rankings, raids and Union Cross. This server makes them up; they are not real players.
 
-They **progress on their own**: every day (08:00 UTC) each of them gains Lux at a pace of their own, whether you play or not. In the Lux rankings you can pass them, and they can pass you.
+They **progress on their own**: every day (08:00 UTC) each of them gains Lux at a pace of their own and gets further in the Story, whether you play or not. In the Lux rankings you can pass them, and they can pass you.
+
+The **Party** tab of the Rankings compares the Lux each party has gained since **Monday**. The companions form **three parties**, and yours is one of them once you have a party.
 
 Under **Other › Notices › Options** you choose how many you meet, how fast they progress, and who joins your rooms, helps in raids and lends you a Medal.
 
