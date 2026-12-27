@@ -185,7 +185,9 @@ function deckSetups(state, kbIds, { medals, normalDeck, slots }) {
       if (deck[i]) continue;
       const wasEmpty = playerSaved && i < stored.length && !(base[i] > 0); // slots added by an evolve are filled
       if (wasEmpty && deck.some((x) => x)) continue;
-      const pick = ranked.find((id) => !used.has(id));
+      // I-499: not the Medal the player has just unequipped (an emptied setup took its strongest Medal, the same one, back)
+      const out1 = Number((state.unequipped || {})[kb]) || 0;
+      const pick = ranked.find((id) => !used.has(id) && id !== out1) ?? ranked.find((id) => !used.has(id));
       if (pick === undefined) break;
       deck[i] = pick; used.add(pick);
     }
@@ -254,6 +256,7 @@ function removeMedalFrom(state, userMedalId) {
     if (!d.some((x) => Number(x) === id)) continue;
     state.decks[kb] = d.map((x) => (Number(x) === id ? 0 : x));
     (state.saved ||= {})[kb] = true;
+    (state.unequipped ||= {})[kb] = id;
   }
   for (const kb of Object.keys(state.pets || {})) if (Number(state.pets[kb]) === id) state.pets[kb] = 0;
 }

@@ -86,6 +86,10 @@ function routesPvp(deps) {
   function keybladeAnswer() {
     try {
       const { ids, kbs } = answeredKeyblades();
+      // I-499: no PvP week running = nothing to equip: an empty setup, so no Medal is marked «PVP» (and kept from being sold) in a
+      // mode the player cannot open. The stored setups stay for the next week.
+      if (!ids.length) return { keybladeIds: [], userDecks: kbs.map((kb) => ({ userDeckId: rules.pvpDeckId(kb), userKeybladeId: kb,
+        deckMedals: Array(Math.max(1, deps.slots(kb))).fill(0), petBaseSlotMedal: 0 })) };
       const setups = rules.deckSetups(state(), kbs, { medals: deps.deckMedals(), normalDeck: deps.normalDeck, slots: deps.slots });
       // the pet 6th slot never repeats a medal of a setup, nor another setup's pet slot (final review I3)
       const used = new Set(kbs.flatMap((kb) => setups[kb]).filter((x) => x > 0));
@@ -108,7 +112,7 @@ function routesPvp(deps) {
 
   // GET /user/medal/preremove: the PvP slots of the medals, among the setups the client was sent (final review I4)
   function removals(userMedalIds) {
-    return rules.removalsOf(state(), userMedalIds, answeredKeyblades().kbs);
+    return rules.removalsOf(state(), userMedalIds, answeredKeyblades().ids); // no week: none sent (I-499)
   }
 
   // POST /user/medal/remove (I-038): the removed medal leaves the PvP setups and pet slots

@@ -25,6 +25,15 @@ run('removeMedalFrom_clears_setups_and_pet', () => {
   assert.ok(!out[1].includes(12), `setup after remove ${out[1]}`);
 });
 
+run('last_medal_of_a_setup_does_not_come_back', () => { // I-499
+  const s = { decks: { 1: [11, 0, 0] }, saved: { 1: true } };
+  const ctx = { medals: [11, 12].map((id) => ({ userMedalId: id, attack: 100 - id })), normalDeck: () => [], slots: () => 3 };
+  rules.removeMedalFrom(s, 11);
+  assert.deepStrictEqual(rules.deckSetups(s, [1], ctx)[1], [12, 0, 0], 'another Medal takes the mandatory slot');
+  rules.removeMedalFrom(s, 12);
+  assert.deepStrictEqual(rules.deckSetups(s, [1], { ...ctx, medals: ctx.medals.slice(1) })[1], [12, 0, 0], 'the only Medal owned stays');
+});
+
 run('removeMedalFrom_tolerates_empty_state', () => {
   const s = { decks: {} };
   rules.removeMedalFrom(s, 5);
