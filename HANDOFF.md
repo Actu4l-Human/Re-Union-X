@@ -7,6 +7,10 @@ This file exists **only to restart**: current state and next step. Problems are 
 [docs/journal/fino-al-2026-10-16.md](docs/journal/fino-al-2026-10-16.md), the state blocks from 17 to 22 October in
 [docs/journal/2026-10-22.md](docs/journal/2026-10-22.md)).
 
+## 27-12: player reports being fixed, local commits only (read first)
+
+No push, no package until after the end of the year (owner). Fixed and benched: I-485..I-509, I-511..I-518 (see ISSUES). For the next package: master revision above 519 (the bench uses 520), resources 351, `server/master_data` and `server/game_data` regenerated. I-510 (Quests 179/180 on wide screens: `widen_rooms.py`, a hunk in `build-resources.ps1`) is written but not committed: it needs a wide screen to be tested. When the server tests run in parallel, test-keyblades, test-multi-clock, test-orgxiii-migration and test-package-save can fail: run them alone.
+
 ## 05-11 late night: research round finished (START HERE on 06-11)
 
 Next step agreed with the user: **write one summary of all the 05-11 research, split into proven / probable / still unknown, then evaluate together** (no bench or master change before that). Sources to summarise:

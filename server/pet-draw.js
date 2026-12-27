@@ -10,9 +10,10 @@ const fs = require('fs');
 const path = require('path');
 
 const FILE = path.join(__dirname, 'pet_draws.json');
-// Default series 001/002/004/005 (Pink/Blue Kitstar, Pink/Blue Pupstar), always owned (pet.js STARTER_PARTS)
+// Always owned: the Spirit parts of the original starting items (master initItem, category 101): series 001/002/004/005 (Pink/Blue
+// Kitstar, Pink/Blue Pupstar), Round Glasses and Red Bowtie (I-518). Used by pet.js too (STARTER_PARTS)
 const STARTER = [303001, 304001, 306001, 308001, 309001, 303002, 304002, 306002, 308002, 309002,
-  303004, 304004, 306004, 308004, 309004, 303005, 304005, 306005, 308005, 309005];
+  303004, 304004, 306004, 308004, 309004, 303005, 304005, 306005, 308005, 309005, 401002, 405001];
 
 // pet_draws.json + master petParts rows -> deals with poolIds (master ids, notice order); names without a row are listed
 // in `missing` (reconstructed parts awaiting approval)
