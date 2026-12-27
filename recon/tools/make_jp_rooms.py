@@ -195,10 +195,14 @@ def merged_dir(rel_dir):
 # INFO alias (decisione dell'utente 20-10, missioni 526-979): SR_0009_01_00 (Q929, stage 39109 parte 1) ha dai
 # dati JP solo _cls/_chp/_jmp (nessuna INFO in nessuna fonte: rooms_merged, JP 4.3.1, 2016, stage_gen). _cls e _chp
 # sono identici byte per byte a quelli di SR_0009_00_00 (1.065.496 e 2.382 byte, stessa misura 0x1554 x 0x618);
-# il _jmp proprio e' quello JP (16 byte: zero salti, resta cosi'). L'INFO e' il BMI di SR_0009_00_00 senza
+# il _jmp proprio e' quello JP (16 byte: zero salti: vedi JMP_ALIAS). L'INFO e' il BMI di SR_0009_00_00 senza
 # modifiche: il nome a +0x10 e tutti i livelli/immagini/oggetti citano gia' SR_0009_00_00, quindi tessere e lwf
 # sono quelli di 00_00 (come le stanze alias del BMI, es. DB_0021_*) e la stanza risulta 'graphics_of'.
 INFO_ALIAS = {'SR_0009_01_00': 'SR_0009_00_00'}
+# I-488 (27-12-2026): the empty _jmp of SR_0009_01_00 made Quest 929 impossible (its target stands on a ledge that only a jump
+# reaches). The 12 ledges, the corridor below them and the jump cells of _chp are those of SR_0009_00_00 (the two _cls differ only
+# at x 3196-4039, a stretch of the corridor closed in 01_00, where no jump starts or lands): its 67 jumps are used
+JMP_ALIAS = {'SR_0009_01_00': 'SR_0009_00_00'}
 # Dedup-rule rebuild (Events Part 5, user decision 6, 10-11-2026; audit tmp\events\mapaudit_parts1_4\FINDINGS.md): the JP 4.3.1
 # extraction did not write its dedup stub records («same data as record N»), so a tile the game stored once and shared can be
 # absent. DB_0000_01_00 (Daybreak Town plaza variant, 30 event quests) lacks base1 tiles 013/026/039/052: the last column of rows
@@ -247,6 +251,9 @@ def source(name):
     for room, src in INFO_ALIAS.items():
         if name == 'map/%s/%s_info.bin' % (room, room) and not merged_dir(room).get(room + '_info.bin'):
             return merged_dir(src).get(src + '_info.bin')
+    for room, src in JMP_ALIAS.items():
+        if name == 'map/%s/%s_jmp.bin' % (room, room):
+            return merged_dir(src).get(src + '_jmp.bin')
     if name.startswith('map/'):
         p = merged_dir(d[4:]).get(f)            # rooms_merged\<stanza>\... = map/<stanza>/...
         if p:
@@ -387,7 +394,8 @@ def convert(job):
     name, src, dst = job
     try:
         if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src) and not (
-                os.path.getsize(dst) == len(BAD_PLACEHOLDER) and open(dst, 'rb').read() == BAD_PLACEHOLDER):
+                os.path.getsize(dst) == len(BAD_PLACEHOLDER) and open(dst, 'rb').read() == BAD_PLACEHOLDER) and (
+                name.endswith('.png') or os.path.getsize(dst) == os.path.getsize(src)):  # a .bin whose source changed (JMP_ALIAS)
             return name, 'tenuto', os.path.getsize(dst)
         d = open(src, 'rb').read()
         if name.endswith('.png'):
