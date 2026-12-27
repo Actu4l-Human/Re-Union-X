@@ -1834,6 +1834,7 @@ def apply_layout(folder, sp):
 # noted in the report doubts. Exit field4 = parts left from the destination to the target + 1 and dist = the straight-line route
 # left to the target, as the original multi-part maps (706830, 713290). uids global over the parts (area, members, then chests).
 EXIT_KEEP = 200
+DOOR_OUT = 60   # I-512: an original door this far outside our walk mask is still reached in the client
 BACK_GAP = 120  # I-397: least distance between an arrival and the doors of its part on a back-exit map (validate_maps TRIG 96)
 
 
@@ -2378,8 +2379,21 @@ def build_event_areas(sp):
         q = min(cand, key=lambda q: (dd(q, p), q))
         doubts.append('area %d: %s %s moved to %s (%d units): too close to an arrival or a door' % (k, what, tuple(p), q, round(dd(q, p))))
         return q
+    def orig_back(k, ens):
+        """I-512: a back door that keep_gap moved goes back on the original door toward the area before. That door can lie a few
+        units past the edge of our walk mask (the client reaches it), and on the mask it was too close to the arrival; the point
+        farther inside stands on the player's way and sends them back (4003795 area 8). Done after the placement, which stays the
+        same (the map reviews keep their «old» points). None: no original door far enough from the arrivals and the enemies"""
+        for gap in (BACK_GAP, 100):
+            for d_, *_r in orig_doors(folders_[k], folders_[k - 1]):
+                if (island_px(folders_[k], d_, DOOR_OUT) and all(dd(d_, a) > gap for a in (entry[k], barr[k]) if a)
+                        and all(dd(d_, e) >= EXIT_KEEP for e in ens)):
+                    return tuple(d_)
+        return None
+    snapped = {}
     if back:
         for k in range(R):
+            snapped[k] = bdoor[k]
             # a back door kept on the original door (backKeep, an island of our reading) stays there
             bdoor[k] = bdoor[k] if lays[k].get('backKeep') else keep_gap(k, bdoor[k], [entry[k], barr[k]], 'back door')
             barr[k] = keep_gap(k, barr[k], [fwd[k], bdoor[k]] + [d for d, _ in doors[k][1:]], 'back arrival')
@@ -2604,6 +2618,11 @@ def build_event_areas(sp):
                        lays[n]['arriveFacing'] if lays[n].get('arriveFacing') in (1, 2) else face(n, a)))
         if back and k > 0:
             a = barr[k - 1]
+            if bdoor[k] != snapped[k]:
+                q = orig_back(k, ens)
+                if q:
+                    doubts.append('area %d: back door %s put back on the original door %s' % (k, tuple(bdoor[k]), q))
+                    bdoor[k] = q
             ang = lay.get('backAngle', exit_angle(f, pts[k], bdoor[k], cents[k]))
             ex.append((bdoor[k][0], bdoor[k][1], ang, int(round(dd(a, fwd[k - 1]))) + rem[k], tk - (k - 1) + 1, a[0], a[1], k - 1,
                        lay['backArriveFacing'] if lay.get('backArriveFacing') in (1, 2) else face(k - 1, a)))

@@ -128,6 +128,14 @@ NARROW = dict(base, stageId=4009912, world=2, room='Mine Car Tracks', roomCodes=
               enemies=[[S(1)], [S(3)], [S(1)], [S(1)], [S(1)], [S(1)]], areas=[
                   {'room': 'Mine Car Tracks', 'roomCodes': [DW43], 'enemies': [[S(1)], [S(3)], [S(1)], [S(1)], [S(1)], [S(1)]], 'chests': 3,
                    'chestCodes': ['i2', 'a1', 'i1']}])
+# h) I-512 (tester 25-12, 4003795 area 8): the way back of DW_0005_06_00 stays on an original door, never on the player's way
+BACK = dict(base, stageId=4009916, world=2, room='A', roomCodes=[DW43], rooms=2, backExits=True, targetArea=1, enemies=[[S(1)], [S(1)]], areas=[
+    {'room': 'A', 'roomCodes': [DW43], 'enemies': [[S(1)]], 'chests': 0},
+    {'room': 'B', 'roomCodes': [DW56], 'enemies': [[S(1)]], 'chests': 0}])
+if CROWDS:
+    INDEX['rooms'][DW43]['exits'].append([DW56, 140, 1188, 270, 1437, 743, 1, 2])
+    INDEX['rooms'][DW56]['exits'].append([DW43, 1546, 684, 80, 332, 1245, 0, 2])
+    TRUST.append(BACK)
 NARROW_TEAMS = [(174, 1208), (408, 1234), (1056, 1204), (1232, 1134), (1376, 1052), (1506, 978), (1610, 924), (1992, 776), (2444, 756),
                 (2504, 744), (2572, 772), (2642, 750), (2722, 770), (2790, 780), (3348, 762), (3384, 752), (3508, 776), (3870, 754),
                 (4028, 766), (4422, 714)]
@@ -271,6 +279,10 @@ try:
               'narrow room: 3 chests on the original chest points (%s)' % ch)
         check(all(dd(a, b) >= 80 for i, a in enumerate(ch) for b in ch[i + 1:]), 'narrow room: chests apart (%s)' % ch)
         check([(c['reward'], c['kind']) for c in ps[0]['chests']][1:2] == [(80, 13)], 'narrow room: chest codes kept (%s)' % ps[0]['chests'])
+    if CROWDS:
+        s, ps = load(BACK['stageId'])
+        bk = [(e['x'], e['y']) for e in ps[1]['exits']]
+        check(bk == [(1546, 684)], 'way back on the original door: %s' % bk)
     # f) team centres (first member of every team) at least TEAM_GAP (150) apart on the crowded-room maps (WL_0004_00_00 «A Race
     # Against Time»: 7 teams on 4 points)
     for c in CROWDS:
