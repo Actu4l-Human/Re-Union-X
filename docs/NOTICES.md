@@ -266,7 +266,7 @@ You start with **16 AP** and **38 cost**. With every Avatar Board open the maxim
 
 ### If a Keyblade is now over the limit
 
-A Keyblade that costs more than your maximum cannot start a quest. Open more **COST** nodes in the **Avatar Boards**, level up its Medals with **Cid** Medals (up to 20 less cost for a 6★ or 7★ Medal), or put in Medals that cost less.
+The game starts a quest only when **every Keyblade you own** is within your maximum cost: also the ones you are not using, and also their sets **1**, **2** and **3**. If it says **Exceeds equipment cost** while the Keyblade in use is fine, look for the one over the limit in **Equipment**. Open more **COST** nodes in the **Avatar Boards**, level up its Medals with **Cid** Medals (up to 20 less cost for a 6★ or 7★ Medal), or put in Medals that cost less.
 
 ## Re-Union X app
 

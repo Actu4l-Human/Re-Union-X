@@ -1332,7 +1332,7 @@ const RAW_NOTICES = [
       'Here every level also raised AP and cost. In the original game a new level only **unlocks Avatar Boards**: AP and cost grow with the **AP** and **COST** nodes you open there.',
       'You start with **16 AP** and **38 cost**. With every Avatar Board open the maximum is **198 AP** and **223 cost**, as in recordings of the original game.',
       '## If a Keyblade is now over the limit',
-      'A Keyblade that costs more than your maximum cannot start a quest. Open more **COST** nodes in the **Avatar Boards**, level up its Medals with **Cid** Medals (up to 20 less cost for a 6★ or 7★ Medal), or put in Medals that cost less.'] },
+      'The game starts a quest only when **every Keyblade you own** is within your maximum cost: also the ones you are not using, and also their sets **1**, **2** and **3**. If it says **Exceeds equipment cost** while the Keyblade in use is fine, look for the one over the limit in **Equipment**. Open more **COST** nodes in the **Avatar Boards**, level up its Medals with **Cid** Medals (up to 20 less cost for a 6★ or 7★ Medal), or put in Medals that cost less.'] },
   { date: '12/20', tag: 'IMPORTANT', title: 'Re-Union X app',
     body: ['The **Re-Union X app** is now available to everyone, in the **Play** section of our website (re-union-x.github.io/Re-Union-X). It sets up and runs the game on **Android phones and tablets**, or on a **PC with an Android emulator**, from your own copy of the original game.',
       'The app keeps the game up to date: tap **Play** in the app and it downloads the latest game data before the game starts. New versions of the app are posted on the same page.',
