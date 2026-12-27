@@ -440,6 +440,18 @@ log('15. I-305: spending copies of a full stack cell removes the old head ids of
   log('16. I-406: Chip into an owned Chip+ stack: afterEvolveUserMedal is the kept cell', after.userMedalId, 'x' + after.number, plus[0]);
 }
 
+// I-489: an SN++ goes past +1000, up to +5000 STR
+{
+  const row = medal.find((r) => r.type === 1 && r.rare === 7 && r.medalId < 1000000 && /^SN\+\+ - /.test(r.name));
+  const chip = 90056, per = byId.get(chip).enhanceAttack;
+  Object.assign(p, { money: 1e9, medals: [], medalState: {} });
+  const id = give(row.medalId)[0], n = Math.ceil(5000 / per) + 2;
+  let last;
+  for (let left = n; left > 0; left -= 10) { const c = give(chip, Math.min(left, 10)); last = enhance(id, [c[0]], [c.length]).afterEnhanceUserMedal.attackUpperNumber; }
+  assert.equal(last, 5000, 'SN++ boosted to its own limit');
+  log(`I-489: ${row.name} with ${n} Chip (+${per} each): STR +${last}`);
+}
+
 // medaglia 1 (Stock Medal) intatta
 assert.equal(byId.get(1).imageId, 90000);
 // I-487: the screen of the client after an Evolve (it upserts userMedals by id and drops attachmentMedalIds) is the real list.

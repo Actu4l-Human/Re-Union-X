@@ -1128,6 +1128,8 @@ require('./make-sell-ticket').patch(OUT);
 require('./medal-art').patch(OUT);
 // Original LV 1 stats and max levels (7★ = LV 120) of the rows built with their maximum only (medal-level.js, I-476)
 require('./medal-level').patch(OUT);
+// Limits of the Boost Medals: Prime 2000, SN+ 3000, SN++ 5000 (medal-boost-cap.js, I-489)
+require('./medal-boost-cap').patch(OUT);
 // Subslot bonus of a Tier 10 Medal (make-subslot-tier.js, I-475)
 require('./make-subslot-tier').patch(OUT);
 // Livelli Lux 302-999 ricostruiti e misc 100 = 999 (make-lux-levels.js, richiesta dell'utente 19-10)
