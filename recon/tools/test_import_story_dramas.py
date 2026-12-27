@@ -222,6 +222,21 @@ with tempfile.TemporaryDirectory() as t:
     m.main([served, b16, stages, os.path.join(t, 'out5'), '--report', rep, '--ww', os.path.join(t, 'nope'), '--split', split])
     check(json.load(open(rep))['ww'] == 'skipped', 'missing --ww folder not skipped')
 
+# --- later revision of a scene (I-501): script replaced, the new character added, the texts stay
+with tempfile.TemporaryDirectory() as t:
+    jp, out = os.path.join(t, 'jp'), os.path.join(t, 'out')
+    old = seq((4000, 5005, 0, 0, 0), (4002, 5010, 0, 30271, 1), (4004, 5005, -1, 0, 1060601), (4001, 5005, 0, 0, 0))
+    new = seq((4000, 5005, 0, 0, 0), (4002, 5010, 0, 30551, 1), (4004, 5005, -1, 0, 1060601), (4001, 5005, 0, 0, 0))
+    for base, name, data in ((out, 'SEQ/1060601.l', old), (jp, 'SEQ/1060601.00264361.l', new), (jp, 'NPC/30551.png', b'\x89PNG spider')):
+        p = os.path.join(base, 'img', 'light', *name.split('/'))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, 'wb').write(data)
+    r = m.run_later(jp, out, {1060601: '00264361', 1999999: '1'})
+    check(r == [{'id': 1060601, 'pictures': ['img/light/NPC/30551.png']}], 'later revision: %s' % r)
+    check(open(os.path.join(out, 'img', 'light', 'SEQ', '1060601.l'), 'rb').read() == new, 'later script not copied')
+    check(os.path.isfile(os.path.join(out, 'img', 'light', 'NPC', '30551.png')), 'later character not copied')
+    check(m.run_later(jp, out, {1060601: '00264361'})[0]['pictures'] == [], 'second run not stable')
+
 if errors:
     print('ERRORS (%d)' % len(errors))
     for e in errors:

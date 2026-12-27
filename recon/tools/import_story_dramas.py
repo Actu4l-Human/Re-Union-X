@@ -164,6 +164,48 @@ def run(served_tsv, b16, stage_dec, out, allow=(), max_quest=525):
     return res
 
 
+# scenes whose script was corrected after 2016 (I-501): {drama id: entry id of the later revision in the JP 4.3.1 data}.
+# 1060601 (Quest 183 opening): Snow White's «monster» is the boss of the quest, not a small Heartless (footage of the
+# worldwide game, tester 24-12-2026); same records and texts, only the character and its layer change.
+LATER = {1060601: '00264361'}
+
+
+def run_later(jp, out, later=None):
+    """replaces the imported scripts of `later` with their later revision from the JP folder and adds the pictures of NPC
+    that the pack lacks. -> [{'id', 'pictures'}]"""
+    done = []
+    for i, rev in sorted((LATER if later is None else later).items()):
+        rel = ['img', 'light', 'SEQ']
+        dst = os.path.join(out, *rel, '%d.l' % i)
+        src = os.path.join(jp, *rel, '%d.%s.l' % (i, rev))
+        if not os.path.isfile(dst):
+            continue  # scene not imported
+        if not os.path.isfile(src):
+            raise SystemExit('later revision of scene %d missing: %s' % (i, src))
+        with open(src, 'rb') as fh:
+            data = fh.read()
+        with open(dst, 'rb') as fh:
+            old = seq_deps(fh.read())
+        added = []
+        for d in seq_deps(data):
+            if d in old:
+                continue
+            p, q = os.path.join(jp, *d.split('/')), os.path.join(out, *d.split('/'))
+            if not d.startswith('img/light/NPC/'):
+                raise SystemExit('later revision of scene %d: %s is not a character picture' % (i, d))
+            if not os.path.isfile(q):
+                if not os.path.isfile(p):
+                    raise SystemExit('later revision of scene %d: %s missing' % (i, p))
+                os.makedirs(os.path.dirname(q), exist_ok=True)
+                with open(p, 'rb') as fi, open(q, 'wb') as fo:
+                    fo.write(fi.read())
+            added.append(d)
+        with open(dst, 'wb') as fh:
+            fh.write(data)
+        done.append({'id': i, 'pictures': added})
+    return done
+
+
 def wanted_ww(split, min_quest=526):
     """{SEQ dialogue id: [(quest, 'before'|'after')]} of the overlay quests >= min_quest (type 0, 1xxxxxx only)"""
     want = {}
@@ -242,7 +284,7 @@ def main(argv):
     no_ww = '--no-ww' in args
     if no_ww:
         args.remove('--no-ww')
-    for k in ('--report', '--allow', '--max', '--ww', '--split'):
+    for k in ('--report', '--allow', '--max', '--ww', '--split', '--later'):
         if k in args:
             i = args.index(k)
             opts[k] = args[i + 1]
@@ -264,6 +306,10 @@ def main(argv):
         print('  no source: %d (quests %s)' % (r['id'], r['quests']))
     for n in res['japanese']:
         print('  Japanese: %s' % n)
+    if opts.get('--later'):
+        res['later'] = run_later(opts['--later'], args[3])
+        for r in res['later']:
+            print('  later revision: %d (%s)' % (r['id'], ', '.join(r['pictures'])))
     ww, split = opts.get('--ww', WW_FILES), opts.get('--split', SPLIT)
     if no_ww or not os.path.isfile(os.path.join(ww, 'manifest.json')) or not os.path.isfile(split):
         res['ww'] = 'skipped'
