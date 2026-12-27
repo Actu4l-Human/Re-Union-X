@@ -823,6 +823,7 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   gain about as much Lux for the missions as a player who gains a level a day. `countCrew` adds that to the same counters as the player's
   own progress whenever a day of the companions is counted, so from the day after joining a party. `settleClock` counts the days first:
   what they did until Sunday goes to the week that is over, and its rewards to the Presents. A week without the player counts for nobody.
+  Each mission keeps the last of these days it has (`crewDay`), so none counts twice when the clock is set back and put right again.
   On half of the days a companion has time for a [Lux Boost](home_profilo.md) and adds it when the player presses the button. On 5% they
   use it at the first request of the day, before the player does. The profile shows the habit as Play Style (`playFrequently`: 1 Casual,
   2 Core, 3 Hardcore, read off the emulator on 27 December 2026; `playTimezones` 1 to 6 are the four-hour spans from midnight on).

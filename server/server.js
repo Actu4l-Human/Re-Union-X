@@ -4257,7 +4257,7 @@ function beginnerLimitTime() {
   return serverTimeAt(player.beginnerSince + BEGINNER_DAYS * 86400000);
 }
 
-// contatori del periodo corrente di ogni missione: player.missions[id] = {period, count, received}
+// contatori del periodo corrente di ogni missione: player.missions[id] = {period, count, received, crewDay: the last day of the companions in it (countCrew)}
 function missionState(row, realMs) {
   player.missions = player.missions || {};
   const period = missionPeriod(row, realMs);
@@ -4530,7 +4530,12 @@ function countCrew(day, lux) {
   }
   const rows = masterRows('mission').filter((row) => weeklyParty(row) && missionActive(row, at));
   for (const row of rows) settleMission(row, at); // after two weeks away the same missions are back
-  for (const row of rows) missionState(row, at).count += Math.floor(sum[MISSION_COUNTER[row.conditionId]] || 0);
+  for (const row of rows) {
+    const s = missionState(row, at);
+    if (s.crewDay >= day) continue; // the clock was set back and put right again: that day is in there already
+    s.count += Math.floor(sum[MISSION_COUNTER[row.conditionId]] || 0);
+    s.crewDay = day;
+  }
   vipRefresh(at);
 }
 // party create/join/leave: the week's party counters restart from zero (received flags kept)

@@ -518,6 +518,15 @@ run('the_party_counts_for_the_weekly_missions', chatting((at) => {
   at(31);
   assert.deepStrictEqual(weekly(), [0, 0, 0], 'without companions the player is alone');
 }));
+run('a_day_of_the_companions_counts_once', chatting((at) => {
+  t.player.missions = {};
+  for (let day = 6; day <= 18; day++) { at(day); weekly(); }
+  const counted = weekly(), later = (ask) => { at(1); ask(); at(18); return weekly(); }; // the date of the device is wrong for a moment
+  assert.ok(counted[0] + counted[2] > 0 && counted[1] > 1000, `${counted}`);
+  assert.deepStrictEqual(later(() => http('/party/member/list')), counted, 'nothing twice');
+  const again = later(weekly); // the game has shown the missions of that week meanwhile, so these begin again
+  assert.deepStrictEqual([again[0], again[2]], [counted[0], counted[2]], 'nothing lost');
+}));
 run('a_week_that_ends_without_the_player_counts_to_its_end', chatting((at) => {
   // on Friday all Weekly Missions are completed, except that one has `missing` Lux to go
   const friday = (missing) => {
