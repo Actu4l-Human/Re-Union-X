@@ -41,6 +41,19 @@ assert.strictEqual(lb.activate(undefined, T, today).ok, false);
 const yesterday = { createDate: Date.parse('2026-11-23T07:00:00Z') }; // Sunday 11:00 p.m. PST
 assert.strictEqual(lb.status(undefined, T, yesterday).available, true);
 assert.strictEqual(lb.pacificDay(Date.parse('2026-11-23T07:59:00Z')), '2026-11-22');
+// Everybody in the party has a Lux Boost a day, and they add up (the news of the original game of 1 September 2016)
+const together = lb.activate(undefined, T, party, [3, 6, 9]).state;
+assert.deepStrictEqual(lb.status(together, T, party), { magnification: 2000, available: false, restrictionKind: 0 }, 'three companions join in');
+assert.deepStrictEqual([T, T + H].map((now) => lb.factor(together, now)), [1.2, 1]);
+// a companion can be first: the player still has theirs, each lasts an hour, and nobody has a second one on the same day
+const first = lb.join(undefined, T, [6]), later = T + 40 * 60000, both = lb.activate(first, later, party, [3, 6]).state;
+assert.deepStrictEqual(lb.status(first, T, party), { magnification: 500, available: true, restrictionKind: 0 });
+assert.deepStrictEqual([later, T + H, later + H].map((now) => lb.status(both, now, party).magnification), [1500, 1000, 0]);
+assert.deepStrictEqual(lb.ready(both, later, [3, 6, 9]), [9]);
+// over midnight: a new day, and a new one restarts their hour instead of adding to it
+const night = lb.join(lb.join(undefined, late, [6]), after, [6]);
+assert.deepStrictEqual([after, late + H, after + H].map((now) => lb.status(night, now, party).magnification), [500, 500, 0]);
+assert.deepStrictEqual(lb.ready(lb.join(undefined, T, [6]), T - 86400000 * 3, [6]), [6], 'a clock that had been wrong');
 
 // routes: GET / PUT /party/lux_up_time and the Lux factor of /stage/clear (server.js)
 {

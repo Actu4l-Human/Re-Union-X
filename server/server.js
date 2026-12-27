@@ -1407,13 +1407,18 @@ function loginSpecialStoryDay() {
 }
 
 // Lux Boost (Events Part 9c, lux-boost.js): GET /party/lux_up_time (action 105) = status, PUT = activation (bench 22-11:
-// the confirmation's OK sends PUT with no parameters); both answer luxUp. Offline the party is only the player.
+// the confirmation's OK sends PUT with no parameters); both answer luxUp. Companions of the party who have time add theirs to the player's.
 const luxBoost = require('./lux-boost');
 function respondLuxUpTime(res, method) {
   const now = realNow();
   if (method === 'PUT') {
-    const r = luxBoost.activate(player.luxBoost, now, player.party);
-    if (r.ok) { player.luxBoost = r.state; savePlayer(); console.log(`[lux boost] on until ${new Date(now + luxBoost.DURATION_MS).toISOString()}`); }
+    const joining = boosters(), r = luxBoost.activate(player.luxBoost, now, player.party, joining.map(({ index }) => index));
+    if (r.ok) {
+      player.luxBoost = r.state;
+      tellParty('boost', joining);
+      savePlayer();
+      console.log(`[lux boost] on until ${new Date(now + luxBoost.DURATION_MS).toISOString()}, with ${joining.length} companions`);
+    }
   }
   send(res, 200, { ret: ret(), luxUp: luxBoost.status(player.luxBoost, now, player.party) });
 }
@@ -2638,8 +2643,13 @@ const ownCrew = () => (recruit.leads(player) ? player.party.members || [] : unde
 function botState(lux = player.lux || 0) {
   const state = (player.bots ||= { seed: (realNow() & 0x7fffffff) || 1 }), before = { ...state }, own = player.weeklyLux;
   if (bots.advance(state, clock.dayIndex(realNow()), () => ({ lux, need: luxLevels(), pace: options.valueOf(player.serverOptions, 'pace') / 100,
-    party: ownParty(), crew: ownCrew(), union: player.unionId, gained: (week) => (own?.period === week ? own.lux : 0) }))) {
+    party: ownParty(), crew: ownCrew(), union: player.unionId, gained: (week) => (own?.period === week ? own.lux : 0), did: countCrew }))) {
     partyNews(before, state);
+    const first = crewmates().filter((b) => bots.startsBoost(b, state.day)); // before the player does
+    if (first.length) {
+      player.luxBoost = luxBoost.join(player.luxBoost, realNow(), first.map(({ index }) => index));
+      tellParty('boost', first);
+    }
     if (botCount('party')) recruit.newDay(recruitWorld());
     savePlayer();
   }
@@ -2661,7 +2671,7 @@ function botProfiles() {
 const botById = (userId) => (bots.isBot(userId) ? botProfiles().find((p) => p.userId === Number(userId)) : undefined);
 const botElement = (p, now, partyId = 0) => bots.element(p, selfPlayerElement(now, sharedMedalData(now)), partyId);
 const botUser = (p, now) => ({ ...userObject(now), userId: p.userId, nativeUserId: p.userId, userName: p.name, gender: p.userAvatar.gender, comment: bots.COMMENT });
-const botDetail = (p, partyId = 0) => ({ ...userDetailData(), level: p.level, luxRank: p.level, unionId: p.unionId, partyId, playTimezones: [], playFrequently: 0, isPet: 0 });
+const botDetail = (p, partyId = 0) => ({ ...userDetailData(), level: p.level, luxRank: p.level, unionId: p.unionId, partyId, playTimezones: [], playFrequently: bots.playStyle(p), isPet: 0 });
 const botRank = (p) => 1 + botProfiles().filter((q) => q.lux > p.lux).length + ((player.lux || 0) >= p.lux ? 1 : 0);
 /** when an event or a season began for the companions: in the first week this save had it (player.bots.began, { key: week }). Their results
  *  stay like the player's, so they go on from there whenever it is on */
@@ -4151,12 +4161,13 @@ function limitedUnlocked(g) {
 // Proud+ / Tutorial event clears (beginner-switch.js), 42 event quest clears, 43 Coliseum rounds paid, 12 / 44 Union Cross clears,
 // 3 / 6 Raid Boss ('raid', +1 per boss defeated, routes-raid.js onDefeat), 28 PvP (routes-pvp.js), 1 any quest clear, 4 / 9 Lux.
 const MISSION_DERIVED = {
-  // I-330: the other Weekly Missions of the week done (reached or received); the client has no prerequisite field
-  90: () => {
-    const realMs = realNow();
-    return masterRows('mission').filter((r) => r.missionType === 3 && !VIP_COIN_WEEKLY.has(r.id) && missionActive(r, realMs)).filter((r) => {
+  // I-330: the other Weekly Missions of its week done (reached or received); the client has no prerequisite field. When the reward goes to the
+  // Presents, that week is over
+  90: (row, { period }) => {
+    const at = clock.weekStartOf(period);
+    return masterRows('mission').filter((r) => r.missionType === 3 && !VIP_COIN_WEEKLY.has(r.id) && missionActive(r, at)).filter((r) => {
       const s = player.missions?.[r.id];
-      return s && s.period === missionPeriod(r, realMs) && (s.received || missionProgress(r, s) >= (r.targetNum?.[0] || 1));
+      return s && s.period === period && (s.received || missionProgress(r, s) >= (r.targetNum?.[0] || 1));
     }).length;
   },
   // la storia piu' avanzata dagli stage superati (1-979), non lastClearStageId: i Tour (id 91xx) lo portano oltre la storia
@@ -4403,6 +4414,16 @@ function botParties(now, leads = bots.PARTIES.slice(1)) {
 // The party chat: the companions in the player's party write there (party-chat.js), their leader is the first of them
 const isMate = (userId) => Boolean(botCount('party') && player.party?.members?.includes(userId - bots.BOT_BASE));
 const partyMates = () => (botCount('party') && player.party ? botProfiles().filter((p) => isMate(p.userId)) : []);
+/** the same without the profiles, which take long to build */
+const crewmates = () => (player.bots ? bots.roster(player.bots.seed).filter((b) => isMate(b.userId)) : []);
+/** those of them who would add their Lux Boost to the player's now */
+function boosters() {
+  const now = realNow(), around = crewmates().filter((b) => bots.joinsBoost(b, clock.dayIndex(now)));
+  const ready = luxBoost.ready(player.luxBoost, now, around.map(({ index }) => index));
+  return around.filter(({ index }) => ready.includes(index));
+}
+/** what a companion has done for the Weekly Missions since Monday */
+const weekDeeds = (b) => { const today = clock.dayIndex(realNow()); return bots.deeds(b, today - (today % 7), today); };
 const chatCrew = () => (botCount('chat') ? partyMates() : []);
 const chatMe = () => ({ name: player.name, lux: player.lux || 0, quest: stageNumber(lastStoryStageId()) });
 const writeAs = ({ userId, text }) => chatRoutes.addMessage({ player, savePlayer, serverTime }, text, userId);
@@ -4413,7 +4434,7 @@ function partyNews(before, state) {
   if (!before.lux || !botCount('chat')) return;
   const need = luxLevels();
   const crew = bots.roster(state.seed).map((b, k) => ({ userId: b.userId, was: botProgress(b, before.lux[k], need), now: botProgress(b, state.lux[k], need),
-    weekLux: state.lux[k] - state.from[k] })).filter((c) => isMate(c.userId));
+    weekLux: state.lux[k] - state.from[k], week: weekDeeds(b) })).filter((c) => isMate(c.userId));
   if (!crew.length) return;
   const place = botCount('ranking') && state.week !== before.week ? state.partyPlace : 0;
   partyChat.dayNews({ crew, me: chatMe(), away: state.day - before.day, place, day: state.day, told: (state.told ||= {}) }).forEach(writeAs);
@@ -4439,9 +4460,10 @@ function botReply(text, n) {
   const crew = chatCrew();
   if (!crew.length) return null;
   const joining = crossCompanions().map((p) => p.userId), { own, host } = raid().bossesUp();
+  const boosting = luxBoost.status(player.luxBoost, realNow(), player.party).available ? boosters().map((b) => b.userId) : [];
   return partyChat.answer({ text, n, me: chatMe(), bossUp: own, host, stamps: stampIds(),
     place: botCount('ranking') ? bots.partyPlace(player.bots, ownParty(), weeklyLux(), ownCrew()) : 1,
-    crew: crew.map((p) => ({ ...p, raids: player.raid?.helped?.[p.userId] || 0, joins: joining.includes(p.userId) })) });
+    crew: crew.map((p) => ({ ...p, raids: player.raid?.helped?.[p.userId] || 0, joins: joining.includes(p.userId), week: weekDeeds(p), boosts: boosting.includes(p.userId) })) });
 }
 
 const welcomePlayer = () => chatCrew().slice(0, 1).forEach(({ userId }) => writeAs({ userId, text: partyChat.WELCOME }));
@@ -4481,17 +4503,36 @@ function partyDeps() {
     })) : [],
     greet: welcomePlayer,
     keyblade: () => userKeybladeData(favoriteKeyblade()), lastStoryQuest: () => stageNumber(lastStoryStageId()), weeklyLux: () => weeklyLux(),
-    onPartyChange: weeklyPartyReset };
+    onPartyChange: () => {
+      weeklyPartyReset();
+      delete player.luxBoost?.crew; // those were for the other party
+    } };
 }
 
 // I-365, Weekly missions (missionType 3) are PARTY missions as in the original WW (progress = party total; players
-// without a party cannot collect them; each account collects each row once per week). Companions do not contribute:
-// the party total is the player's own progress counted from when they create/join the party in
-// that week. Without a party the rows are still sent (status 0, numUpper 0: the tab exists under the client's «Join a
+// without a party cannot collect them; each account collects each row once per week). The party total is the player's
+// own progress counted from when they create/join the party in that week, and what the companions in it do from the
+// next day on (countCrew). Without a party the rows are still sent (status 0, numUpper 0: the tab exists under the client's «Join a
 // party» mask), nothing counts and /user/mission/receive skips them. The received flags stay per account per week, so
 // leaving and re-creating the party cannot pay a row twice. The Weekly VIP (vipRefresh) still needs all 10 rows.
 const inParty = () => Boolean(player.party);
 const weeklyParty = (row) => row.missionType === 3;
+// The goals are about a tenth of the original party totals (make-weekly-series.js), so as much of the companions' Lux counts
+const LUX_SHARE = 0.1;
+/** a day of the companions in the player's party counts for its Weekly Missions; lux: what each of the roster has gained on it (bots.advance) */
+function countCrew(day, lux) {
+  const sum = { lux: 0, raid: 0, union: 0 }, at = clock.weekStartOf(Math.floor(day / 7)); // a time in the week of that day, which may be over
+  for (const mate of crewmates()) {
+    const { raid, union } = bots.deeds(mate, day);
+    sum.lux += lux[mate.index - 1] * LUX_SHARE;
+    sum.raid += raid;
+    sum.union += union;
+  }
+  const rows = masterRows('mission').filter((row) => weeklyParty(row) && missionActive(row, at));
+  for (const row of rows) settleMission(row, at); // after two weeks away the same missions are back
+  for (const row of rows) missionState(row, at).count += Math.floor(sum[MISSION_COUNTER[row.conditionId]] || 0);
+  vipRefresh(at);
+}
 // party create/join/leave: the week's party counters restart from zero (received flags kept)
 function weeklyPartyReset() {
   for (const row of masterRows('mission')) {
@@ -4545,22 +4586,25 @@ function respondMissionReceive(res, req) {
 // dall'ultima chiusura, i premi delle missioni completate e non riscosse del periodo finito vanno nei
 // Presents, una volta (s.received). Prima volta: si registra solo l'istante, nessuna consegna.
 const SETTLE_COMMENT = { 2: 'Daily Mission reward', 3: 'Weekly Mission reward', 4: 'Limited Mission reward' };
+/** a completed mission of a period that is over at realMs: its reward goes to the Presents, unless it has been received */
+function settleMission(row, realMs) {
+  const s = (player.missions || {})[row.id];
+  if (!s || s.received || !SETTLE_COMMENT[row.missionType] || s.period === missionPeriod(row, realMs)) return;
+  if (weeklyParty(row) && !inParty()) return; // I-365: no party, no Weekly reward at the week's end either
+  if (s.count >= (row.targetNum?.[0] || 1) || (MISSION_DERIVED[row.conditionId] && missionProgress(row, s) >= (row.targetNum?.[0] || 1))) {
+    s.received = true;
+    if (limitedUnique(row)) markLimitedOnce(row.id);
+    addPresent(row.rewardType, row.itemId, row.itemNum, SETTLE_COMMENT[row.missionType]);
+    console.log(`[missioni] ${row.id} non riscossa a fine periodo: premio nei Presents`);
+  }
+}
 function settleClock(realMs = realNow()) {
   const cur = { day: clock.dayIndex(realMs), week: clock.weekIndex(realMs), month: clock.monthIndex(realMs) };
   const st = player.clockSettled;
   if (st && st.day === cur.day && st.week === cur.week && st.month === cur.month) return;
   if (st) {
-    for (const row of masterRows('mission')) {
-      const s = (player.missions || {})[row.id];
-      if (!s || s.received || !SETTLE_COMMENT[row.missionType] || s.period === missionPeriod(row, realMs)) continue;
-      if (weeklyParty(row) && !inParty()) continue; // I-365: no party, no Weekly reward at the week's end either
-      if (s.count >= (row.targetNum?.[0] || 1) || (MISSION_DERIVED[row.conditionId] && missionProgress(row, s) >= (row.targetNum?.[0] || 1))) {
-        s.received = true;
-        if (limitedUnique(row)) markLimitedOnce(row.id);
-        addPresent(row.rewardType, row.itemId, row.itemNum, SETTLE_COMMENT[row.missionType]);
-        console.log(`[missioni] ${row.id} non riscossa a fine periodo: premio nei Presents`);
-      }
-    }
+    if (player.bots) botState(); // what the companions did in the last days of a week still counts for it
+    for (const row of masterRows('mission')) settleMission(row, realMs);
   }
   player.clockSettled = cur;
   savePlayer();

@@ -113,16 +113,33 @@ function partyPlace(state, party, gained, crew) {
 const WEEK = 7; // days, from Monday to Monday; also the most that counts after a break
 const NEAR = 20; // as many levels behind the player, a companion gains twice as much; as many ahead, half as much
 const chance = (seed, n) => mulberry32((seed + n * 2654435761) >>> 0)(); // 0 to 1, always the same for a companion and a day
+const habit = ({ seed }) => 0.5 + chance(seed, 0); // 0.5 to 1.5: how much somebody plays
+
+// What somebody does on a day for the party they are in with the player. The rates are for a companion who plays as much as most of them do
+const DICE = { raid: 1, union: 2, boost: 3 };
+const does = (bot, day, what, rate) => chance(bot.seed, day + DICE[what] * 100000) < rate * habit(bot);
+/** the Raid Bosses they defeat and the Union Cross quests they complete from one day to another. Eight companions do about four of each in a
+ *  week, a quarter of the highest goals of the Weekly Missions */
+function deeds(bot, from, to = from) {
+  const sum = { raid: 0, union: 0 };
+  for (let day = from; day <= to; day++) for (const what of Object.keys(sum)) if (does(bot, day, what, 0.07)) sum[what]++;
+  return sum;
+}
+/** whether they have time for their Lux Boost along with the player's, and whether they use it before the player does (they have time then, too) */
+const joinsBoost = (bot, day) => does(bot, day, 'boost', 0.5);
+const startsBoost = (bot, day) => does(bot, day, 'boost', 0.05);
+/** «Play Style» in a profile: 1 Casual, 2 Core, 3 Hardcore */
+const playStyle = (bot) => 1 + Math.floor(3 * (habit(bot) - 0.5));
 
 /** Lets the days of the game up to `today` pass for the companions of `state` (player.bots): seed, day (the last one counted), lux (of each, in
  *  the order of the roster), week and from (their Lux when that week began), place and partyPlace (of the player and of the player's party
  *  when the last week ended, none in their first week) and last, the Lux gained in the last week that the player was there for and that is over:
  *  { week, lux (of each), own (the player's), union (the player's unionId) }. player(): lux, need, pace (the levels gained on an average day),
- *  party (which of PARTIES the player is in), crew (partyOf), union and gained(week), the player's Lux of a week. Returns false when `today` is
- *  counted already */
+ *  party (which of PARTIES the player is in), crew (partyOf), union, gained(week), the player's Lux of a week, and did(day, lux), which is told
+ *  what everybody has gained on each day of a week that the player was there for. Returns false when `today` is counted already */
 function advance(state, today, player) {
   if (today <= state.day && today > state.day - WEEK) return false; // a clock further back than that had been wrong before: start from there
-  const { lux, need, pace, party, crew, union, gained } = player(), list = roster(state.seed), mine = levelAt(lux, need), played = state.week;
+  const { lux, need, pace, party, crew, union, gained, did } = player(), list = roster(state.seed), mine = levelAt(lux, need), played = state.week;
   const open = (day) => {
     const week = Math.floor(day / WEEK);
     if (state.week === week) return;
@@ -140,11 +157,12 @@ function advance(state, today, player) {
   }
   for (let day = Math.max(state.day, today - WEEK) + 1; day <= today; day++) {
     open(day);
-    state.lux = state.lux.map((had, k) => {
-      const { seed } = list[k], level = levelAt(had, need), behind = mine - level;
-      const habit = 0.5 + chance(seed, 0), form = 2 * chance(seed, day);
-      return Math.max(had, luxAt(level + pace * habit * form * (behind > 0 ? 1 + behind / NEAR : NEAR / (NEAR - behind)), need));
+    const before = state.lux;
+    state.lux = before.map((had, k) => {
+      const level = levelAt(had, need), behind = mine - level, form = 2 * chance(list[k].seed, day);
+      return Math.max(had, luxAt(level + pace * habit(list[k]) * form * (behind > 0 ? 1 + behind / NEAR : NEAR / (NEAR - behind)), need));
     });
+    if ([played, Math.floor(today / WEEK)].includes(state.week)) did?.(day, state.lux.map((has, k) => has - before[k]));
   }
   state.day = today;
   return true;
@@ -163,4 +181,4 @@ const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux,
 const levelOf = (quest) => quest / QUESTS;
 
 module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, UNIONS, SURFACES, PARTIES,
-  on, isBot, roster, build, element, raidUser, partyOf, partyLux, partyPlace, advance, questAt, levelOf, daily };
+  on, isBot, roster, build, element, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };

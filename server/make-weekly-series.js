@@ -11,7 +11,8 @@ const path = require('path');
 const VIP_IDS = [3030, 3031], VIP_COINS = 150;
 const VIP_NAME = 'Bonus: complete the other 10 Weekly Missions';
 // I-164 (user 09-12): the original Weekly Missions were party totals (notice 34271; khuxwiki «Mission»: «a party total of»,
-// parties of up to 30); our party is one player: solo targets (about a party of 10 active members, Union Cross 4/8/16)
+// parties of up to 30); our party is one player: solo targets (about a party of 10 active members, Union Cross 4/8/16). What the companions in
+// it add is just as much smaller (server.js countCrew)
 const SOLO = { 3001: [1, 'Defeat 1 Raid Boss'], 3002: [5, 'Defeat 5 Raid Bosses'], 3003: [15, 'Defeat 15 Raid Bosses'],
   3004: [500000, 'Obtain 500000 Lux'], 3005: [5000000, 'Obtain 5000000 Lux'], 3006: [10000000, 'Obtain 10000000 Lux'],
   3007: [30000000, 'Obtain 30000000 Lux'], 3008: [4, 'Complete 4 Union Cross quests'], 3009: [8, 'Complete 8 Union Cross quests'],

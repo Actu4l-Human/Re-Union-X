@@ -149,7 +149,7 @@ VIP is no longer a paid pass: complete **all the Weekly Missions** of a week to 
 
 The Weekly Missions are **party missions**: create or join a party (**Other › Party**), where the other members are generated. With Union Cross back, all of them can be completed.
 
-Originally they counted the whole party (up to 30 players); here the goals are for one player (not original): **1 / 5 / 15 Raid Bosses**, **4 / 8 / 16 Union Cross quests**, **0.5 / 5 / 10 / 30 million Lux** a week.
+Originally they counted the whole party (up to 30 players); here the goals are for one player (not original): **1 / 5 / 15 Raid Bosses**, **4 / 8 / 16 Union Cross quests**, **0.5 / 5 / 10 / 30 million Lux** a week. Your companions help a little.
 
 ### 🎁 Nothing is lost — campaigns, coins and points last
 
@@ -286,6 +286,8 @@ Under **Other › Party** you create a party. **Three** companions are in it fro
 There is room for **eight companions**, as many as each of the other two parties has (not original). Open invitations count, too. With more members your party would win the ranking every week.
 
 Tap a member's picture to **promote** or **remove** them. Nobody leaves on their own, and you stay the leader.
+
+A profile's second page shows the **Play Style**: **Casual**, **Core** or **Hardcore**. Whoever plays more helps more with **Weekly Missions** and **Lux Boosts**.
 
 ### Invitations for you
 
@@ -1003,7 +1005,7 @@ Original **Bonus Times** return on their days of your Story week, open the whole
 
 **Special login bonuses** are given once each, even for days you skipped.
 
-The **Lux Boost** button gives 5% more Lux for 60 minutes, once a day.
+The **Lux Boost** button gives 5% more Lux for 60 minutes, once a day. Your companions add theirs.
 
 ### Bonus Times — original boosts, open all day
 
@@ -1031,7 +1033,9 @@ The **Total** login milestones stop at **Day 1,850**, as in the original game: t
 
 The **Lux Boost** button of the Home screen is back: press it and your party gets **5% more Lux for 60 minutes**. It can be used **once a day**; the button comes back after 12:00 a.m. (Pacific time). As in the original game you must be in a party, and the button cannot be used on the day you create (join) your party.
 
-On this server the other members of your party are **generated companions**. They never press the button, so only your own boost counts and boosts cannot stack (not original). The extra 5% is added when the quest is cleared inside the 60 minutes, on top of a Lux Bonus Time.
+Everybody in a party has one boost a day, and they **add up**, as in the original game. The other members of your party are **generated companions** (not original). When you press the button, those who have time add theirs, and each of them gives **another 5%**. Now and then one of them is first and says so in the party chat. The Home screen shows how much it is in all.
+
+The extra Lux is added when a quest is cleared inside the 60 minutes, on top of a Lux Bonus Time.
 
 ## Events of 2016-2018
 
@@ -1603,9 +1607,9 @@ This rule is temporary and will be reviewed when the game balance is studied aga
 
 The **Chat** button at the top of the home screen opens your party chat again, as in the original game. You need to be in a party: join or create one from the Party menu.
 
-The other members are **generated companions** (not original), and they **answer** you. Ask them about Lux, the Story, raids, Union Cross or how your party is doing, or send a sticker. Write a name to choose who answers.
+The other members are **generated companions** (not original), and they **answer** you. Ask them about Lux, the Story, raids, Union Cross, the Weekly Missions, the Lux Boost or how your party is doing, or send a sticker. Write a name to choose who answers.
 
-They also **write on their own** when there is news: somebody passed you in Lux, your party's place last week, or a raid or a Union Cross quest you played together. A **red mark** on the Chat button shows that there is something new.
+They also **write on their own** when there is news: somebody passed you in Lux, your party's place last week, a Lux Boost, or a raid or a Union Cross quest you played together. A **red mark** on the Chat button shows that there is something new.
 
 A message has up to 40 characters, and the last 1000 are kept. Under **Other › Notices › Options** you can switch the companions' messages off; the chat is then a notepad of your own.
 
@@ -1859,7 +1863,7 @@ Open the **scroll** under your avatar on the home screen to see your Beginner, D
 
 Daily Missions reset every day, Weekly Missions every Monday and Limited Missions with their campaign: the time left is shown on each tab.
 
-**Weekly Missions are party missions**, as in the original: create or join a party (**Other › Party**) to take them on. Here the other members of your party are generated and add nothing, so the party total is your own progress from when you create or join the party. Each pays 100 Jewels once per week (reset every Monday at 08:00 UTC). The Weekly VIP needs all of them, the Union Cross ones included.
+**Weekly Missions are party missions**, as in the original: create or join a party (**Other › Party**) to take them on. The party total starts from zero when you create or join the party. From the next day on your **companions** add a **tenth of the Lux** they gain, and now and then a Raid Boss or a Union Cross quest (not original). Each mission pays 100 Jewels once per week (reset every Monday at 08:00 UTC). The Weekly VIP needs all of them, the Union Cross ones included.
 
 Limited campaigns come back in turn. A campaign that gives a Medal joins the rotation only once your Story reaches the date it ran in the original game (for example the "Defeat 100 enemies!" campaign with SN++ - FF7R Aerith, April 2020).
 

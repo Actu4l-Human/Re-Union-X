@@ -13,7 +13,7 @@ const ME = { name: 'Actual', lux: 1000, quest: 300 };
 // A night of a party of three, led by 200003, in which nobody reaches anything special. `was` and `now` change what the second one did
 const [LEADER, SECOND, THIRD] = [200003, 200006, 200009];
 function night({ was, now, ...facts } = {}) {
-  const quiet = { was: { lux: 500, level: 41, quest: 201 }, now: { lux: 510, level: 41, quest: 203 }, weekLux: 35 };
+  const quiet = { was: { lux: 500, level: 41, quest: 201 }, now: { lux: 510, level: 41, quest: 203 }, weekLux: 35, week: { raid: 0, union: 2 } };
   const crew = [LEADER, SECOND, THIRD].map((userId) => ({ userId, ...quiet }));
   Object.assign(crew[1], { was: { ...quiet.was, ...was }, now: { ...quiet.now, ...now } });
   return dayNews({ crew, me: ME, away: 1, place: 0, day: 1, told: {}, ...facts });
@@ -29,7 +29,7 @@ run('now_and_then_somebody_tells_about_the_day', () => {
   const nights = times(40).map((day) => night({ day })), told = nights.flat();
   assert(nights.every((news) => news.length <= 1) && told.length > 10 && told.length < 30, `${told.length} messages in 40 days`);
   assert.deepStrictEqual(new Set(told.map((m) => m.userId)), new Set([LEADER, SECOND, THIRD]), 'everyone has a turn');
-  for (const { text } of told) assert.match(text, /Quest 203\b|LV 41\b|\b35 Lux/, 'the numbers are theirs');
+  for (const { text } of told) assert.match(text, /Quest 203\b|LV 41\b|\b35 Lux|: 0 raids, 2 Union Cross runs/, 'the numbers are theirs');
 });
 
 run('whoever_passes_you_in_lux_says_so', () => {
@@ -99,8 +99,8 @@ run('two_messages_at_most_the_most_important_first', () => {
   assert.match(news[1].text, /2nd/);
 });
 
-const PARTY = [{ userId: LEADER, name: 'Zephyr', lux: 2000, level: 62, quest: 533, weekLux: 1234, raids: 0, joins: true },
-  { userId: SECOND, name: 'Ulla', lux: 500, level: 41, quest: 253, weekLux: 35, raids: 12, joins: false }];
+const PARTY = [{ userId: LEADER, name: 'Zephyr', lux: 2000, level: 62, quest: 533, weekLux: 1234, raids: 0, joins: true, week: { raid: 0, union: 0 }, boosts: true },
+  { userId: SECOND, name: 'Ulla', lux: 500, level: 41, quest: 253, weekLux: 35, raids: 12, joins: false, week: { raid: 2, union: 1 }, boosts: false }];
 /** the answers to `text`, as if it were the 1st, 2nd, 3rd... message of the chat */
 const asked = (text, facts = {}) => times(8).map((n) => answer({ text, n, crew: PARTY, me: ME, place: 2, bossUp: false, host: 0, stamps: TALK_STAMPS, ...facts }));
 const allMatch = (answers, text, userId) => answers.forEach((a) => {
@@ -123,6 +123,13 @@ run('answers_are_true', () => {
   allMatch(asked('are we winning this week?', { place: 1 }), /1st/);
   allMatch(asked('Zephyr, Union Cross?'), /room/, LEADER);
   allMatch(asked('ulla, co-op quest?'), /Options/, SECOND);
+});
+
+run('answers_about_what_they_do_for_the_party', () => {
+  for (const text of ['Ulla, how are our missions?', 'any raids for the Weekly Missions, ulla?']) allMatch(asked(text), /^This week: 2 raids, 1 Union Cross run\.$/, SECOND);
+  allMatch(asked('Zephyr, what about the weekly missions?'), /[Nn]othing yet/, LEADER);
+  allMatch(asked('Lux Boost now, Zephyr?'), /join/, LEADER);
+  allMatch(asked('Can you boost, Ulla?'), /[Nn]ot today/, SECOND);
 });
 
 run('answers_about_raids_follow_the_raid', () => {
@@ -154,24 +161,25 @@ run('a_sticker_gets_a_sticker', () => {
 });
 
 run('every_message_fits_the_chat', () => {
-  const most = { lux: 999999999999, level: 999, quest: 979 }, big = { userId: LEADER, name: 'Kestrel', ...most, weekLux: 999999999999, raids: 99999, damage: 999999999999 };
+  const most = { lux: 999999999999, level: 999, quest: 979 }, week = { raid: 7, union: 7 };
+  const big = { userId: LEADER, name: 'Kestrel', ...most, weekLux: 999999999999, raids: 99999, damage: 999999999999, week };
   const seen = new Set();
   const see = (text) => { seen.add(text); assert(text.length <= MAX_CHARS && /^[\x20-\x7e]+$/.test(text), `«${text}» has ${text.length} characters`); };
   for (const day of times(60)) {
     const nights = [{}, { away: 3 }, { place: 1 }, { place: 2 }, { place: 3 }, { lux: 0 }, { quest: 900 }, { quest: 899 }, { level: 949 }];
     for (const { away = 1, place = 0, ...was } of nights) {
-      const crew = [{ userId: LEADER, was: { ...most, ...was }, now: most, weekLux: big.weekLux }];
+      const crew = [{ userId: LEADER, was: { ...most, ...was }, now: most, weekLux: big.weekLux, week }];
       for (const m of dayNews({ crew, me: { ...ME, quest: was.quest === 900 ? 950 : 979, lux: was.lux === 0 ? 1 : most.lux }, away, place, day, told: {} })) see(m.text);
     }
   }
-  for (const kind of ['passed', 'help', 'host', 'hosted', 'cross', 'door']) for (const day of times(12)) see(moment(kind, [big], { day, told: {} }).text);
+  for (const kind of ['passed', 'help', 'host', 'hosted', 'cross', 'door', 'boost']) for (const day of times(12)) see(moment(kind, [big], { day, told: {} }).text);
   see(moment('door', [{ ...big, joins: true }], { day: 1, told: {} }).text);
   for (const day of times(12)) see(moment('joined', [big], { day, told: {} }).text);
   for (const n of [1, 2, 14]) see(moment('refused', [{ ...big, names: times(n).map(() => big.name) }], { day: 1, told: {} }).text);
-  const said = ['hi', 'thanks', 'bye', 'lux', 'story', 'party', 'raid', 'union cross', 'how are you', 'qwertz', 'ISTAMP:TALKS:10'];
+  const said = ['hi', 'thanks', 'bye', 'lux', 'story', 'party', 'raid', 'union cross', 'missions', 'boost', 'how are you', 'qwertz', 'ISTAMP:TALKS:10'];
   for (const text of said) for (const n of times(12)) for (const me of [ME, { name: 'W'.repeat(30), ...most, lux: 1e13 }]) {
     for (const more of [{}, { bossUp: true }, { host: LEADER }]) for (const joins of [true, false]) {
-      see(answer({ text, n, crew: [{ ...big, joins }], me, place: 3, bossUp: false, host: 0, stamps: TALK_STAMPS, ...more }).text);
+      see(answer({ text, n, crew: [{ ...big, joins, boosts: joins, week: joins ? week : { raid: 0, union: 0 } }], me, place: 3, bossUp: false, host: 0, stamps: TALK_STAMPS, ...more }).text);
     }
   }
   assert(seen.size > 40, `only ${seen.size} different messages`);

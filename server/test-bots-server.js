@@ -11,6 +11,7 @@ process.env.KHUX_SAVE = path.join(dir, 'save.json');
 process.env.KHUX_PET = '1';
 delete process.env.KHUX_BOTS;
 const { _test: t } = require('./server');
+t.player.created = true; // nothing is counted for somebody who has not started to play
 const run = (name, fn) => { fn(); console.log(`ok ${name}`); };
 
 run('profiles_built', () => {
@@ -484,6 +485,120 @@ run('companions_answer_with_their_own_numbers', chatting((at) => {
   });
   assert.notStrictEqual(places[0], places[1]);
 }));
+// The Weekly Missions as the game lists them: how many Raid Bosses, how much Lux and how many Union Cross quests the one with the highest goal shows
+const weeklyRows = () => t.masterRows('mission').filter((r) => r.missionType === 3 && r.conditionId !== 90);
+const weekly = () => {
+  const shown = new Map(http('/user/mission/list').missions.map((m) => [m.id, m.numUpper]));
+  return [6, 9, 12].map((condition) => Math.max(...weeklyRows().filter((r) => r.conditionId === condition && shown.has(r.id)).map((r) => shown.get(r.id))));
+};
+run('the_party_counts_for_the_weekly_missions', chatting((at) => {
+  const members = () => request('/party/member/list').partyUserList.slice(1), own = () => [t.player.lux, t.partyDeps().weeklyLux()];
+  const others = () => http('/user/mission/list').missions.filter((m) => t.masterRows('mission').some((r) => r.id === m.id && r.missionType !== 3 && ['raid', 'lux', 'union'].includes(t.MISSION_COUNTER[r.conditionId])));
+  t.player.missions = {};
+  assert.deepStrictEqual(weekly(), [0, 0, 0]);
+  const before = own(), sums = [0, 0];
+  for (const sunday of [11, 18, 25]) { // three weeks, from Monday to Sunday
+    for (let day = sunday - 5; day <= sunday; day++) { at(day); weekly(); }
+    const [raids, lux, runs] = weekly(), theirs = members().reduce((sum, m) => sum + m.userRanking.lux, 0) / 10;
+    assert.ok(theirs > 1000 && lux <= theirs && lux > theirs - 7, `a tenth of their Lux of the week: ${lux} of ${theirs}`);
+    const told = members().map(({ userName }) => { write(`${userName}, how are our missions?`); return written().at(-1)[1]; });
+    const sum = (rx) => told.reduce((n, text) => n + Number(rx.exec(text)?.[1] || 0), 0);
+    if (sunday === 11) assert.ok(sum(/(\d+) raid/) >= raids && sum(/(\d+) Union/) >= runs, 'what they did before the player joined does not count');
+    else assert.deepStrictEqual([sum(/(\d+) raid/), sum(/(\d+) Union/)], [raids, runs], 'as they say in the chat');
+    sums[0] += raids;
+    sums[1] += runs;
+  }
+  assert.ok(sums.every((n) => n > 3 && n < 25), `${sums} Raid Bosses and Union Cross quests in three weeks`);
+  assert.deepStrictEqual(own(), before, 'the Lux stays theirs');
+  assert.ok(others().length > 1 && others().every((m) => m.numUpper === 0), 'the player has the other missions alone');
+  request('/party/leave');
+  request('/party/application/160310', { partyId: 300002 });
+  assert.deepStrictEqual(weekly(), [0, 0, 0], 'another party begins again');
+  t.player.serverOptions = { party: 0 };
+  at(31);
+  assert.deepStrictEqual(weekly(), [0, 0, 0], 'without companions the player is alone');
+}));
+run('a_week_that_ends_without_the_player_counts_to_its_end', chatting((at) => {
+  // on Friday all Weekly Missions are completed, except that one has `missing` Lux to go
+  const friday = (missing) => {
+    at(5);
+    t.player.missions = {};
+    for (const k of ['bots', 'vip']) delete t.player[k];
+    Object.assign(t.player, { bots: { seed: 42 }, presents: [] });
+    t.botProfiles();
+    at(9);
+    weekly();
+    const active = weeklyRows().filter((r) => t.player.missions[r.id]);
+    assert.strictEqual(active.length, 10);
+    for (const r of active) t.player.missions[r.id].count = r.targetNum[0] - (r.targetNum[0] === 30000000 ? missing : 0);
+    return t.weekIndex(Date.now());
+  };
+  const rewards = () => t.player.presents.filter((p) => p.comment === 'Weekly Mission reward').length;
+  const week = friday(1);
+  at(12); // back on Monday
+  const [, lux] = weekly();
+  assert.deepStrictEqual([rewards(), t.player.vip?.earnedWeek], [11, week], 'all ten, and the one for completing them');
+  assert.ok(lux > 0 && lux < 1e6, 'and Monday counts for the new week');
+  friday(1);
+  at(23); // a whole week without the player
+  weekly();
+  assert.deepStrictEqual([rewards(), t.player.vip], [9, undefined], 'nobody plays for somebody who is not there');
+  friday(0);
+  at(23); // the same missions are back
+  assert.ok(weekly()[1] < 1e6);
+  assert.strictEqual(rewards(), 11);
+  friday(1);
+  t.player.party.members = [];
+  at(12);
+  weekly();
+  assert.deepStrictEqual([rewards(), t.player.vip], [9, undefined], 'alone');
+}));
+run('companions_add_their_lux_boost', chatting((at) => {
+  const look = () => http('/party/lux_up_time').luxUp, press = () => call((res) => t.respondLuxUpTime(res, 'PUT')).luxUp, sums = [], first = [];
+  delete t.player.luxBoost;
+  assert.deepStrictEqual(look(), { magnification: 0, available: false, restrictionKind: 1 }, 'not on the day of joining');
+  for (let day = 6; day <= 26; day++) {
+    at(day);
+    const early = look().magnification, count = written().length;
+    assert.ok(look().available, 'the player still has theirs');
+    if (early) first.push(day);
+    const { magnification, available } = press(), factor = t.clearLuxFactor(0);
+    assert.ok(!available && magnification >= early + 500 && magnification <= 4500 && magnification % 500 === 0, `${early} -> ${magnification}`);
+    assert.deepStrictEqual([press(), look()], [look(), { magnification, available, restrictionKind: 0 }], 'once a day');
+    const now = Date.now();
+    Date.now = () => now + 3600000;
+    assert.deepStrictEqual([look().magnification, factor], [0, t.clearLuxFactor(0) * (1 + magnification / 10000)], 'for an hour');
+    sums.push(magnification);
+    const told = written().slice(count).filter(([, text]) => /Lux Boost/.test(text));
+    assert.ok(told.length <= 1 && told.every(([id]) => request('/party/member/list').partyUserList.some((m) => m.supportUserId === id)), `${told}`);
+  }
+  assert.ok(new Set(sums).size > 3 && first.length > 0 && first.length < 14, `${sums}, somebody was first on ${first}`);
+  assert.ok(written().filter(([, text]) => /Lux Boost/.test(text)).length > 10);
+  const day = sums.findIndex((n) => n > 500) + 6 + 21; // from here on without their part
+  at(day);
+  t.player.serverOptions = { party: 0 };
+  assert.strictEqual(press().magnification, 500, 'without companions the player is alone');
+}));
+run('a_lux_boost_belongs_to_the_party', chatting((at) => {
+  delete t.player.luxBoost;
+  const look = () => http('/party/lux_up_time').luxUp.magnification, press = () => call((res) => t.respondLuxUpTime(res, 'PUT')).luxUp.magnification;
+  /** how many say that they would join in */
+  const promises = () => request('/party/member/list').partyUserList.slice(1).filter(({ userName }) => { write(`${userName}, Lux Boost?`); return /join in/.test(written().at(-1)[1]); }).length;
+  assert.strictEqual(promises(), 0, 'the button is locked on the day of joining');
+  for (let day = 6; day <= 10; day++) {
+    at(day);
+    const early = look(), many = promises();
+    assert.strictEqual(press(), early + 500 * (1 + many), 'they keep their word');
+    assert.strictEqual(promises(), 0);
+  }
+  assert.ok(look() > 500);
+  request('/party/leave');
+  assert.strictEqual(look(), 500, 'only the own one is left');
+}));
+run('a_profile_shows_how_much_somebody_plays', () => {
+  const styles = Array.from({ length: 24 }, (_, i) => call(t.respondUserProfile, { userId: 200001 + i }).userData.userDetail.playFrequently);
+  assert.deepStrictEqual([...new Set(styles)].sort(), [1, 2, 3], 'Casual, Core and Hardcore');
+});
 run('messages_of_a_party_you_left_are_hidden', chatting(() => {
   write('Hello');
   const here = written();

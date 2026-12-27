@@ -36,15 +36,19 @@ const milestones = (who) => Object.entries(ROUND).flatMap(([what, [step, texts]]
   const n = who.now[what] - (who.now[what] % step);
   return n > who.was[what] ? [{ who, texts: texts(n) }] : [];
 });
-const smallTalk = ({ was, now, weekLux }) => [
+const plural = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
+/** what somebody did this week for the Weekly Missions of the party, next to their Lux; '' when that is nothing */
+const share = ({ raid, union }) => (raid + union ? `This week: ${plural(raid, 'raid')}, ${plural(union, 'Union Cross run')}.` : '');
+const smallTalk = ({ was, now, weekLux, week }) => [
   now.quest > was.quest && `I am at Quest ${now.quest} now. And you?`,
   now.level > was.level && `LV ${now.level} and counting!`,
   now.lux > was.lux && `I gained ${count(weekLux)} Lux this week.`,
+  share(week),
 ].filter(Boolean);
 
 /** The messages of a new day: [{ userId, text }]. crew: the members, their leader first: userId, was and now (lux, level and quest at the last
- *  day counted and today), weekLux; me: the player's name, lux and quest; away: the days since the last one counted; place: of the party
- *  in a week that has just ended, else 0 */
+ *  day counted and today), weekLux and week (bots.deeds); me: the player's name, lux and quest; away: the days since the last one counted;
+ *  place: of the party in a week that has just ended, else 0 */
 function dayNews({ crew, me, away, place, day, told }) {
   const pick = dice(day), news = [];
   const say = ({ userId }, texts) => news.push({ userId, text: pick(texts) });
@@ -77,6 +81,7 @@ const MOMENTS = {
   host: () => ['My raid boss is up. Can you help me?', 'I found a raid boss! Come and help!'],
   hosted: () => ['We beat my raid boss! Thank you!', 'My raid boss is gone. Thanks to you!'],
   cross: () => ['That was a good Union Cross run!', 'Union Cross with you is fun!'],
+  boost: () => ['My Lux Boost is on. Let us play!', 'I used my Lux Boost. Off we go!'],
   door: ({ joins }) => [joins ? 'Tap Begin Now and I will come with you!' : 'The party room is stuck. Tap Begin Now!'],
   joined: () => ['Hello! I am new here.', 'Hi everyone! Thanks for having me.'],
   refused: ({ names: [first, ...others] }) => [`${[first, ...(others.length > 1 ? [`${others.length} more`] : others)].join(' & ')} said no. We need Lux!`],
@@ -104,7 +109,7 @@ function raids({ userId, raids: helped }, { bossUp, host }) {
   if (userId === host) return ['My raid boss is still up. Help me!'];
   if (bossUp) return ['Your raid boss is waiting. Go for it!'];
   if (host) return ['A raid boss is up. Somebody needs help!'];
-  return [helped ? `I helped you in ${helped} raid${helped === 1 ? '' : 's'} so far.` : 'No raid boss yet. Quests bring them out.'];
+  return [helped ? `I helped you in ${plural(helped, 'raid')} so far.` : 'No raid boss yet. Quests bring them out.'];
 }
 function ownNews({ quest, level, weekLux }) {
   const news = [`I am at Quest ${quest} now.`, `LV ${level}, and still going!`, 'Ask me about raids, Lux or the story.'];
@@ -113,6 +118,8 @@ function ownNews({ quest, level, weekLux }) {
 // What a message is about: the first row that matches it, so a question counts more than a greeting
 const TOPICS = [
   [/^istamp:/, sticker],
+  [/\b(missions?|weekly|weeklies)\b/, ({ week }) => [share(week) || 'Nothing yet this week. Sorry!']],
+  [/\bboosts?\b/, ({ boosts }) => [boosts ? 'Press the button and I will join in!' : 'Not today. Ask me again tomorrow!']],
   [/\b(union cross|co-?op|multiplayer|room)\b/, ({ joins }) => [joins ? 'Open a room and I will join you!' : 'Choose me in Options and I will join.']],
   [/\b(raids?|boss|bosses)\b/, raids],
   [/\b(our|the) party\b|\b(rank|ranks|ranking|rankings|win|winning)\b/, (who, { place }) => [THIS_WEEK[place - 1]]],
@@ -130,7 +137,8 @@ const TOPICS = [
 ];
 
 /** The answer to `text`, the message number `n` of the chat: { userId, text }. crew: the members: userId, name, lux, level, quest, weekLux,
- *  raids (the number they helped in) and joins (whether they come along to Union Cross). The rest is what an answer can be about: me (the
+ *  raids (the number they helped in), joins (whether they come along to Union Cross), week (what they did for the Weekly Missions, bots.deeds)
+ *  and boosts (whether they would add their Lux Boost to the player's now). The rest is what an answer can be about: me (the
  *  player's name, lux and quest), place (of the party this week), bossUp (a raid boss of the player), host (whose raid boss waits for the
  *  player, 0 without one) and stamps (the stickers the client knows) */
 function answer({ text, n, crew, ...facts }) {

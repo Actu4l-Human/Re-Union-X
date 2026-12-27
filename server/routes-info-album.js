@@ -413,7 +413,8 @@ function eventHoleLines(f) {
 function luxBoostLines() {
   return ['## Lux Boost',
     'The **Lux Boost** button of the Home screen is back: press it and your party gets **5% more Lux for 60 minutes**. It can be used **once a day**; the button comes back after 12:00 a.m. (Pacific time). As in the original game you must be in a party, and the button cannot be used on the day you create (join) your party.',
-    'On this server the other members of your party are **generated companions**. They never press the button, so only your own boost counts and boosts cannot stack {not original}. The extra 5% is added when the quest is cleared inside the 60 minutes, on top of a Lux Bonus Time.'];
+    'Everybody in a party has one boost a day, and they **add up**, as in the original game. The other members of your party are **generated companions** {not original}. When you press the button, those who have time add theirs, and each of them gives **another 5%**. Now and then one of them is first and says so in the party chat. The Home screen shows how much it is in all.',
+    'The extra Lux is added when a quest is cleared inside the 60 minutes, on top of a Lux Bonus Time.'];
 }
 // Events Part 4 Task 6: the census types of the challenge events, and the quiz board plan (sources of the boards)
 const CHALLENGE_TYPES = ['EQ', 'KEY', 'QUIZ'];
@@ -712,7 +713,7 @@ const RULES_NOTICE = { date: '11/13', tag: 'READ FIRST', title: 'Differences fro
     '## 👑 VIP',
     'VIP is no longer a paid pass: complete **all the Weekly Missions** of a week to get it for the rest of that week and the whole next one.',
     'The Weekly Missions are **party missions**: create or join a party (**Other › Party**), where the other members are generated. With Union Cross back, all of them can be completed.',
-    'Originally they counted the whole party (up to 30 players); here the goals are for one player {not original}: **1 / 5 / 15 Raid Bosses**, **4 / 8 / 16 Union Cross quests**, **0.5 / 5 / 10 / 30 million Lux** a week.',
+    'Originally they counted the whole party (up to 30 players); here the goals are for one player {not original}: **1 / 5 / 15 Raid Bosses**, **4 / 8 / 16 Union Cross quests**, **0.5 / 5 / 10 / 30 million Lux** a week. Your companions help a little.',
     '## 🎁 Nothing is lost',
     'Campaign rewards start when your Story reaches them and **never end**.',
     '**Event Coins** and **Draw Points** never expire. Mission rewards you forgot to collect go to your **Presents**.',
@@ -1212,14 +1213,15 @@ const RAW_NOTICES = [
       '**Recruit** lists everybody you can invite, and the **Level** filter works. Their answer takes up to **half an hour**. Somebody without a party always comes. A member of another party only comes if your party has gained **at least as much Lux this week** as theirs.',
       'There is room for **eight companions**, as many as each of the other two parties has {not original}. Open invitations count, too. With more members your party would win the ranking every week.',
       'Tap a member\'s picture to **promote** or **remove** them. Nobody leaves on their own, and you stay the leader.',
+      'A profile\'s second page shows the **Play Style**: **Casual**, **Core** or **Hardcore**. Whoever plays more helps more with **Weekly Missions** and **Lux Boosts**.',
       '## Invitations for you',
       'As long as you do not lead a party, another one **invites you once a week**. The home screen then shows **Invitations**. As in the original game an invitation is open for **72 hours**. If you are in a party, leave it first (**Manage › Leave**).',
       'You can switch the parties of the companions off under **Other › Notices › Options**.'] },
   // chat del party di un solo giocatore (I-210, routes-chat.js, stamp-table.js)
   { date: '10/25', tag: 'INFORMATION', title: 'Party Chat',
     body: ['The **Chat** button at the top of the home screen opens your party chat again, as in the original game. You need to be in a party: join or create one from the Party menu.',
-      'The other members are **generated companions** {not original}, and they **answer** you. Ask them about Lux, the Story, raids, Union Cross or how your party is doing, or send a sticker. Write a name to choose who answers.',
-      'They also **write on their own** when there is news: somebody passed you in Lux, your party\'s place last week, or a raid or a Union Cross quest you played together. A **red mark** on the Chat button shows that there is something new.',
+      'The other members are **generated companions** {not original}, and they **answer** you. Ask them about Lux, the Story, raids, Union Cross, the Weekly Missions, the Lux Boost or how your party is doing, or send a sticker. Write a name to choose who answers.',
+      'They also **write on their own** when there is news: somebody passed you in Lux, your party\'s place last week, a Lux Boost, or a raid or a Union Cross quest you played together. A **red mark** on the Chat button shows that there is something new.',
       'A message has up to 40 characters, and the last 1000 are kept. Under **Other › Notices › Options** you can switch the companions\' messages off; the chat is then a notepad of your own.',
       'Stickers: 7 of the original stickers are available. The others had Japanese text drawn in them and are not shown ({rebuilt} list).'] },
   // Proud Mode (I-200, make-proud.js, docs/notes/mappe_storia.md#proud-mode): released by Story date (I-354, user 01-12,
@@ -1342,7 +1344,7 @@ const RAW_NOTICES = [
   { date: '10/16', tag: 'INFORMATION', title: 'Missions',
     body: ['Open the **scroll** under your avatar on the home screen to see your Beginner, Daily, Weekly and Limited Missions, then tap **Receive** to collect the rewards.',
       'Daily Missions reset every day, Weekly Missions every Monday and Limited Missions with their campaign: the time left is shown on each tab.',
-      '**Weekly Missions are party missions**, as in the original: create or join a party (**Other › Party**) to take them on. Here the other members of your party are generated and add nothing, so the party total is your own progress from when you create or join the party. Each pays 100 Jewels once per week (reset every Monday at 08:00 UTC). The Weekly VIP needs all of them, the Union Cross ones included.',
+      '**Weekly Missions are party missions**, as in the original: create or join a party (**Other › Party**) to take them on. The party total starts from zero when you create or join the party. From the next day on your **companions** add a **tenth of the Lux** they gain, and now and then a Raid Boss or a Union Cross quest {not original}. Each mission pays 100 Jewels once per week (reset every Monday at 08:00 UTC). The Weekly VIP needs all of them, the Union Cross ones included.',
       'Limited campaigns come back in turn. A campaign that gives a Medal joins the rotation only once your Story reaches the date it ran in the original game (for example the "Defeat 100 enemies!" campaign with SN++ - FF7R Aerith, April 2020).',
       'Rewards that you can own only once (Medals, titles, Spirit parts) are given once: when their campaign comes back, the missions you already collected are not shown again. Missions you did not finish in time come back, and finished rewards you did not collect go to your Presents.',
       'Two **Beginner Missions** name Special Quests that ended on **May 25, 2018**: from that Story date, «Complete special quest for EXP Medals of all attributes x 5» also counts the **EXP & Evolve Medals** quests and «Day of the Weekly Quest: Get EXP Medals!» {not original}, and «Complete special quest for materials for all Keyblades x 5», which no quest can complete any more, is shown as completed: tap **Receive** {not original}.'] },

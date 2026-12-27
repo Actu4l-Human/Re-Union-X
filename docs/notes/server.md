@@ -816,6 +816,16 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   «Last Week» of the Lux boards (`lastRank`, 0 in the first week). The profile, the party list and the boards show the level that belongs
   to the Lux. Their story quest follows from the level as well (`questAt`): four quests a level, as in two saves of a tester, times
   0.75 to 1.25 for each companion, Quest 979 at most.
+- **What the companions do for the player's party** (`bots.js` `deeds`, `joinsBoost`, `startsBoost`): it comes from their seed and the day, so
+  the save keeps only the results, and it grows with their habit. The Weekly Missions were party totals. The goals here are about a tenth
+  of the original ones (`make-weekly-series.js`), so a tenth of the Lux of each member counts, and a member defeats a Raid Boss on 7% of
+  the days and completes a Union Cross quest on as many. Eight of them do about four of each in a week, a quarter of the highest goals, and
+  gain about as much Lux for the missions as a player who gains a level a day. `countCrew` adds that to the same counters as the player's
+  own progress whenever a day of the companions is counted, so from the day after joining a party. `settleClock` counts the days first:
+  what they did until Sunday goes to the week that is over, and its rewards to the Presents. A week without the player counts for nobody.
+  On half of the days a companion has time for a [Lux Boost](home_profilo.md) and adds it when the player presses the button. On 5% they
+  use it at the first request of the day, before the player does. The profile shows the habit as Play Style (`playFrequently`: 1 Casual,
+  2 Core, 3 Hardcore, read off the emulator on 27 December 2026; `playTimezones` 1 to 6 are the four-hour spans from midnight on).
 - **Party tab of the Rankings** (137/138/184): a row is `{party, lux, rank}` with the `party` of 83. The companions form three parties
   (`bots.PARTIES`: every third one, led by the first three), and the player's party takes the place of one of them: the one that was
   joined, or the first for a party the player created. That one can take members from all three, and who of the first is not in it has no

@@ -44,7 +44,7 @@ const SUMMARY = {
   'Bonus Times & login bonuses': [
     'Original **Bonus Times** return on their days of your Story week, open the whole day.',
     '**Special login bonuses** are given once each, even for days you skipped.',
-    'The **Lux Boost** button gives 5% more Lux for 60 minutes, once a day.',
+    'The **Lux Boost** button gives 5% more Lux for 60 minutes, once a day. Your companions add theirs.',
   ],
   'Events of 2016-2018': [
     'The events of **late 2016 to early 2018** are back, rebuilt from later game data.',

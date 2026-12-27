@@ -123,6 +123,26 @@ check(evenWk.every((id) => id <= 3010), `serie A non attiva nella settimana pari
   call(t.respondParty, 'partyleave', {});
 }
 
+// I-330: at the end of the week the Limited VIP Coin Weekly goes to the Presents as well, but only with all the others completed
+{
+  const clk = require('./clock'), week = clk.weekIndex(Date.parse('2026-11-18T12:00:00Z')), start = (n) => { const ms = clk.weekStartOf(week + n) + 3600000; Date.now = () => ms; };
+  start(0);
+  call(t.respondParty, 'partycreate', { name: 'Solo 4' });
+  t.player.party.members = []; // companions would do what is missing
+  [0, 1].forEach((open, n) => { // so many are not completed
+    start(n);
+    quiet(() => t.settleClock());
+    const ids = quiet(() => t.missionsData()).map((m) => m.id), rows = t.masterRows('mission').filter((r) => r.missionType === 3 && r.conditionId !== 90 && ids.includes(r.id));
+    rows.forEach((r, i) => { t.player.missions[r.id].count = i < open ? 0 : r.targetNum[0]; });
+    const had = t.player.presents.length;
+    start(n + 1);
+    quiet(() => t.settleClock());
+    const got = t.player.presents.slice(had).filter((p) => p.comment === 'Weekly Mission reward').map((p) => `${p.resourceType} x${p.number}`), want = Array(10 - open).fill('2 x100').concat(open ? [] : '36 x150');
+    check(got.join() === want.join(), `week's end with ${open} open: ${got}`);
+  });
+  call(t.respondParty, 'partyleave', {});
+}
+
 Date.now = realNowFn;
 try { fs.unlinkSync(SAVE); } catch { /* tolto */ }
 if (errors.length) { log(`ERRORI (${errors.length}):\n  ` + errors.join('\n  ')); process.exit(1); }

@@ -263,6 +263,38 @@ run('results_and_a_clock_that_was_wrong', () => {
   assert.deepStrictEqual([state.last.week, state.last.own], [5012 / 7, 88], 'the week as it really was');
 });
 
+run('every_day_with_the_player_is_told', () => {
+  const state = from(200, 5002), told = [], on = (day) => bots.advance(state, day, () => ({ ...game(200)(), did: (...what) => told.push(what) }));
+  const days = () => told.splice(0).map(([day]) => day), before = state.lux;
+  on(5003);
+  on(5003);
+  on(5006); // over the end of a week, 5005 is a Monday
+  assert.deepStrictEqual(told.reduce((sum, [, lux]) => sum.map((had, k) => had + lux[k]), before), state.lux, 'with the Lux that everybody has gained on it');
+  assert.deepStrictEqual(days(), [5003, 5004, 5005, 5006]);
+  on(5014); // the last week counts, from 5008 on
+  assert.deepStrictEqual(days(), [5008, 5009, 5010, 5011, 5012, 5013, 5014]);
+  on(5028);
+  assert.deepStrictEqual(days(), [5026, 5027, 5028], 'not the end of a week that the player has missed');
+});
+
+run('busy_companions_do_more_for_the_party', () => {
+  const list = [1, 2, 3, 4].flatMap((seed) => bots.roster(seed)), year = Array.from({ length: 364 }, (_, k) => 5005 + k);
+  const what = { raid: (bot, day) => bots.deeds(bot, day).raid, union: (bot, day) => bots.deeds(bot, day).union, joins: bots.joinsBoost, starts: bots.startsBoost };
+  const aWeek = (does, those) => those.reduce((sum, bot) => sum + year.filter((day) => does(bot, day)).length, 0) / those.length / 52;
+  for (const [name, does] of Object.entries(what)) {
+    const [casual, core, hardcore] = [1, 2, 3].map((style) => aWeek(does, list.filter((bot) => bots.playStyle(bot) === style)));
+    assert(casual > 0 && casual < core && core < hardcore, `${name}: ${casual}, ${core}, ${hardcore}`);
+  }
+  for (const name of ['raid', 'union']) { // a full party of eight does about a quarter of the highest goals: 15 Raid Bosses, 16 Union Cross quests
+    const eight = 8 * aWeek(what[name], list);
+    assert(eight > 3 && eight < 5, `${name}: ${eight}`);
+  }
+  for (const bot of list.slice(0, 5)) {
+    const days = year.slice(0, 7).map((day) => bots.deeds(bot, day)), sum = (key) => days.reduce((n, day) => n + day[key], 0);
+    assert.deepStrictEqual(bots.deeds(bot, year[0], year[6]), { raid: sum('raid'), union: sum('union') }, 'a week is the sum of its days');
+  }
+});
+
 run('the_last_level_is_the_end', () => {
   const state = from(998);
   const start = state.lux;

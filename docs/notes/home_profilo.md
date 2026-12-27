@@ -874,9 +874,13 @@ with a Special Trait already present: choice window), ok.
   **PUT `/party/lux_up_time`** with no parameters: the only activation request (no other API class in the client).
 - `magnification` is in 1/10000: 500 shows the Home banner «5% Lux Boost!».
 - `restrictionKind` 1: pressing shows «You cannot use this feature on the day you joined the party.»
-- Server: `lux-boost.js` (`player.luxBoost {day, at}`, Pacific day), Lux of `/stage/clear` x 1.05 inside the hour
+- Server: `lux-boost.js` (`player.luxBoost {day, at, crew}`, Pacific day), Lux of `/stage/clear` x 1.05 inside the hour
   (`clearLuxFactor`, with the Bonus Time factor); `luxMagnifications.party` of `/stage/start` stays 0 (as `campaign`:
   the client does not apply it, 9a bench).
+- Everybody in a party had one a day, and they added up. The news of 1 September 2016 said: «You can also stack your Lux Boost with your
+  party members' Lux Boost» ([khinsider](https://www.khinsider.com/news/September-1st-Kingdom-Hearts-Unchained-Update-6966)). So companions
+  of the party add theirs (`crew`: `{ index, at }`, an hour each): [what the companions do](server.md) for the party. The banner takes
+  the sum: a `magnification` of 2000 showed «20% Lux Boost!» on the emulator on 27 December 2026. Leaving a party ends their part.
 
 ## Login bonus (I-176, 20-10)
 
