@@ -373,4 +373,94 @@ run('the_party_chat_can_be_switched_off', chatting((at) => {
   unread();
   assert.deepStrictEqual(written(), [[200003, 'Welcome to the party!'], [1, 'Hello']]);
 }));
+// The boards with a score. `fn` gets the function that sets the clock to a time in the week of October 5, 2026, which begins on Monday at 08:00 UTC
+const competing = (fn) => () => {
+  const real = Date.now, story = t.player.stageScores;
+  try {
+    const at = (days) => { Date.now = () => Date.UTC(2026, 9, 5, 8) + days * 86400000; };
+    at(3);
+    Object.assign(t.player, { lux: 1000000, bots: { seed: 42 }, stageScores: { ...story, [t.masterRows('stage').find((r) => r.stageKind === 1 && r.id === 979).stageId]: 1 } }); // only past events can be kept
+    fn(at);
+  } finally { Date.now = real; t.player.stageScores = story; for (const k of ['events', 'hsc', 'colosseum', 'party', 'serverOptions', 'weeklyLux']) delete t.player[k]; }
+};
+const rows = (url) => call((res) => (t.route(url) === 'hscranking' ? t.hsc().respondRanking : t.colosseum().ranking)(res, url));
+const list = (url) => Object.values(rows(url)).find((x) => x.rankingDatas).rankingDatas;
+const idOf = (row) => row.userData.user.userId, mine = (all) => all.find((row) => idOf(row) === 1);
+/** a board with the player and all companions: complete rows, best first, everybody with a rank of their own */
+function checkBoard(all, score) {
+  assert.deepStrictEqual(all.map(idOf).sort((a, b) => a - b), [1, ...Array.from({ length: 24 }, (_, i) => 200001 + i)]);
+  all.forEach((row, i) => { if (i) assert.ok(score(row) <= score(all[i - 1]) && row.rank > all[i - 1].rank, `${score(all[i - 1])} at ${all[i - 1].rank}, ${score(row)} at ${row.rank}`); });
+  for (const row of all.filter((r) => idOf(r) !== 1)) {
+    const { name, level, userMedal } = t.botById(idOf(row));
+    assert.deepStrictEqual(Object.keys(row), Object.keys(mine(all)), 'the game needs every field');
+    assert.deepStrictEqual([row.userData.user.userName, row.userData.userDetail.level], [name, level]);
+    const ids = row.userMedals.map((m) => m.userMedalId);
+    assert.ok(ids.length > 3 && ids.includes(userMedal.userMedalId), `${ids.length} Medals`);
+    assert.deepStrictEqual(row.userKeyblade.deckMedals, ids);
+  }
+}
+const challenges = t.saveEditorCtx().game.eventEntries().filter((e) => e.available && e.hsc?.thresholds?.length > 5).sort((a, b) => (a.start < b.start ? -1 : 1));
+run('companions_compete_in_the_high_score_challenge', competing((at) => {
+  const event = challenges.find((e) => e.censusId === 'EV-0563'), score = (row) => row.lux; // September 2018
+  t.player.events = { kept: event.censusId };
+  const before = list('/ranking/highscore/own');
+  checkBoard(before, score);
+  assert.deepStrictEqual([before.at(-1).rank, score(before.at(-1))], [100000, 0], 'the player has not played');
+  const goal = event.hsc.thresholds[2]; // 10,001 to 20,000
+  t.hsc().setBest(event.stageIds[0], goal.score);
+  const all = list('/ranking/highscore/own'), me = mine(all);
+  checkBoard(all, score);
+  assert.deepStrictEqual([me.rank, score(me)], [goal.startRank, goal.score], 'their own rank, as without companions');
+  assert.ok(all.indexOf(me) > 0 && all.indexOf(me) < 24, `the player is number ${all.indexOf(me) + 1}`);
+  assert.strictEqual(t.hsc().highScoreRank(event.censusId), me.rank);
+  assert.deepStrictEqual(list('/ranking/highscore'), all.slice(0, 10), 'Top 10');
+  assert.deepStrictEqual(list('/ranking/highscore/border').map((row) => [idOf(row), row.rank, row.lux]), [...event.hsc.thresholds].reverse().map((x) => [1, x.startRank, x.score]));
+  at(6.9);
+  const late = new Map(list('/ranking/highscore/own').map((row) => [idOf(row), score(row)]));
+  assert.ok(all.every((row) => late.get(idOf(row)) >= score(row)) && late.get(200001) + late.get(200002) > score(all.find((r) => idOf(r) === 200001)) + score(all.find((r) => idOf(r) === 200002)), 'they go on until Sunday');
+  t.player.serverOptions = { ranking: 0 };
+  assert.deepStrictEqual(list('/ranking/highscore/own').map((row) => [idOf(row), row.rank]), [[1, goal.startRank]]);
+}));
+run('the_same_companions_are_further_ahead_at_an_early_event', competing(() => {
+  const middle = (event) => { t.player.events = { kept: event.censusId }; return list('/ranking/highscore/own')[12].rank / event.hsc.thresholds[0].endRank; };
+  const early = challenges[0], late = challenges.at(-1);
+  assert.ok(early.start < '2017' && late.start > '2020', `${early.start} to ${late.start}`);
+  assert.ok(middle(early) < middle(late) / 2, `${middle(early)} and ${middle(late)} of the players`);
+}));
+run('companions_compete_in_the_coliseum', competing(() => {
+  const score = (row) => row.userColosseum.userStageTotalCount, rounds = t.masterRows('colosseum').filter((r) => r.colosseumStageId === 800).sort((a, b) => a.round - b.round);
+  const places = () => request('/party/member/list').partyUserList.map((m) => [m.supportUserId, m.userColosseumRanking]);
+  t.player.colosseum = { kept: 800 };
+  t.player.party = { host: 2, members: [2, 5, 8] };
+  assert.strictEqual(rows('/ranking/colosseum/own').colosseumRankingOwn.rankingStatus, 4, 'the player has not taken part');
+  const top = list('/ranking/colosseum');
+  assert.ok(top.length === 10 && !mine(top), 'the others have');
+  assert.deepStrictEqual(places()[0], [1, 0]);
+  t.colosseum().setProgress(800, 70);
+  const all = list('/ranking/colosseum/own'), me = mine(all);
+  checkBoard(all, score);
+  assert.deepStrictEqual([score(me), me.rank], [70, 10001]);
+  assert.deepStrictEqual(list('/ranking/colosseum'), all.slice(0, 10), 'Top 10');
+  for (const { userColosseum: { userRank, userStageCount, userStageTotalCount }, arrivalTime } of all) {
+    assert.strictEqual(rounds.slice(0, userRank - 1).reduce((n, r) => n + r.arrivalStageCount, 0) + userStageCount, userStageTotalCount);
+    assert.ok(arrivalTime <= t.serverTime(), arrivalTime);
+  }
+  assert.strictEqual(t.colosseum().shownRankNow(), me.rank, 'the tile in Quests');
+  assert.deepStrictEqual(places(), [1, 200002, 200005, 200008].map((id) => [id, all.find((row) => idOf(row) === id).rank]), 'and the bubbles at home');
+}));
+run('where_everybody_gets_the_first_prize_your_place_is_among_the_companions', competing((at) => {
+  t.player.colosseum = { kept: 900 }; // May 2016: one prize for the ranks 1 to 5,000,000
+  t.colosseum().setProgress(900, 2);
+  const all = list('/ranking/colosseum/own');
+  assert.strictEqual(mine(all).rank, all.indexOf(mine(all)) + 1);
+  assert.ok(mine(all).rank > 5, `number ${mine(all).rank}`);
+  assert.strictEqual(t.colosseum().shownRankNow(), mine(all).rank);
+  at(6.9);
+  const event = t.saveEditorCtx().game.eventEntries().find((e) => e.censusId === 'EV-0114'); // January 2017: one for the ranks 1 to 50,000
+  t.player.events = { kept: event.censusId };
+  t.hsc().setBest(event.stageIds[0], event.hsc.thresholds.at(-1).score);
+  const { rank } = mine(list('/ranking/highscore/own'));
+  assert.ok(rank > 1, `number ${rank}`);
+  assert.strictEqual(call((res) => t.hsc().respondRewardCheck(res, { type: 5 })).lastRankingResults[0].lastRank, rank, 'the results popup says the same');
+}));
 console.log('test-bots-server: OK');

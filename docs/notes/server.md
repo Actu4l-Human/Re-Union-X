@@ -788,6 +788,17 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   crashes. So the served table always ends with row 2, for the week of the session. Tried on the emulator on 26 December 2026.
   `tools/android/update.js` makes the game load the tables again. A server that gets this code in another way needs a higher
   `KHUX_REVISION`, as after every change to a table: until then the game keeps a table without row 2.
+- **The companions on the High Score and the Coliseum board** (`bot-standings.js`): the brackets of the original board tell which score
+  belonged to which rank. So a companion first gets a place among the players of the time, and then the score of that place. The place
+  comes from their level, compared with the usual one when the event ran (`gacha-data.js` `questOut`, four quests a level), with 20% of
+  luck. 1 in 200 of the players was ahead of somebody at twice that level, and nobody gets into the best 1,000. The Coliseum uses the
+  curve of the season (`make-colosseum.js` `seasonCurve`) in place of the brackets. A companion takes part twelve times while the event
+  runs, so the scores grow from the first hours on. Nothing is saved: it follows from the seed of the companion, the event and its start.
+- **The player's rank on these boards** is the best one of the bracket reached, as before, because the prizes and «Goal» go by it.
+  `board` therefore moves the companions around it: whoever has a higher score gets a rank before it, everybody else one behind it. Only
+  where no rank is left before it (May 2016 and May 2017 have a first bracket from rank 1), the player's is the next free one. The own tab
+  sends everybody, Top 10 the first ten and the border list the thresholds. `userColosseumRanking` of the party list is the same rank: the
+  bubble «PVE Ranking» at home, 0 = «---». Tried on the emulator on 26 December 2026.
 - **The companions in the party chat** (`party-chat.js`, stored by `routes-chat.js`): the members of the player's party write there, and
   every number they give is theirs. `dayNews` runs when a day of the companions is counted: two messages at most about what matters (the
   player is back after three days, the party's place last week, a companion who passes the player in Lux or in the story), else one about

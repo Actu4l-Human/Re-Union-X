@@ -68,11 +68,13 @@ Your **Story** is your calendar: each Story period lasts several weeks, and Shop
 
 Re-Union X is a fan restoration that works **completely offline**: there are **no other players** and **nothing is sold**. Some rules of the original game had to change. Here they are in short; each topic has its own notice with every detail.
 
-Where the original showed other players, you meet **generated companions** (not original): shared Medals before a quest, parties and their chat, Lux rankings, raids and Union Cross. This server makes them up; they are not real players.
+Where the original showed other players, you meet **generated companions** (not original): shared Medals before a quest, parties and their chat, rankings, raids and Union Cross. This server makes them up; they are not real players.
 
 They **progress on their own**: every day (08:00 UTC) each of them gains Lux at a pace of their own and gets further in the Story, whether you play or not. In the Lux rankings you can pass them, and they can pass you.
 
 The **Party** tab of the Rankings compares the Lux each party has gained since **Monday**. The companions form **three parties**, and yours is one of them once you have a party.
+
+They also compete with you in the **High Score Challenge** and in the **Coliseum**. Your rewards there do not depend on them.
 
 Under **Other › Notices › Options** you choose how many you meet, how fast they progress, and who joins your rooms, helps in raids and lends you a Medal.
 
@@ -576,7 +578,9 @@ From **December 2018** the Coliseum Boards add the **Tier 11, 12 and 13 Bonus** 
 
 ### Ranking — brackets became score thresholds
 
-There is only one player on this server, so the monthly ranking cannot be a real ranking. Each reward bracket of a season is a **score threshold** instead (not original), on the original measure: the furthest round you cleared. Reach a threshold and its rewards go to your **Present Box**, once; the Ranking screen lists the thresholds.
+Each reward bracket of a season is a **score threshold** (not original), on the original measure: the furthest round you cleared. Reach a threshold and its rewards go to your **Present Box**, once; the Ranking screen lists the thresholds.
+
+The **generated companions** take part as well (not original): the Ranking screen shows how far each of them has got, and the **PVE Ranking** of your party members is above their heads on the home screen. Your rewards do not depend on them.
 
 The thresholds are (rebuilt): the only worldwide cutoffs on record are those of **August 2016** (recordings of its ranking). August to October 2016 use values read from them; the other seasons are interpolated from them and adjusted to their number of rounds (from November 2016, ten more rounds: every threshold is 10 rounds higher).
 

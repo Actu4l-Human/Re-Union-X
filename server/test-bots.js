@@ -62,6 +62,15 @@ run('strong_shared_medal', () => {
     deckMedals: [], totalAttack: 26000, totalDefense: 13000 });
 });
 
+run('a_full_deck_for_the_boards', () => {
+  const p = bots.build(bots.roster(42)[0], context(), avatar), { userMedals, userKeyblade } = p.deck, ids = userMedals.map((m) => m.userMedalId);
+  assert.strictEqual(userMedals.length, 2, 'a Medal in every slot of the Keyblade');
+  assert.deepStrictEqual(userKeyblade, { ...p.userKeyblade, deckMedals: ids });
+  assert(new Set(ids).size === ids.length && ids.every((id) => id > 8200100 && id < 8200200), `ids ${ids}`);
+  assert.deepStrictEqual(userMedals.find((m) => m.medalId === p.userMedal.medalId), p.userMedal, 'with the Medal they lend');
+  for (const m of userMedals) assert.deepStrictEqual(Object.keys(m), Object.keys(p.userMedal));
+});
+
 run('no_pool', () => {
   const bot = bots.roster(42)[0];
   assert.strictEqual(bots.build(bot, { ...context(), pool: [] }, avatar), null);

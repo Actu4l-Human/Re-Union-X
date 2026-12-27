@@ -1568,7 +1568,8 @@ resources 133, then two passes with stub server answers. Screenshots `t8s_*` (pr
   rankingTermStart, rankingTermEnd, lastRank}`; each row is the full player record of the High Score parser (userData,
   userAvatar, rank, userMedals, userSkills, userKeyblade, petBaseSlotMedal, supportUserMedals, supportUserSkills, pet,
   emblemIds) ending with `lux` = **the score shown**. A Lux-ranking row fails the whole parse («200 ERROR :135»). «Ends in» =
-  `rankingTermEnd`.
+  `rankingTermEnd`. «View Equipment» of a row shows its `userMedals` in the order of `userKeyblade.deckMedals`. The companions are on
+  the board as well, see «The companions on the High Score and the Coliseum board» in server.md.
 - **End-of-event result.** `/ranking/reward/check` `{lastRankingResults[{lastRankingId, lastRank, lastUnionRank, pvpClass}],
   rankingRewardIds[], openRankingIds[]}` opens the original «Congratulations! Score Ranking Results — Your Rank — bracket
   rewards» popup when the Rankings screen opens; it shows again on every answer that carries it (the server sends it once).

@@ -64,6 +64,9 @@ function storyDay(catalog, quest) {
   return row ? row[2] : (quest < s[0][0] ? s[0][2] : s[s.length - 1][2]);
 }
 
+/** the last story quest that was out on an original date; before the first day, those of the first day */
+const questOut = (catalog, date) => (catalog.story || []).reduce((last, [, to, day], i) => (!i || day <= date ? Math.max(last, to) : last), 0);
+
 // Rotazione settimanale dello Shop (I-165, decisione dell'utente 19-10): la tranche della storia copre il periodo
 // originale dalla sua data alla data della tranche dopo (l'ultima: una settimana); lo Shop mostra una settimana di
 // quel periodo alla volta e avanza di una ogni settimana reale (lunedi', con l'aggiornamento dei dati), poi riparte.
@@ -612,5 +615,5 @@ const bannerById = (list, id) => list.find((b) => b.drawMedalTypeId === Number(i
 
 module.exports = {
   CATALOG_ID, UPGRADE, oddsTable, boostChanceOf, nameWeight, EPIC_UPGRADE, FEATURED_WEIGHT, BOOST_SMALL_CHANCE, SKILL_TABLES, parseRarityMix, slotRarities, loadCatalog,
-  MAX_GUILT_FROM, maxGuiltRule, storyDay, shopWindow, asOf, expandPool, limitText, slotOdds, rollDraw, reservationOf, rollSkill, drawMedalTypeRow, bannerById,
+  MAX_GUILT_FROM, maxGuiltRule, storyDay, questOut, shopWindow, asOf, expandPool, limitText, slotOdds, rollDraw, reservationOf, rollSkill, drawMedalTypeRow, bannerById,
 };

@@ -55,6 +55,7 @@ const pvpRules = require('./pvp-rules');
 const pvpOpponents = require('./pvp-opponents'); // PvP opponent generator (Part 4)
 const bots = require('./bots'); // companion bots (KHUX_BOTS=0 off)
 const partyChat = require('./party-chat'); // what they write in the party chat
+const { standing } = require('./bot-standings'); // what they reach in the High Score Challenge and the Coliseum
 const options = require('./options'); // the player's options page: how many companions, who and how
 const { medalKind } = require('./detail-cards');
 const saveEditor = require('./save-editor');
@@ -2655,6 +2656,13 @@ const botElement = (p, now, partyId = 0) => bots.element(p, selfPlayerElement(no
 const botUser = (p, now) => ({ ...userObject(now), userId: p.userId, nativeUserId: p.userId, userName: p.name, gender: p.userAvatar.gender, comment: bots.COMMENT });
 const botDetail = (p, partyId = 0) => ({ ...userDetailData(), level: p.level, luxRank: p.level, unionId: p.unionId, partyId, playTimezones: [], playFrequently: 0, isPet: 0 });
 const botRank = (p) => 1 + botProfiles().filter((q) => q.lux > p.lux).length + ((player.lux || 0) >= p.lux ? 1 : 0);
+/** the companions on a board with a score, as board() of bot-standings.js takes them. key and date: of the original event; scale: { scoreAt,
+ *  players }; start and end: when it runs here, this week unless told otherwise. It begins anew each time it runs */
+function botStandings({ key, date, scale, start = clock.weekStartOf(clock.weekIndex(realNow())), end = clock.weekEnd(realNow()) }) {
+  if (!botCount('ranking')) return [];
+  const at = standing({ key: `${key}/${start}`, ...scale, usual: bots.levelOf(gachaData.questOut(gachaCatalog(), date)), start, end }, realNow());
+  return botProfiles().map((who) => ({ who, ...at(who) })).filter(({ score }) => score);
+}
 
 // how many bots a surface gets: none without its KHUX_BOTS switch, else the player's choice on the options page
 const botCount = (surface) => (bots.on(surface) ? options.valueOf(player.serverOptions, surface) : 0);
@@ -4383,9 +4391,10 @@ function partyDeps() {
     rivalParties: (now) => (botCount('ranking') ? botParties(now, bots.PARTIES.filter((lead) => lead !== ownParty())) : []),
     botParties,
     recruits: () => botCount('party') ? botProfiles().filter((p) => p.index % 3 === 1).map((p) => p.index) : [],
-    botMembers: (indexes, now, partyId) => botCount('party') ? botProfiles().filter((p) => indexes.includes(p.index)).map((p) => ({
+    colosseumRank: () => colosseumRanks().get(1),
+    botMembers: (indexes, now, partyId, ranks = colosseumRanks()) => botCount('party') ? botProfiles().filter((p) => indexes.includes(p.index)).map((p) => ({
       ...botElement(p, now, partyId), userKeyblade: p.userKeyblade, userRanking: { lux: p.weekLux, rank: botRank(p) }, // the home shows «Weekly Lux»
-      lastStageId: p.quest, comment: bots.COMMENT, linkPlatformId: '', userColosseumRanking: 0, userPvpRanking: 0,
+      lastStageId: p.quest, comment: bots.COMMENT, linkPlatformId: '', userColosseumRanking: ranks.get(p.userId) || 0, userPvpRanking: 0,
       raidHelpNumber: player.raid?.helped?.[p.userId] || 0,
     })) : [],
     greet: () => chatCrew().slice(0, 1).forEach(({ userId }) => writeAs({ userId, text: partyChat.WELCOME })),
@@ -6092,7 +6101,8 @@ function hsc() {
     entryOfStage: (id) => eventRoutes().entryOfStage(id),
     listed: () => eventRoutes().events(),
     addPresent: (type, id, num, comment, skillId, skillLv) => addPresent(type, id, num, comment, skillId, undefined, skillLv),
-    element: (score, rank) => hscElement(serverTime(), score, rank),
+    element: (score, rank, mate) => hscElement(serverTime(), score, rank, mate),
+    standings: botStandings,
     log: (l) => console.log(l) });
 }
 // x3 [ex tres] (I-391, server/routes-xtres.js): player.lsi, the Classic Kingdom scores
@@ -6118,8 +6128,14 @@ function hscStartScore(stageId) {
 // the ranking element of the High Score parser (actions 135/136/179, bench 16-11): the full player record, not the Lux one:
 // userData {user, userDetail}, userAvatar, rank int, userMedals[], userSkills[], userKeyblade {}, petBaseSlotMedal uint64,
 // supportUserMedals[], supportUserSkills[], pet {petSubslot}, emblemIds[], then lux uint64 = the SCORE shown. A Lux-ranking row
-// fails the whole parse («200 ERROR :135»)
-function hscElement(now, score, rank) {
+// fails the whole parse («200 ERROR :135»). mate: the row of a companion (bots.js) instead of the player's
+function hscElement(now, score, rank, mate) {
+  if (mate) return {
+    userData: { user: botUser(mate, now), userDetail: botDetail(mate) }, userAvatar: mate.userAvatar, rank,
+    userMedals: mate.deck.userMedals, userSkills: [], userKeyblade: mate.deck.userKeyblade,
+    petBaseSlotMedal: 0, supportUserMedals: [], supportUserSkills: [], pet: { petSubslot: noPetSubslot() },
+    emblemIds: [], lux: score,
+  };
   const uk = userKeybladeData(favoriteKeyblade());
   const ids = new Set(uk.deckMedals.filter((id) => id > 0));
   const medals = userMedalList().filter((m) => ids.has(m.userMedalId));
@@ -6178,13 +6194,18 @@ function colosseum() {
     // ranking element (139/140/180): the client's full player-record parser (the one of the High Score ranking: userMedals, userSkills,
     // userKeyblade, petBaseSlotMedal, supportUser*, pet, emblemIds) + userColosseum + arrivalTime; with the short Lux record the
     // Ranking button answered «200 ERROR :139» (bench 25-11)
-    element: (now, rank, userColosseum, arrivalTime) => ({ ...hscElement(now, player.lux || 0, rank), userColosseum, arrivalTime }),
+    element: (now, rank, userColosseum, arrivalTime, mate) => ({ ...hscElement(now, (mate || player).lux || 0, rank, mate), userColosseum, arrivalTime }),
+    standings: botStandings,
     titleIds: () => player.titles || [],
     // the Coliseum Catalog banner's Training Grounds quest (as routes-raid.js) and the banner URLs
     stageState: (id) => ({ score: player.stageScores?.[id] || 0, playStatus: id in (player.stageScores || {}) ? STAGE_CLEARED : 0, clearMissionIds: stageClearMissions(id) }),
     webBase: WEB_BASE,
     log: (l) => console.log(l),
   });
+}
+/** everybody's rank in the Coliseum season of the week by userId, 1 = the player: the bubbles at home. An error here never breaks the home */
+function colosseumRanks() {
+  try { return new Map(colosseum().boardNow().map(({ who, rank }) => [who ? who.userId : 1, rank])); } catch (e) { console.log(`[colosseum] ranks: ${e.message}`); return new Map(); }
 }
 // the Coliseum Catalog banner of the Events tab (routes-colosseum.js catalogEvents): an error here never breaks the Events tab
 function colosseumCatalogEvents(realMs = realNow()) {
@@ -7555,10 +7576,8 @@ function notePetProfile(body, url = '') {
   if (!other && petUnlocked()) player.sessionPet = 1;
 }
 // petSubslot per le azioni 55/56: spento = il segnaposto di prima (tutto a 0)
-function petSubslotNow() {
-  return petOn() ? pet().petSubslotData()
-    : { subslotUserMedalIds: [], openSkillIds: [], rank: 0, pt: 0, magnification: 0 };
-}
+const noPetSubslot = () => ({ subslotUserMedalIds: [], openSkillIds: [], rank: 0, pt: 0, magnification: 0 });
+const petSubslotNow = () => (petOn() ? pet().petSubslotData() : noPetSubslot());
 
 // Union Cross schedule (make-multi.js: game_data/multi_events.json = {events, first}); read once, null without the file
 let multiSchedule;

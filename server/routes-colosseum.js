@@ -19,7 +19,8 @@
 // completed tiers (colosseum-rules.js clear; a medal that does not fit the medal storage goes to the Presents); a 128 outside the window (double tap, stale screen) pays nothing and answers the
 // current state with the requested round in clearColosseums (never empty).
 // Ranking: the original leaderboard as score thresholds on the best progress `last` (make-colosseum.js rankedOf, ranked-rewards.js):
-// a bracket reached pays the difference into the Presents once (settle, at 128 and at every ranking request).
+// a bracket reached pays the difference into the Presents once (settle, at 128 and at every ranking request). The companions are on the
+// board as well (deps.standings, bot-standings.js); the prizes do not depend on them.
 // End of the season shown by the client («Ends in %s» = master colosseumStage.closeDate): closeDate(realMs), the real Monday on
 // which the story Shop week moves into another month (the shown week rotates every real Monday, gacha-data.js shopWindow; looked
 // up to LOOKAHEAD_WEEKS ahead), else the end of this real week (as the raid and event cards, whose endTime is the week end); a
@@ -29,7 +30,8 @@ const rules = require('./colosseum-rules');
 const ranked = require('./ranked-rewards');
 const calendar = require('./calendar-util');
 const core = require('./sphere-board-core');
-const { SEASONS, COPY_STAGES, SEASON_BOARDS, BONUS_TIER, CATALOG_EV, CATALOG_IMG, COLOSSEUM_IMG_VERSION, rankedOf } = require('./make-colosseum');
+const { board } = require('./bot-standings');
+const { SEASONS, COPY_STAGES, SEASON_BOARDS, BONUS_TIER, CATALOG_EV, CATALOG_IMG, COLOSSEUM_IMG_VERSION, rankedOf, seasonCurve } = require('./make-colosseum');
 const { bracketText } = require('./routes-hsc');
 const { deliverReward } = require('./raid-rewards');
 
@@ -37,6 +39,7 @@ const UNLOCK_QUEST = 130; // story quest that opens the Coliseum (notices, bench
 const STATUS_OPEN = 1, STATUS_UNAVAILABLE = 2;
 const COIN = 17; // Coliseum Coins (colosseum-rules.js counts them into the season's coins itself)
 const LOOKAHEAD_WEEKS = 12;
+const TOP = 10;
 const DAY = 86400000;
 const KEYS = { '/ranking/colosseum': 'colosseumRanking', '/ranking/colosseum/own': 'colosseumRankingOwn', '/ranking/colosseum/border': 'colosseumRankingBorder' };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -54,11 +57,12 @@ const copiedFrom = (s) => (COPY_STAGES[s.month] ? [...new Set(COPY_STAGES[s.mont
 // Coliseum AP campaign (campaigns.js colosseumAp), battlePoints (getPoint, burst) ->
 // lux, beginBattle (userKeybladeId), grantItem ({type, id, num, skillId, skillLv}), addPresent ({type, id, num, skillId, skillLv}, text),
 // medalCount () / medalCap () -> the medal storage (a medal that does not fit goes to the Presents, as raid-rewards.js deliverReward),
-// element (now, rank, userColosseum, arrivalTime) -> ranking entry, titleIds () -> owned title ids, stageState (stageId) -> {score,
+// element (now, rank, userColosseum, arrivalTime, who) -> ranking entry, standings ({key, date, scale, start, end}) -> the companions on the
+// board, titleIds () -> owned title ids, stageState (stageId) -> {score,
 // playStatus, clearMissionIds} (the catalog banner's Training Grounds), webBase (banner URLs), log
 function routesColosseum({ player, savePlayer, masterRows, storyWeek, shopFromAtWeek = null, realNow, serverTime, serverTimeAt, clock,
   userPointData, userDetailData, stageResumptionData, inventoryBlocks, inventorySnapshot = () => null, userKeybladesData, send, ret, apNow, changeAp, campaignIds = () => [], campaignAp = (ap) => ap,
-  battlePoints, onRoundsCleared = () => {}, beginBattle = () => {}, grantItem, addPresent, medalCount = () => 0, medalCap = () => Infinity, element, titleIds = () => player.titles || [],
+  battlePoints, onRoundsCleared = () => {}, beginBattle = () => {}, grantItem, addPresent, medalCount = () => 0, medalCap = () => Infinity, element, standings = () => [], titleIds = () => player.titles || [],
   stageState = () => ({ score: 0, playStatus: 0, clearMissionIds: [] }), webBase = '', log = console.log }) {
   const root = () => (player.colosseum ||= {});
   const stageRow = (id) => masterRows('colosseumStage').find((r) => r.colosseumStageId === id) || null;
@@ -125,7 +129,15 @@ function routesColosseum({ player, savePlayer, masterRows, storyWeek, shopFromAt
     const rewards = masterRows('rankingReward').filter((r) => r.rankingRewardId >= rk.startRank && r.rankingRewardId <= rk.endRank);
     return rewards.length ? rankedOf(s.rows, rewards) : null;
   }
-  const shownRank = (s, st) => { const r = st.last > 0 && rankedOfSeason(s); return r ? ranked.shownRank(r.thresholds, st.last) : 0; };
+  /** everybody on the board of a season, best first, with score (the round) and rank: the companions (who), and the player once they have
+   *  cleared a round. Nobody without the ranking rows of the season */
+  function boardOf(s, st) {
+    const r = rankedOfSeason(s), curve = seasonCurve(s.rows);
+    if (!r) return [];
+    return board(st.last > 0 ? { score: st.last, rank: ranked.shownRank(r.thresholds, st.last) } : null,
+      standings({ key: s.id, date: `${s.month}-15`, scale: { scoreAt: curve.round, players: curve.players }, ...seasonBounds(realNow(), s) }));
+  }
+  const shownRank = (s, st) => boardOf(s, st).find(({ who }) => !who)?.rank || 0; // 0: not ranked
   // a bracket newly reached by the best progress: the difference into the Presents, once (state st.ranked = {best, paidIndex})
   function settle(s, st, best = st.last) {
     const r = rankedOfSeason(s);
@@ -323,7 +335,7 @@ function routesColosseum({ player, savePlayer, masterRows, storyWeek, shopFromAt
     });
   }
 
-  // GET /ranking/colosseum (139 top), /own (140), /border (180): the player's own entry (best progress, the time it was reached);
+  // GET /ranking/colosseum (139 top), /own (140), /border (180): everybody with their best progress and the time it was reached;
   // border = one row per threshold, top first (rank = the bracket's best rank, progress = the round needed)
   function ranking(res, p) {
     const key = KEYS[p] || KEYS['/ranking/colosseum'];
@@ -333,25 +345,22 @@ function routesColosseum({ player, savePlayer, masterRows, storyWeek, shopFromAt
     if (!s) return send(res, 200, { ret: ret(), [key]: { ...base, rankingDatas: [] } });
     const st = stateOf(s);
     if (settle(s, st).length) savePlayer();
-    const r = rankedOfSeason(s), rank = shownRank(s, st);
+    const own = p.endsWith('/own'), all = boardOf(s, st), rank = shownRank(s, st);
     const arrival = st.bestAt ? serverTimeAt(Date.parse(st.bestAt)) : now;
     // not ranked yet (no round cleared this season): a row with rank 0 drew the third-place crown (the client asks for
     // Colosseum_Rank_Num0.png, which does not exist, and keeps the layout's default picture). As the original: the own tab
-    // answers rankingStatus 4 («You did not participate in the ranking.»), the Top 10 lists no row of ours
-    if (rank <= 0 && !p.endsWith('/border')) {
-      return send(res, 200, { ret: ret(), [key]: { ...base, rankingStatus: p.endsWith('/own') ? 4 : 2, rankingDatas: [] } });
-    }
-    const rows = p.endsWith('/border') && r
-      ? [...r.thresholds].reverse().map((x) => element(now, x.startRank, userColosseum(s, x.score), now))
-      : [element(now, rank, userColosseum(s, st.last), arrival)];
+    // answers rankingStatus 4 («You did not participate in the ranking.»), the Top 10 lists no row of the player
+    if (own && !rank) return send(res, 200, { ret: ret(), [key]: { ...base, rankingStatus: 4, rankingDatas: [] } });
+    const rows = p.endsWith('/border')
+      ? (rankedOfSeason(s)?.thresholds || []).reverse().map((x) => element(now, x.startRank, userColosseum(s, x.score), now))
+      : (own ? all : all.slice(0, TOP)).map((x) => element(now, x.rank, userColosseum(s, x.score), x.who ? serverTimeAt(x.since) : arrival, x.who));
     send(res, 200, { ret: ret(), [key]: { ...base, rankingDatas: rows, lastRank: rank } });
   }
+  // the board of the live season: the ranks on the Quests tile and in the bubbles of the party at home
+  const boardNow = () => { const s = liveSeason(); return s ? boardOf(s, stateOf(s)) : []; };
   // the rank of the live season shown on the Quests tile («PVE <rank>», GET /stage/achievements stageAchievement.colosseumRank;
   // 0 = «---»): the same value as the 124 colosseumRank
-  function shownRankNow() {
-    const s = liveSeason();
-    return s ? shownRank(s, stateOf(s)) : 0;
-  }
+  const shownRankNow = () => boardNow().find(({ who }) => !who)?.rank || 0;
 
   // ---- Coliseum Catalog (Task 6) ----
   // a season as a catalogue row of calendar-util.js: its month, from the 1st to the last day
@@ -487,7 +496,7 @@ function routesColosseum({ player, savePlayer, masterRows, storyWeek, shopFromAt
   }
   const setCoins = (id, coins) => { stateOf(season(id)).coins = coins; };
 
-  return { setProgress, setCoins, paidPartPrizes, list, rewardList, start, retire, clear, ranking, liveSeason, coinsOf, spendCoins, tierReached, addCoins, closeDate, weekCloseDate, shownRankNow, seasonBounds, keep, unkeep, catalogCtx, catalogCard,
+  return { setProgress, setCoins, paidPartPrizes, list, rewardList, start, retire, clear, ranking, liveSeason, coinsOf, spendCoins, tierReached, addCoins, closeDate, weekCloseDate, boardNow, shownRankNow, seasonBounds, keep, unkeep, catalogCtx, catalogCard,
     catalogRows, catalogEvents, seasonDetail,
     seasons: () => SEASONS.map((x) => season(x.colosseumStageId)).filter(Boolean) };
 }

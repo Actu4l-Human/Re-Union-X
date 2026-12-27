@@ -45,7 +45,7 @@ function build(bot, ctx, ownAvatar) {
   const deck = buildDecks(rng, ctx.pool, rows.slice(0, 1), TIERS.length)[0] || [];
   if (!deck.length) return null;
   const shared = deck.find((m) => m.role === 'attack') || deck[0];
-  const userMedalId = BOT_MEDAL_BASE + bot.index * 100 + 1;
+  const idOf = (k) => BOT_MEDAL_BASE + bot.index * 100 + 1 + 10 * k, userMedalId = idOf(0);
   const left = ctx.traits.slice(), traits = [];
   const count = Math.min(left.length, tier.traits[1]);
   for (let k = 0; k < count; k++) {
@@ -53,20 +53,22 @@ function build(bot, ctx, ownAvatar) {
     const { shuffleSkillId, type } = typeof tr === 'number' ? { shuffleSkillId: tr, type: 1 } : tr;
     traits.push({ userShuffleSkillId: userMedalId + 1 + k, shuffleSkillId, type, getDatetime: ctx.now, userMedalId });
   }
-  const userMedal = { userMedalId, medalId: shared.medalId, number: 1, level: shared.maxLv, exp: 0,
+  const medal = (m, id, userShuffleSkills) => ({ userMedalId: id, medalId: m.medalId, number: 1, level: m.maxLv, exp: 0,
     attackUpperNumber: 0, defenseUpperNumber: 0, burstUpperNumber: tier.sab, lock: 0, upperCost: 0, guiltFactor: 0,
-    userSkills: [], userShuffleSkills: traits, getDatetime: ctx.now };
+    userSkills: [], userShuffleSkills, getDatetime: ctx.now });
+  const userMedal = medal(shared, userMedalId, traits), userMedals = deck.map((m, k) => (m === shared ? userMedal : medal(m, idOf(k + 1), [])));
   let attack = 0, defense = 0;
   for (const m of deck) {
     const stats = statsAt(m, m.maxLv);
     attack += stats.attack;
     defense += stats.defense;
   }
-  const userKeyblade = ctx.keybladeElement(rows[0], BOT_KB_BASE + bot.index, 0, [], attack, defense);
+  const keyblade = (medals) => ctx.keybladeElement(rows[0], BOT_KB_BASE + bot.index, 0, medals.map((m) => m.userMedalId), attack, defense);
   const userAvatar = [1, 2].some((g) => ctx.parts?.[g]?.[2]?.length)
     ? { ...ownAvatar, ...pickLook(mulberry32(bot.seed * 13 + 5), ctx.parts) } : ownAvatar;
-  return { index: bot.index, userId: bot.userId, name: bot.name, lux: bot.lux, weekLux: bot.weekLux, level: bot.level, quest: bot.quest,
-    unionId: 1 + Math.floor(rng() * 5), keybladeId: rows[0].keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade };
+  return { index: bot.index, userId: bot.userId, name: bot.name, seed: bot.seed, lux: bot.lux, weekLux: bot.weekLux, level: bot.level, quest: bot.quest,
+    unionId: 1 + Math.floor(rng() * 5), keybladeId: rows[0].keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade: keyblade([]),
+    deck: { userMedals, userKeyblade: keyblade(userMedals) } }; // «View Equipment» of the High Score and the Coliseum board
 }
 
 function element(profile, base, partyId = 0) {
@@ -144,6 +146,8 @@ function daily(list, day, count) {
 const QUESTS = 4; // the story quests that go with a level, as in two saves of a tester: Quest 310 at LV 76, all 979 before LV 296
 /** the story quest a companion is at, `last` at most: it follows from their level, and some care more for the story than others */
 const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux, need) * QUESTS * (0.75 + 0.5 * chance(bot.seed, 1)))); // day 1 is long past
+/** the level that usually goes with a story quest */
+const levelOf = (quest) => quest / QUESTS;
 
 module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, SURFACES, PARTIES,
-  on, isBot, roster, build, element, raidUser, partyLux, partyPlace, advance, questAt, daily };
+  on, isBot, roster, build, element, raidUser, partyLux, partyPlace, advance, questAt, levelOf, daily };

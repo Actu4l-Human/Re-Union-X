@@ -723,7 +723,7 @@ function eraCurve(a, b, lo, hi, guardB, { fitRank = ERA17_FIT_RANK, players = ER
   const raw = (rank) => (rank >= players ? 1 : rank <= fitRank ? Math.round(curve(rank))
     : Math.max(1, Math.round(top - (top - 1) * Math.log10(rank / fitRank) / Math.log10(players / fitRank))));
   const round = (rank) => Math.min(maxRound, floor && rank <= floor[0] ? Math.max(floor[1], raw(rank)) : raw(rank));
-  return { a, b, curve, round, label: (rank) => (fitted && rank >= lo && rank <= hi ? 'fitted' : 'interpolated') };
+  return { a, b, curve, round, players, label: (rank) => (fitted && rank >= lo && rank <= hi ? 'fitted' : 'interpolated') };
 }
 // per-month calibration (controller ruling 26-11): a month with its own season-end points gets its own curve; both parameters when
 // its points span at least monthSpan decades of rank (default 1), else the era slope and its own intercept; the other months the era curve
@@ -878,19 +878,25 @@ function bracketsOf(rewardRows) {
 // thresholds of a season (finiteRounds = rounds before its first endless tier), one per bracket, lowest first
 // a bracket reaching EVERYONE (2016-05: ranks to 5,000,000 and 10,000,000) was open to every ranked player: one round
 const EVERYONE = 1000000;
-// colosseumStageId of an era season (ERAS): its own curve (Part 3 Task 5, Part 3b Task 5, Part 4 Task 6), the finite-round shift does not apply
-const thresholdsOf = (brackets, finiteRounds, colosseumStageId, c = eraOf(colosseumStageId)) => brackets.map((b) => (c
-  ? { startRank: b.startRank, endRank: b.endRank, score: c.round(b.endRank), label: c.label(b.endRank) }
-  : { startRank: b.startRank, endRank: b.endRank, score: b.endRank >= EVERYONE ? 1 : cutoffRound(b.endRank, finiteRounds), label: 'interpolated' }));
-// {brackets, thresholds} of a season from its tier rows and the rankingReward rows of its ranking (master or 1.1.3); the era from
-// the tier rows' colosseumStageId
-function rankedOf(tierRows, rewardRows) {
+const PLAYERS_2016 = 500000; // the last rank with a prize, 2016-08 .. 2017-04
+// the curve of a season: round(rank), label(rank) and players (how many took part). colosseumStageId of an era season (ERAS): its own
+// (Part 3 Task 5, Part 3b Task 5, Part 4 Task 6), the finite-round shift does not apply
+const curveOf = (finiteRounds, colosseumStageId) => eraOf(colosseumStageId)
+  || { round: (rank) => (rank >= EVERYONE ? 1 : cutoffRound(rank, finiteRounds)), players: PLAYERS_2016, label: () => 'interpolated' };
+const thresholdsOf = (brackets, finiteRounds, colosseumStageId, curve = curveOf(finiteRounds, colosseumStageId)) => brackets.map((b) => (
+  { startRank: b.startRank, endRank: b.endRank, score: curve.round(b.endRank), label: curve.label(b.endRank) }));
+// the curve of a season from its tier rows; the era from their colosseumStageId
+function seasonCurve(tierRows) {
   const tiers = [...tierRows].sort(byKey('round'));
   // the rounds before the first endless (999-round) tier (Part 3: the later 999-round tiers served too do not move the curve)
   const endless = tiers.findIndex((t) => t.arrivalStageCount >= ENDLESS);
   const finite = tiers.slice(0, endless < 0 ? tiers.length : endless).reduce((n, t) => n + t.arrivalStageCount, 0);
+  return curveOf(finite, tiers.length ? tiers[0].colosseumStageId : 0);
+}
+// {brackets, thresholds} of a season from its tier rows and the rankingReward rows of its ranking (master or 1.1.3)
+function rankedOf(tierRows, rewardRows) {
   const brackets = bracketsOf(rewardRows);
-  return { brackets, thresholds: thresholdsOf(brackets, finite, tiers.length ? tiers[0].colosseumStageId : 0) };
+  return { brackets, thresholds: thresholdsOf(brackets, null, null, seasonCurve(tierRows)) };
 }
 
 // Pure: src = the 1.1.3 tables {colosseumStage, colosseum, stage, enemy, ranking, rankingReward, sphere, sphereArray,
@@ -1362,5 +1368,5 @@ function patch(masterDir, opts = {}) {
 // node make-colosseum.js [master_dir] [1.1.3 data folder]
 if (require.main === module) patch(process.argv[2] || path.join(__dirname, 'master_data'), { dir: process.argv[3] || undefined });
 
-module.exports = { schemaRow, REVAMP_FIRST, MASTER_BASE_APPROVED, RELUX_MEDAL, SEASONS, GEN_STAGE_IDS, COPY_STAGES, COPY_STAGE_IDS, copyPairs, DEFAULT_RELUX, readRelux, DEFAULT_RELUX_ENEMY, readReluxEnemies, reluxShape, monthBase, schemaRowOf, stageEnemyFiles, readStageEnemies, ruleRow, SEASON_BOARDS, BONUS_TIER, BOARD_ART, PENDING_ART, artLines, CATALOG_EV, CATALOG_STAGE, CATALOG_URL, COLOSSEUM_IMG_VERSION, CATALOG_IMG, catalogEvStage, RANGES, DEFAULT_2016, START, END, seasonRows, patch, readSource, cutoffRound, bracketsOf, thresholdsOf, rankedOf,
+module.exports = { schemaRow, REVAMP_FIRST, MASTER_BASE_APPROVED, RELUX_MEDAL, SEASONS, GEN_STAGE_IDS, COPY_STAGES, COPY_STAGE_IDS, copyPairs, DEFAULT_RELUX, readRelux, DEFAULT_RELUX_ENEMY, readReluxEnemies, reluxShape, monthBase, schemaRowOf, stageEnemyFiles, readStageEnemies, ruleRow, SEASON_BOARDS, BONUS_TIER, BOARD_ART, PENDING_ART, artLines, CATALOG_EV, CATALOG_STAGE, CATALOG_URL, COLOSSEUM_IMG_VERSION, CATALOG_IMG, catalogEvStage, RANGES, DEFAULT_2016, START, END, seasonRows, patch, readSource, cutoffRound, bracketsOf, thresholdsOf, seasonCurve, rankedOf,
   PART3_ENEMY_IDS, PART3B_ENEMY_IDS, PART4_ENEMY_IDS, MONTH_COPY_OF, ENEMY_RANGES, acceptedShape, enemyRows, STAGE_TEMPLATE, MEDAL, SKILL_LV, BRACKETS8, BRACKETS9, BRACKETS12, BRACKETS12RX, BRACKETS16, BRACKETS2, RELUX_RANKING, rankItem, ENDLESS, ERA17, ERA18, ERA19, ERA20, ERA20_PLAYERS, ERAS, eraOf, makeEra, reluxRewardRows, REWARD_BASE, REWARD_BLOCK, REWARD_FIRST_RANKING };

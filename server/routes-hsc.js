@@ -15,13 +15,16 @@
 // Screens: /stage/event highScoreRank and the ranking element's rank = the shown rank (ranked-rewards.js shownRank); the ranking
 // element is the full player record of the client's High Score parser with the score in `lux` (deps.element, server.js); border =
 // one row per threshold, top first, rank = the bracket's best rank (the rank shown once that threshold is reached), lux = the score
-// needed; top = the player only. rankingTermStart/End = the HSC card's window in the player's week (its endTime, routes-events.js).
+// needed; own = the player and the companions (deps.standings, bot-standings.js); top = the first ten of them.
+// rankingTermStart/End = the HSC card's window in the player's week (its endTime, routes-events.js).
 // The Rankings requests name no event: the HSC is the one last started or cleared when it is listed, else the first one listed.
 'use strict';
 const ranked = require('./ranked-rewards');
+const { scaleOf, board } = require('./bot-standings');
 const { playerName } = require('./calendar-util');
 
 const DAY = 86400000;
+const TOP = 10;
 const KEYS = { '/ranking/highscore': 'highscoreRanking', '/ranking/highscore/own': 'highscoreRankingOwn', '/ranking/highscore/border': 'highscoreRankingBorder' };
 
 const ordinal = (n) => {
@@ -33,7 +36,7 @@ const bracketText = (b) => (b.startRank === b.endRank ? ordinal(b.startRank) : `
 const needed = (t) => t.score;
 const parseTime = (s) => Date.parse(String(s).replace(' ', 'T') + 'Z');
 
-function routesHsc({ player, savePlayer, entryOfStage, listed, addPresent, masterRows, realNow, serverTimeAt, clock, serverTime, send, ret, element, log = console.log }) {
+function routesHsc({ player, savePlayer, entryOfStage, listed, addPresent, masterRows, realNow, serverTimeAt, clock, serverTime, send, ret, element, standings = () => [], log = console.log }) {
   // the HSC entry of a stage: an index entry with an hsc block and thresholds, else null
   const hscOf = (stageId) => {
     const e = entryOfStage(Number(stageId));
@@ -70,7 +73,7 @@ function routesHsc({ player, savePlayer, entryOfStage, listed, addPresent, maste
     if (r.paidIndex > before) { // a new bracket: its popup even when it adds no new items (review round 1, Minor 1)
       const text = `High Score Challenge: ${nameOf(e)}: ${bracketText(h.brackets[r.paidIndex])}`;
       for (const x of r.due) pay(x, text);
-      st.result = { rankingId: h.rankingId, rank: ranked.shownRank(h.thresholds, r.best), rankingRewardId: rankingRewardIdOf(e, r.paidIndex) };
+      st.result = { rankingId: h.rankingId, rank: highScoreRank(cid, e), rankingRewardId: rankingRewardIdOf(e, r.paidIndex) };
       log(`[hsc] ${cid}: score ${n}, best ${r.best}: bracket ${bracketText(h.brackets[r.paidIndex])} paid (${r.due.map((x) => `type ${x.type} id ${x.id || 0} x${x.num}`).join(', ')})`);
     }
     const ids = [];
@@ -103,9 +106,14 @@ function routesHsc({ player, savePlayer, entryOfStage, listed, addPresent, maste
   }
   // /stage/event stages[].score of an HSC quest: its best score; null for any other quest (its Lux record stays)
   const bestOfStage = (stageId) => { const e = hscOf(stageId); return e ? bestOf(e.censusId) : null; };
+  /** everybody on the board of an HSC, best first, with score and rank: the player and the companions (who) */
+  function boardOf(e) {
+    const { thresholds } = e.hsc, best = bestOf(e.censusId);
+    return board({ score: best, rank: ranked.shownRank(thresholds, best) }, standings({ key: e.censusId, date: e.start, scale: scaleOf(thresholds) }));
+  }
   const highScoreRank = (cid, e = null) => {
     const x = e || (listedEntries().find((y) => y.censusId === cid));
-    return x ? ranked.shownRank(x.hsc.thresholds, bestOf(x.censusId)) : 0;
+    return x ? boardOf(x).find(({ who }) => !who).rank : 0;
   };
 
   // the listed HSC: [{entry, card}] in list order
@@ -146,8 +154,9 @@ function routesHsc({ player, savePlayer, entryOfStage, listed, addPresent, maste
     const c = current(), t = term(c), now = serverTime();
     const base = { rankingStatus: 2, rankingTermStart: t.start, rankingTermEnd: t.end, lastRank: 0, updateTime: now, nextUpdateTime: t.end };
     if (!c) return send(res, 200, { ret: ret(), [key]: { ...base, rankingDatas: [] } });
-    const h = c.entry.hsc, best = bestOf(c.entry.censusId), rank = ranked.shownRank(h.thresholds, best);
-    const rows = p.endsWith('/border') ? [...h.thresholds].reverse().map((x) => element(needed(x), x.startRank)) : [element(best, rank)];
+    const all = boardOf(c.entry), { rank } = all.find(({ who }) => !who);
+    const rows = p.endsWith('/border') ? [...c.entry.hsc.thresholds].reverse().map((x) => element(needed(x), x.startRank))
+      : (p.endsWith('/own') ? all : all.slice(0, TOP)).map((x) => element(x.score, x.rank, x.who));
     return send(res, 200, { ret: ret(), [key]: { ...base, rankingDatas: rows, lastRank: rank } });
   }
   // a «Score Ranking Results» popup waits (/mypage rankingRewards.rankingHighScore)

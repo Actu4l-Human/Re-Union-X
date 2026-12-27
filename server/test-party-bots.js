@@ -183,7 +183,7 @@ run('chat_reply', () => {
   for (const reply of [true, false]) {
     const { call, deps } = world();
     call('/party/create');
-    if (reply) deps.botReply = () => ({ userId: 200001, text: 'Hello' });
+    if (reply) Object.assign(deps, { botReply: () => ({ userId: 200001, text: 'Hello' }), isMember: (id) => id === 200001 });
     let out;
     const res = { writeHead(code) { assert.strictEqual(code, 200); }, end(buf) { out = JSON.parse(buf); } };
     respondChat(deps, res, 'chatsvc', 'POST', '/chatsvc/chat/message/1/0', { messageData: 'Hi' });

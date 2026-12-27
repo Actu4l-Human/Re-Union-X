@@ -60,7 +60,7 @@ const TILES = [
   { id: 'special', img: 'special', title: 'Special quests', lines: ['Daily quests for EXP, Evolve and Cost Medals, Munny and Keyblade materials.', 'A different quest every weekday.'] },
   { id: 'event', img: 'event', title: 'Events', lines: ['Limited quests with their own boards and rewards.', 'Event Coins never expire: spend them on the Event Boards.'] },
   { id: 'raid', img: 'raid', title: 'Raid Bosses', pics: [11, 20, 21], lines: ['Raid quests make **Raid Bosses** appear.', 'Defeat them for lots of **Lux** and Raid Board rewards.'] },
-  { id: 'union', img: 'union', title: 'Union Cross', lines: ['The Union Cross events of the original game, with their bosses and maps.', 'Here you play them **on your own**: there are no other players on this server.', 'Earn **Cross Coins** for the Cross Boards; they count for the **Weekly Missions**.'] },
+  { id: 'union', img: 'union', title: 'Union Cross', lines: ['The Union Cross events of the original game, with their bosses and maps.', 'There are no other players on this server: **generated companions** join your room.', 'Earn **Cross Coins** for the Cross Boards; they count for the **Weekly Missions**.'] },
   { id: 'coliseum', img: 'coliseum', title: 'Coliseum', pics: [24], lines: ['Climb the seasons of the Coliseum with your best Medals.', 'Win Coliseum Coins and rewards.'] },
   { id: 'boards', img: 'boards', title: 'Avatar Boards', pics: [16], lines: ['Spend **Avatar Coins** (from level ups and events) on the boards.', 'Unlock avatar parts to dress your character, and more rewards.'] },
   { id: 'moogle', img: 'moogle', title: 'Moogle Shop', lines: ['Gems, Medals and traits for Jewels.', 'It opens after **story quest 881**, as in the original game.'] },

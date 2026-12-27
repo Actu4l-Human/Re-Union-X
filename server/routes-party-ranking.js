@@ -17,7 +17,7 @@
 //   The header (c52ce4) shows the emblem of the Union, the title and the end only when /ranking/reward/check {type 2} names an open
 //   ranking: PARTY_RANKING, a row of the `ranking` table (servedMasterRows). A number without a row would crash the client.
 // - Coliseum, 139/140/180 (colosseumRanking,...Own,...Border): server/routes-colosseum.js.
-// Only the Lux and the party board include companions. The player and their party win ties.
+// The player and their party win ties with the companions.
 //
 // Party: 83 /party, 86 /party/member/list, 81 PUT /party/notice e 24 /payment/info hanno gia' uno
 // schema verificato (api_responses_ww431.json). Qui:
@@ -188,7 +188,7 @@ function respondPartyRanking(deps, res, kind, p, body) {
     const partyUserList = pt ? [{
       ...deps.selfElement(now, partyId),
       userKeyblade: deps.keyblade(), userRanking: { lux: deps.weeklyLux(), rank: 1 }, lastStageId: deps.lastStoryQuest(),
-      comment: player.comment || '', linkPlatformId: '', userColosseumRanking: 0, userPvpRanking: 0, raidHelpNumber: player.raid?.helped?.[1] || 0,
+      comment: player.comment || '', linkPlatformId: '', userColosseumRanking: deps.colosseumRank?.() || 0, userPvpRanking: 0, raidHelpNumber: player.raid?.helped?.[1] || 0,
     }, ...members] : [];
     return send(res, 200, withParty({ partyUserList }));
   }

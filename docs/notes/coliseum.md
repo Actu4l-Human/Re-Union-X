@@ -241,6 +241,7 @@ What the client does (all proven on the bench):
   `userColosseum` + `arrivalTime`: with the short Lux record the client showed «A server error has occurred. (200 ERROR :139)»
   (fixed in server.js, test-colosseum-routes.js `wiring_start_clear`). The «Me» row shows Tier / round x/y / «N minutes ago».
   With rank 0 (no bracket reached) the row draws the third-place crown; from the first bracket on it shows «50001st».
+  The companions are on the board as well, see «The companions on the High Score and the Coliseum board» in server.md.
 - **Give Up** (Options -> Give Up -> OK) and a **loss** (HP 0, also Bag O' Coins escaping) both send `/colosseum/retire` (127)
   straight away (no Continue popup) and return to the list, unchanged; the AP is spent.
 - `userColosseum` fields display sensibly (Tier 3, 3/15 in the ranking row after clearing round 38).

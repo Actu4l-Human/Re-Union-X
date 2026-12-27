@@ -717,15 +717,15 @@ function wiring() {
     assert.deepStrictEqual(c.clearColosseums, [{ rank: 1, stageCount: 1 }]);
     assert.strictEqual(c.userData.userPoint.colosseumSpherePoint, 13);
     assert.strictEqual(c.getLux, 10);
-    const r = call(t.colosseum().ranking, '/ranking/colosseum/own').colosseumRankingOwn;
-    assert.deepStrictEqual(r.rankingDatas[0].userColosseum, { userRank: 1, userStageCount: 1, userStageTotalCount: 1 });
+    const r = call(t.colosseum().ranking, '/ranking/colosseum/own').colosseumRankingOwn, me = r.rankingDatas.find((x) => x.userData.user.userId === 1);
+    assert.deepStrictEqual(me.userColosseum, { userRank: 1, userStageCount: 1, userStageTotalCount: 1 });
     // the client's full player-record parser (as High Score): without these keys «200 ERROR :139» (bench 25-11)
     // 128 sends only the rows its rewards touched (inventorySnapshot wired): a round-coin clear changes no medal
     assert.deepStrictEqual(c.userMedals, [], 'no full medal list in 128');
     assert.ok(t.inventoryBlocks(t.serverTime()).userMedals.length > 0, 'the player owns medals');
     for (const k of ['userData', 'userAvatar', 'rank', 'userMedals', 'userSkills', 'userKeyblade', 'petBaseSlotMedal', 'supportUserMedals', 'supportUserSkills',
-      'pet', 'emblemIds', 'arrivalTime']) assert.ok(k in r.rankingDatas[0], k);
-    assert.strictEqual(typeof r.rankingDatas[0].arrivalTime, 'string');
+      'pet', 'emblemIds', 'arrivalTime']) for (const row of r.rankingDatas) assert.ok(k in row, k);
+    assert.strictEqual(typeof me.arrivalTime, 'string');
     p.ap = ap;
   });
   // Coliseum Catalog (Task 6): /web/colosseum/ pages, cards and the Keep / Remove POSTs, the banner first in the Events tab
