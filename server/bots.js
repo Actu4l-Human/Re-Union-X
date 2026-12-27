@@ -97,12 +97,15 @@ const NEAR = 20; // as many levels behind the player, a companion gains twice as
 const chance = (seed, n) => mulberry32((seed + n * 2654435761) >>> 0)(); // 0 to 1, always the same for a companion and a day
 
 /** Lets the days of the game up to `today` pass for the companions of `state` (player.bots): seed, day (the last one counted), lux (of each, in
- *  the order of the roster), week and from (their Lux when that week began). player: lux, need, and pace, the levels gained on an average day */
+ *  the order of the roster), week and from (their Lux when that week began), place (the player's among them at that moment, none in their
+ *  first week). player: lux, need, and pace, the levels gained on an average day */
 function advance(state, today, { lux, need, pace }) {
   const list = roster(state.seed), mine = levelAt(lux, need);
   const open = (day) => {
     const week = Math.floor(day / WEEK);
-    if (state.week !== week) Object.assign(state, { week, from: state.lux });
+    if (state.week === week) return;
+    if (state.from) state.place = 1 + state.lux.filter((theirs) => theirs > lux).length;
+    Object.assign(state, { week, from: state.lux });
   };
   if (!state.lux) {
     Object.assign(state, { day: today, lux: list.map((bot) => Math.round(Math.max(lux, 100000) * bot.luxFactor)) });

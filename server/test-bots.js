@@ -169,6 +169,17 @@ run('what_they_gained_this_week', () => {
   assert.deepStrictEqual(away, daily);
 });
 
+run('your_place_last_week', () => {
+  const state = from(200, 5002);
+  bots.advance(state, 5004, game(200));
+  assert.strictEqual(state.place, undefined, 'no week before the first one');
+  const sunday = 1 + state.lux.filter((lux) => lux > NEED[219]).length;
+  bots.advance(state, 5005, game(220));
+  assert.strictEqual(state.place, sunday);
+  bots.advance(state, 5008, game(400));
+  assert.strictEqual(state.place, sunday, 'the same all week');
+});
+
 run('the_last_level_is_the_end', () => {
   const state = from(998);
   const start = state.lux;

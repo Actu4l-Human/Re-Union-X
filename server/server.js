@@ -4327,6 +4327,7 @@ function partyDeps() {
     botRows: (now) => botCount('ranking') ? botProfiles().map((p) => ({
       userData: { user: botUser(p, now), userDetail: botDetail(p) }, userAvatar: p.userAvatar, lux: p.lux,
     })) : [],
+    lastLuxRank: () => (botCount('ranking') ? player.bots?.place || 0 : 1),
     botParties,
     recruits: () => botCount('party') ? botProfiles().filter((p) => p.index % 3 === 1).map((p) => p.index) : [],
     botMembers: (indexes, now, partyId) => botCount('party') ? botProfiles().filter((p) => indexes.includes(p.index)).map((p) => ({

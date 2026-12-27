@@ -26,6 +26,7 @@ function world(withBots = true) {
   if (withBots) deps.botRows = () => Array.from({ length: 24 }, (_, i) => ({
     userData: { user: { userId: 200001 + i }, userDetail: {} }, userAvatar: {}, lux: 999989 + i,
   }));
+  if (withBots) deps.lastLuxRank = () => 14;
   const call = (path, body = {}) => respondPartyRanking(deps, {}, routePartyRanking(path), path, body);
   return { player, deps, call, presents };
 }
@@ -34,7 +35,7 @@ run('lux_board', () => {
   for (const [path, key] of Object.entries(LUX_KEYS)) {
     const { rankingDatas: rows, lastRank } = world().call(path)[key];
     assert.strictEqual(rows.length, 25);
-    assert.strictEqual(lastRank, 25);
+    assert.strictEqual(lastRank, 14);
     rows.forEach((r, i) => {
       assert.strictEqual(r.rank, i + 1);
       if (i) assert.ok(rows[i - 1].lux >= r.lux);

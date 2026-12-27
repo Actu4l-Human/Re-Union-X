@@ -202,7 +202,8 @@ function respondPartyRanking(deps, res, kind, p, body) {
       userAvatar: deps.userAvatarData(), lux: player.lux || 0 };
     const rows = [me, ...(deps.botRows ? deps.botRows(now) : [])].sort((a, b) => b.lux - a.lux);
     rows.forEach((row, i) => { row.rank = i + 1; });
-    return send(res, 200, { ret: ret(), [LUX_KEYS[p]]: { ...base, rankingDatas: rows, lastRank: rows.length } });
+    // «Last Week»: the player's place, 0 = none yet; alone on the board it is 1
+    return send(res, 200, { ret: ret(), [LUX_KEYS[p]]: { ...base, rankingDatas: rows, lastRank: deps.lastLuxRank ? deps.lastLuxRank() : 1 } });
   }
   return send(res, 200, { ret: ret(), [EMPTY_KEYS[p]]: { ...base, rankingDatas: [] } });
 }

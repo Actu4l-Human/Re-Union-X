@@ -163,4 +163,24 @@ run('companions_gain_lux_on_their_own', () => {
     assert.deepStrictEqual(at(2026, 9, 8, 9), thursday);
   } finally { Date.now = real; delete t.player.serverOptions; }
 });
+run('the_board_shows_the_place_of_last_week', () => {
+  const { respondPartyRanking } = require('./routes-party-ranking');
+  const board = () => call((res) => respondPartyRanking(t.partyDeps(), res, t.route('/ranking/lux'), '/ranking/lux')).luxRanking;
+  const place = ({ rankingDatas }) => rankingDatas.find((row) => row.userData.user.userId === 1).rank;
+  const real = Date.now, at = (...utc) => { Date.now = () => Date.UTC(...utc); return board(); };
+  try {
+    t.player.lux = 1000000;
+    t.player.bots = { seed: 42 };
+    assert.strictEqual(at(2026, 9, 11, 9).lastRank, 0); // a Sunday, their first day
+    t.player.lux = 3000000;
+    const sunday = place(board());
+    assert.ok(sunday > 1 && sunday < 13);
+    assert.strictEqual(at(2026, 9, 12, 9).lastRank, sunday);
+    t.player.lux = 9000000000;
+    const tuesday = at(2026, 9, 13, 9);
+    assert.deepStrictEqual([tuesday.lastRank, place(tuesday)], [sunday, 1]);
+    t.player.serverOptions = { ranking: 0 };
+    assert.strictEqual(board().lastRank, 1, 'alone on the board, as in the official version');
+  } finally { Date.now = real; delete t.player.serverOptions; }
+});
 console.log('test-bots-server: OK');
