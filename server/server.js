@@ -4505,16 +4505,18 @@ function albumMedalList() {
   // GitHub issue 7 (22-12): Evolve writes the new medalId in medalState, the Medal as first obtained stays in player.medals:
   // every rank on the evolveId path from that one to the present one was owned
   const rows = new Map(masterRows('medal').map((r) => [r.medalId, r]));
-  for (const m of [...startingInventory().medals, ...(player.medals || [])]) {
-    const now = st[m.userMedalId]?.medalId;
-    if (!now || now === m.medalId) continue;
-    const path = [];
-    let id = m.medalId;
-    while (id && id !== now && !path.includes(id)) { path.push(id); id = rows.get(id)?.validEvolve ? rows.get(id).evolveId : 0; }
-    if (id === now) for (const x of path) all.push({ medalId: x, guiltFactor: x === m.medalId ? m.guiltFactor || 0 : 0 });
-  }
+  for (const m of [...startingInventory().medals, ...(player.medals || [])]) all.push(...lowerRanks(m, st[m.userMedalId]?.medalId, rows));
   for (const [id, f] of Object.entries(player.albumSeen || {})) all.push({ medalId: Number(id), guiltFactor: f });
   return all;
+}
+
+// The ranks an evolved Medal had before the present one (medalId now), from the one first obtained
+function lowerRanks(m, now, rows) {
+  if (!now || now === m.medalId) return [];
+  const path = [];
+  let id = m.medalId;
+  while (id && id !== now && !path.includes(id)) { path.push(id); id = rows.get(id)?.validEvolve ? rows.get(id).evolveId : 0; }
+  return id === now ? path.map((x) => ({ medalId: x, guiltFactor: x === m.medalId ? m.guiltFactor || 0 : 0 })) : [];
 }
 
 function noteAlbumSeen(m) {
@@ -5251,10 +5253,13 @@ function respondMedalSell(res, body) {
   const stSold = player.medalState || {};
   player.medals = (player.medals || []).filter((m) => {
     if (!copies.has(m.userMedalId)) return true;
-    noteAlbumSeen({ ...m, ...(stSold[m.userMedalId] || {}) });   // stays in the Album after the sale
-    gain += rows.get(m.medalId)?.sell || 0;
-    points += rows.get(m.medalId)?.sellTicket || 0;
-    jewels += rows.get(m.medalId)?.sellJewel || 0;
+    const now = { ...m, ...(stSold[m.userMedalId] || {}) };
+    noteAlbumSeen(now);   // stays in the Album after the sale, with the ranks it had before its evolutions (I-503)
+    for (const x of lowerRanks(m, now.medalId, rows)) noteAlbumSeen(x);
+    // the price is the one of the present rank, not of the Medal as first obtained (I-503)
+    gain += rows.get(now.medalId)?.sell || 0;
+    points += rows.get(now.medalId)?.sellTicket || 0;
+    jewels += rows.get(now.medalId)?.sellJewel || 0;
     copies.delete(m.userMedalId);
     return false;
   });
@@ -5262,9 +5267,10 @@ function respondMedalSell(res, body) {
   // rimosse come dopo un Level Up (banco v33: Goofy venduto restava, +90 invece di 180)
   for (const m of startingInventory().medals) {
     if (!copies.has(m.userMedalId)) continue;
-    gain += rows.get(m.medalId)?.sell || 0;
-    points += rows.get(m.medalId)?.sellTicket || 0;
-    jewels += rows.get(m.medalId)?.sellJewel || 0;
+    const id = stSold[m.userMedalId]?.medalId || m.medalId;
+    gain += rows.get(id)?.sell || 0;
+    points += rows.get(id)?.sellTicket || 0;
+    jewels += rows.get(id)?.sellJewel || 0;
     setMedalState(m.userMedalId, { removed: true });
   }
   player.money = (player.money || 0) + gain;
