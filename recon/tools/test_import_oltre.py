@@ -6,7 +6,7 @@ Lancia l'import su 3 missioni (526, 555, 617) in una cartella temporanea sotto D
 (dati veri: stage JP 4.3.1 locali, reference\\world_schema\\oltre525\\oltre525.json) e controlla:
   * un file per ogni parte dichiarata dall'STG, tutti riletti da mapfile.parse_stg/parse_map senza problemi;
   * Q555 -> 5 stage 18300-18304 (il client carica 18300 + unionId - 1);
-  * Q617 (20320) -> parte 1 ricostruita nella stanza CD_0003_00_00, arrivo dalla parte 0 vicino alla porta
+  * Q617 (20320) -> part 1 = the original left over as 22010 part 1 (I-508, Q661 likewise), stanza CD_0003_00_00, arrivo dalla parte 0 vicino alla porta
     originale CD_0003_01_00>CD_0003_00_00 e uscita verso la parte 0 sulla porta CD_0003_00_00>CD_0003_01_00;
     STG originale intatto, bersaglio [6] primo nemico di una squadra capo nella parte 1;
   * POI (stage_poi_oltre.json): sotto ognuno degli stageId 18300-18304 le uid (e i premi) di tutte e 5 le varianti
@@ -67,7 +67,16 @@ try:
         except (mapfile.FormatError, KeyError) as e:
             check(False, '%d: non si rilegge (%s)' % (sid, e))
 
-    # Q617: parte 1 ricostruita
+    # Q617 / Q661: part 1 is byte for byte the original left over in another stage
+    import make_missing_part
+    for sid, src in ((20320, 'mappoi_stg22010_01.bin'), (23010, 'mappoi_stg24050_01.bin')):
+        check(make_missing_part.build(sid)[0] == open(os.path.join(JP_STAGE, src), 'rb').read(), '%d: part 1 is not %s' % (sid, src))
+    try:
+        make_missing_part.SPEC[20320] = dict(make_missing_part.SPEC[20320], **{'from': (24050, 1)})
+        make_missing_part.build(20320)
+        check(False, '20320: a part that does not fit was taken')
+    except ValueError:
+        pass
     oltre = json.load(open(OLTRE, encoding='utf-8'))
     doors = {d['door']: d for d in oltre['doors']}
     if 20320 in parsed:

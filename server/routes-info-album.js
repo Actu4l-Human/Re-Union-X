@@ -1255,7 +1255,7 @@ const RAW_NOTICES = [
       'The drop rates and some rewards of the Special Quests are {rebuilt}, because the original data is lost; a VIP campaign whose quests are not known has one quest of its theme. Rewards that do not exist in this version are replaced by the closest one or left out.',
       'Two campaign banners, **Anniversary Extravaganza: Limited VIP Boards!** and **Limited VIP Coin Skill Board!**, are {rebuilt} from in-game screenshots of their boards, because the original banners are lost.'] },
   // missioni di storia 526-979 (I-009, piano docs/superpowers/plans/2026-10-21-missioni-526-979.md, make-story-oltre.js):
-  // parti ricostruite (617/661, nemici, livelli dei nemici 876-979, keyblade, 978) e tappabuchi rimasti dei mondi nuovi;
+  // parti ricostruite (nemici, livelli dei nemici 876-979, keyblade, 978) e tappabuchi rimasti dei mondi nuovi;
   // obiettivi (codici del client) e trofei (materiali 61-63) originali dal 21-10; aspetto Dark Road della stessa specie
   // per le famiglie senza grafica originale (make-enemy-oltre.js DR_LOOK, I-194); 21-10 sera: grafiche recuperate dagli
   // OBB 5.0.1 (recon/tools/extra_donors.tsv) e famiglie ricolorate dal gemello DR (jp_recoloured.tsv, categoria 4);
@@ -1264,7 +1264,6 @@ const RAW_NOTICES = [
   { date: '10/21', tag: 'IMPORTANT', title: 'Story Quests 526-979',
     body: ['The Story now goes on after Quest 525, up to **Quest 979**, with the original maps, enemies, objectives and rewards wherever they survive. The parts that were lost are {rebuilt}, as explained below.',
       '## Quests',
-      'Quests 617 and 661: the first part of each quest was lost. It is rebuilt in the original room (Quest 661 with the number of enemies of the original stage).',
       'Quest 978 "What Comes After" has no battle: it only plays its cutscenes, as in the original game.',
       '## Enemy strength',
       // I-351 / I-366 (user 02-12-2026): family clones, exact clones, allies and the 4 Masters take the whole donated row; base rows its LV 9999 knot

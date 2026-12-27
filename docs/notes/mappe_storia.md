@@ -524,7 +524,8 @@ original stage in the JP 4.3.1 data (330 exact, 39 good, 83 probable in Ralph's 
 pack: `make_jp_rooms.py --story-only` excludes them), 386 exits all P doors of schema v2.
 User's decisions (20-10):
 1. where the originals exist the originals count: the JP stages are imported, no tours first;
-2. Q617 (20320) and Q661 (23010), part 1 missing: only that part is rebuilt in the room of the original door;
+2. Q617 (20320) and Q661 (23010), part 1 missing: only that part is rebuilt in the room of the original door
+   (27-12, I-508: no longer rebuilt, the original part 1 was left over under another stage name, `make_missing_part.py`);
 3. Q555 (18300-18304): you face the master of **your own Union** (user; confirmed 20-10, exception Vulpes -> Ira):
    stageId = 18300 + unionId - 1 (Ursus 1 Aced, Anguis 2 Invi, Unicornis 3 Ira, Vulpes 4 Ira, Leopardus 5 Gula). The
    client chooses it: master row 18300 with `branchType: 1` (loads mappoi_stg stageId + unionId - 1) + the 5 JP stages. Evidence: client

@@ -53,8 +53,8 @@ Missioni 526-979 (I-009, docs/notes/mappe_storia.md#oltre525):
   * stanze: anche quelle di oltre525.json `rooms` (28 non ancora servite, SR_0009_01_00 compresa: le aggiunge il
     Task 4, make_jp_rooms.py),
     elencate per stage in `pending_rooms`;
-  * 20320 (Q617) e 23010 (Q661): parte 1 assente nei dati JP, ricostruita da make_missing_part.py (copia con le
-    scelte in <out>\\rebuilt\\), STG e parte 0 originali; nel rapporto `rebuilt_parts`;
+  * 20320 (Q617) e 23010 (Q661): part 1 taken from the stage where the original was left over (make_missing_part.py,
+    copy in <out>\\rebuilt\\); in the report `rebuilt_parts`;
   * obiettivi: righe del master (server/master_data/stage.json, o --rows con le righe 526-979 del Task 1, da
     server/make-story-oltre.js su una copia del master); senza riga solo i controlli del file (bersaglio, uid);
   * nemici per categoria (summary.enemy_categories): master, enemy_dec, clone (id di 9-10 cifre con la base
@@ -175,16 +175,15 @@ if args.oltre:
     story = sorted(q_of)
     pending = {r['room'] for r in oltre['rooms']} - rooms_ok
     rooms_ok |= pending
-    # parte 1 assente (Q617, Q661): ricostruita, il resto dello stage resta JP
+    # part 1 of Q617 / Q661 is not under their name: the original part left over in another stage (I-508)
     import make_missing_part  # noqa: E402
     miss = [x['stageId'] for x in oltre['missing_parts'] if x['stageId'] in q_of]
     if miss:
-        idx, names = make_missing_part.Index(JP_STAGE), make_missing_part.enemy_names()
         reb_dir = os.path.join(args.out, 'rebuilt')
         shutil.rmtree(reb_dir, ignore_errors=True)
         os.makedirs(reb_dir)
         for sid in miss:
-            raw, info = make_missing_part.build(sid, idx, names, oltre)
+            raw, info = make_missing_part.build(sid, JP_STAGE)
             p = os.path.join(reb_dir, 'mappoi_stg%05d_01.bin' % sid)
             open(p, 'wb').write(raw)
             json.dump(info, open(p[:-4] + '.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

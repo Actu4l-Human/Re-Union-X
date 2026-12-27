@@ -1288,7 +1288,7 @@ Some campaigns of the original game sent rewards to the **Present Box** when you
 
 **HD King Mickey** (3 dots): for HD Sora, and again for HD Riku, with the Special Attack Bonus unlocked (Black Friday 2016).
 
-**Key Art #1** (2 dots): for Illustrated Xion, for HD Axel and for Casual Roxas with the Special Attack Bonus unlocked (December 2016).
+**Key Art #2** (2 dots, called #1 at the time): for Illustrated Xion, for HD Axel and for Casual Roxas with the Special Attack Bonus unlocked (December 2016).
 
 **Royal Captain**: for a Classic Goofy with a 100% Special Attack Bonus, the title of the Classic Goofy event (January 2017).
 
@@ -1569,8 +1569,6 @@ From about Quest 900 you need a **very strong team**; lost parts are (rebuilt).
 The Story now goes on after Quest 525, up to **Quest 979**, with the original maps, enemies, objectives and rewards wherever they survive. The parts that were lost are (rebuilt), as explained below.
 
 ### Quests — two rebuilt parts, one cutscene quest
-
-Quests 617 and 661: the first part of each quest was lost. It is rebuilt in the original room (Quest 661 with the number of enemies of the original stage).
 
 Quest 978 "What Comes After" has no battle: it only plays its cutscenes, as in the original game.
 
