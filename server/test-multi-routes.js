@@ -81,16 +81,17 @@ run('status_one_event', () => {
 
 run('create_and_recreate_refresh_the_photon_companions', () => {
   const zephyr = { userId: 200003, name: 'Zephyr' }, faye = { userId: 200004, name: 'Faye' };
-  let companions = [zephyr, faye];
-  const rooms = [];
-  const r = rig({ companions: () => companions, startPhoton: () => ({ setCompanions: (list) => rooms.push(list) }) });
+  const company = (...crew) => ({ crew, power: 50, help: 5 }), rooms = [], kept = [];
+  let companions;
+  const r = rig({ companions: () => companions, startPhoton: () => ({ setCompanions: (next) => rooms.push(next) }) });
   r.m.startPhoton();
-  const first = r.call('multicreate', { multiId: 11 });
-  companions = [faye];
-  const second = r.call('multicreate', { multiId: 11, prevMultiRoomId: first.multiRoomId });
-  companions = [];
-  r.call('multicreate', { multiId: 11, prevMultiRoomId: second.multiRoomId });
-  assert.deepStrictEqual(rooms, [[zephyr, faye], [faye], []]);
+  let prevMultiRoomId;
+  for (companions of [company(zephyr, faye), company(faye), company()]) {
+    ({ multiRoomId: prevMultiRoomId } = r.call('multicreate', { multiId: 11, prevMultiRoomId }));
+    kept.push(r.player.multiRoom.crew);
+  }
+  assert.deepStrictEqual(rooms, [company(zephyr, faye), company(faye), company()]);
+  assert.deepStrictEqual(kept, [[200003, 200004], [200004], []], 'the room remembers who came along');
 });
 
 run('without_the_companions_hook_rooms_are_solo', () => {

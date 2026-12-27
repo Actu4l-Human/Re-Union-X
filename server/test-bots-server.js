@@ -122,7 +122,7 @@ run('party_integration', () => {
   const members = request('/party/member/list').partyUserList;
   const leader = partyList[0].partyLeader;
   assert.deepStrictEqual(t.crossCompanions(), [{ userId: leader.supportUserId, name: leader.userName, look: leader.userAvatar }]);
-  assert.ok(members.some((m) => m.supportUserId === t.botReply(2).userId));
+  assert.ok(members.some((m) => m.supportUserId === t.botReply('Hi', 2).userId));
   assert.strictEqual(request('/ranking/lux').luxRanking.rankingDatas[12].userData.user.userId, 1);
   request('/party/leave');
   assert.strictEqual(request('/party/create', { name: 'Mine' }).party.memberCount, 9);
@@ -224,12 +224,12 @@ run('parties_compete_by_the_lux_of_the_week', () => {
     assert.deepStrictEqual(board().map((row) => [row.rank, row.lux]), [[1, 5000]], 'without companions the player is alone');
   } finally { Date.now = real; delete t.player.serverOptions; delete t.player.party; delete t.player.weeklyLux; }
 });
-// what the game does for one request: `body` goes out encrypted with the key of the session
+// what the game does for one request: `body` goes out encrypted with the key of the session, or plain to the chat service
 const http = (url, body) => {
   const req = Object.assign(new (require('events'))(), { url, method: body ? 'POST' : 'GET', headers: {} });
   let out;
   t.handler('http')(req, { writeHead() {}, end(buf) { out = JSON.parse(buf); } });
-  if (body) req.emit('data', Buffer.from(require('./khux-codec').encode(body, http('/system/session').sharedSecurityKey)));
+  if (body) req.emit('data', Buffer.from(url.startsWith('/chatsvc') ? JSON.stringify(body) : require('./khux-codec').encode(body, http('/system/session').sharedSecurityKey)));
   req.emit('end');
   return out;
 };
@@ -271,4 +271,106 @@ run('the_party_tab_shows_the_place_of_last_week', () => {
     }
   } finally { Date.now = real; delete t.player.serverOptions; delete t.player.party; delete t.player.weeklyLux; }
 });
+// the party chat as the game sees it: [who, text] of every message
+const written = () => http('/chatsvc/chat/message/1?count=1000&startIndex=0').entry.map((m) => [Number(m.nickName), m.messageData]);
+const unread = () => http('/chatsvc/user?getChatEntry=1&getBlockEntry=1').chatEntry[0].chatUnreadCount;
+const write = (messageData) => http('/chatsvc/chat/message/1/0', { messageData });
+/** a player who joins the party of 200003 on Monday, October 5, 2026; fn gets the function that sets the clock */
+const chatting = (fn) => () => {
+  const real = Date.now, at = (day) => { Date.now = () => Date.UTC(2026, 9, day, 9); };
+  try {
+    at(5);
+    Object.assign(t.player, { lux: 1000000, bots: { seed: 42 } });
+    delete t.player.chat;
+    request('/party/application/160310', { partyId: 300003 });
+    assert.deepStrictEqual(written(), [[200003, 'Welcome to the party!']]);
+    fn(at);
+  } finally { Date.now = real; for (const k of ['chat', 'party', 'weeklyLux', 'serverOptions', 'multiRoom']) delete t.player[k]; }
+};
+run('the_party_writes_about_its_days', chatting((at) => {
+  const members = () => new Map(request('/party/member/list').partyUserList.slice(1).map((m) => [m.supportUserId, m]));
+  let count = 1, before = members();
+  t.player.weeklyLux = { period: t.weekIndex(Date.now()), lux: 1e9 };
+  for (let day = 6; day <= 26; day++) {
+    at(day);
+    const waiting = unread(), news = written().slice(count), now = members(); // the game asks for unread messages every minute: that begins the day
+    count += news.length;
+    assert.ok(waiting === count && news.length <= 2, `${news.length} messages on day ${day}, ${waiting} of ${count} unread`);
+    if (day === 12) assert.ok(news.some(([id, text]) => id === 200003 && text.includes('1st')), `after the first week: ${news}`);
+    for (const [id, text] of news) {
+      const between = (rx, key) => { const n = Number(rx.exec(text)?.[1]); assert.ok(!n || (n > before.get(id)[key] && n <= now.get(id)[key]), `${text}: ${before.get(id)[key]} to ${now.get(id)[key]}`); };
+      between(/Quest (\d+)/, 'lastStageId');
+      between(/LV (\d+)/, 'level');
+    }
+    before = now;
+  }
+  assert.ok(count > 6, `${count} messages in three weeks`);
+}));
+run('whoever_you_pass_in_battle_says_so', chatting((at) => {
+  const pass = (index) => { t.player.lux = t.botById(200000 + index).lux - 5; t.addBattleLux(10); };
+  const told = () => written().filter(([, text]) => /passed me|more Lux than me/.test(text)).map(([id]) => id);
+  pass(4);
+  assert.deepStrictEqual(told(), [], 'somebody of another party');
+  pass(6);
+  assert.deepStrictEqual(told(), [200006]);
+  pass(9);
+  assert.deepStrictEqual(told(), [200006], 'once a day');
+  at(6);
+  pass(9);
+  pass(6);
+  assert.deepStrictEqual(told(), [200006, 200009]);
+  at(7);
+  pass(6);
+  assert.deepStrictEqual(told(), [200006, 200009], 'once a week');
+  at(12);
+  pass(6);
+  assert.deepStrictEqual(told(), [200006, 200009, 200006]);
+}));
+run('whoever_played_union_cross_with_you_writes_about_it', chatting(() => {
+  const { multiStageId } = t.masterRows('multiStage')[0];
+  const finish = (...crew) => {
+    t.player.multiRoom = { roomId: 1, multiStageId, cleared: false, timeMissionIds: [], crew };
+    call((res) => t.respondMultiClear(res, {}));
+    return written().slice(1).map(([id]) => id);
+  };
+  assert.deepStrictEqual(finish(), []);
+  assert.deepStrictEqual(finish(200001), [], 'not in your party');
+  assert.deepStrictEqual(finish(200001, 200006), [200006]);
+  assert.deepStrictEqual(finish(200006), [200006], 'once a day');
+}));
+run('companions_answer_with_their_own_numbers', chatting((at) => {
+  const { name, level, quest } = t.botById(200003), ask = (text) => { write(text); return written().at(-1); };
+  for (const [text, number] of [[`${name}, what is your level?`, `LV ${level}`], [`and the story, ${name}?`, `Quest ${quest}`]]) {
+    const [id, answer] = ask(text);
+    assert.ok(id === 200003 && answer.includes(number), answer);
+  }
+  assert.strictEqual(ask('ISTAMP:TALKS:5')[1], 'ISTAMP:TALKS:4');
+  at(8); // the parties have gained Lux since Monday
+  const places = [300003, 300002].map((partyId) => {
+    request('/party/leave');
+    request('/party/application/160310', { partyId });
+    const place = request('/ranking/party').partyRanking.rankingDatas.findIndex((row) => row.party.partyId === partyId);
+    assert.match(ask('How is our party doing?')[1], new RegExp(['1st', '2nd', '3rd'][place]), 'as on the board');
+    return place;
+  });
+  assert.notStrictEqual(places[0], places[1]);
+}));
+run('messages_of_a_party_you_left_are_hidden', chatting(() => {
+  write('Hello');
+  const here = written();
+  request('/party/leave');
+  request('/party/application/160310', { partyId: 300002 });
+  assert.deepStrictEqual(written(), [[1, 'Hello'], [200002, 'Welcome to the party!']]);
+  assert.strictEqual(unread(), 2);
+  request('/party/leave');
+  request('/party/application/160310', { partyId: 300003 });
+  assert.deepStrictEqual(written().slice(0, 3), here, 'they are back when you are');
+}));
+run('the_party_chat_can_be_switched_off', chatting((at) => {
+  t.player.serverOptions = { chat: 0 };
+  write('Hello');
+  at(12);
+  unread();
+  assert.deepStrictEqual(written(), [[200003, 'Welcome to the party!'], [1, 'Hello']]);
+}));
 console.log('test-bots-server: OK');

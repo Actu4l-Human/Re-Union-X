@@ -54,6 +54,7 @@ const routesPvp = require('./routes-pvp'); // Coliseum PvP (PvP Part 1 Task 3)
 const pvpRules = require('./pvp-rules');
 const pvpOpponents = require('./pvp-opponents'); // PvP opponent generator (Part 4)
 const bots = require('./bots'); // companion bots (KHUX_BOTS=0 off)
+const partyChat = require('./party-chat'); // what they write in the party chat
 const options = require('./options'); // the player's options page: how many companions, who and how
 const { medalKind } = require('./detail-cards');
 const saveEditor = require('./save-editor');
@@ -2628,11 +2629,15 @@ function selfPlayerElement(now, medal, partyId = 0) {
 var botMemo = null;
 const ownParty = () => (player.party ? player.party.host || 1 : 0); // which of bots.PARTIES the player is in
 function botState() {
-  const state = (player.bots ||= { seed: (realNow() & 0x7fffffff) || 1 }), own = player.weeklyLux;
+  const state = (player.bots ||= { seed: (realNow() & 0x7fffffff) || 1 }), before = { ...state }, own = player.weeklyLux;
   if (bots.advance(state, clock.dayIndex(realNow()), () => ({ lux: player.lux || 0, need: luxLevels(), pace: options.valueOf(player.serverOptions, 'pace') / 100,
-    party: ownParty(), gained: (week) => (own?.period === week ? own.lux : 0) }))) savePlayer();
+    party: ownParty(), gained: (week) => (own?.period === week ? own.lux : 0) }))) {
+    partyNews(before, state);
+    savePlayer();
+  }
   return state;
 }
+const botProgress = (b, lux, need) => ({ lux, level: luxRankFor(lux), quest: bots.questAt(b, lux, need, STORY_LAST) });
 function botProfiles() {
   const state = botState();
   const ids = ownedKeyblades().map((k) => k.keybladeId);
@@ -2641,8 +2646,7 @@ function botProfiles() {
   if (botMemo && botMemo.key === key) return botMemo.list;
   const ctx = pvpOpponentCtx({ startTime: date, holdKeyblade: ids, validHoldKeyblade: ids.length }, 0);
   const avatar = userAvatarData();
-  const need = luxLevels(), progress = (b, k) => ({ lux: state.lux[k], weekLux: state.lux[k] - state.from[k], level: luxRankFor(state.lux[k]),
-    quest: bots.questAt(b, state.lux[k], need, STORY_LAST) });
+  const need = luxLevels(), progress = (b, k) => ({ ...botProgress(b, state.lux[k], need), weekLux: state.lux[k] - state.from[k] });
   botMemo = { key, list: bots.roster(state.seed).map((b, k) => bots.build({ ...b, ...progress(b, k) }, ctx, avatar)).filter(Boolean) };
   return botMemo.list;
 }
@@ -3330,7 +3334,9 @@ function skillExpOf(stageId, exp) {
 function addBattleLux(lux) {
   const rankBefore = luxRankFor(player.lux);
   const apBefore = apState().ap; // con la soglia del livello di prima
+  const ahead = chatCrew().filter((p) => p.lux > player.lux);
   player.lux += lux;
+  tellParty('passed', ahead.filter((p) => p.lux <= player.lux));
   if (luxRankFor(player.lux) > rankBefore) {
     player.ap = apBefore + maxAp();
     player.apTime = realNow();
@@ -3535,6 +3541,7 @@ function respondMultiClear(res, body = {}) {
   for (const it of r.items) grantItem(it.type, it.id, it.num, { skillId: it.skillId || 0, skillLv: it.skillLv || 0 });
   grantItem(multiRewards.CROSS_COIN, 0, r.coins);
   missionCount('union', 1); // 12 (Weekly, party) and 44 (Beginner «Complete Union Cross quest x 10»)
+  tellParty('cross', (room.crew || []).map((userId) => ({ userId })));
   body.paidTimeMissionIds = tmRows.map((x) => x.timemissionId);
   console.log(`[multi] clear room ${room.roomId}: stage ${room.multiStageId}${st ? '' : ' (no multiStage row)'}, Cross Coin +${r.coins} `
     + `(total ${player.multiPoint || 0}), items ${JSON.stringify(r.items)}, time missions ${JSON.stringify(body.paidTimeMissionIds)}`);
@@ -4330,10 +4337,38 @@ function botParties(now, leads = bots.PARTIES.slice(1)) {
   }).filter(Boolean);
 }
 
-const chatMembers = () => (bots.on('chat') && botCount('party') && player.party?.members) || [];
-function botReply(n) {
-  const m = chatMembers();
-  return m.length ? { userId: bots.BOT_BASE + m[n % m.length], text: bots.CHAT_LINES[n % bots.CHAT_LINES.length] } : null;
+// The party chat: the companions in the player's party write there (party-chat.js), their leader is the first of them
+const isMate = (userId) => Boolean(botCount('party') && player.party?.members?.includes(userId - bots.BOT_BASE));
+const partyMates = () => (player.party ? botProfiles().filter((p) => isMate(p.userId)) : []);
+const chatCrew = () => (botCount('chat') ? partyMates() : []);
+const chatMe = () => ({ name: player.name, lux: player.lux || 0, quest: stageNumber(lastStoryStageId()) });
+const writeAs = ({ userId, text }) => chatRoutes.addMessage({ player, savePlayer, serverTime }, text, userId);
+const stampIds = () => masterRows('stamp').filter((r) => r.validStamp).map((r) => r.stampId);
+
+/** the news of a new day; before: player.bots as it was on the last one */
+function partyNews(before, state) {
+  if (!before.lux || !botCount('chat')) return;
+  const need = luxLevels();
+  const crew = bots.roster(state.seed).map((b, k) => ({ userId: b.userId, was: botProgress(b, before.lux[k], need), now: botProgress(b, state.lux[k], need),
+    weekLux: state.lux[k] - state.from[k] })).filter((c) => isMate(c.userId));
+  if (!crew.length) return;
+  const place = botCount('ranking') && state.week !== before.week ? state.partyPlace : 0;
+  partyChat.dayNews({ crew, me: chatMe(), away: state.day - before.day, place, day: state.day, told: (state.told ||= {}) }).forEach(writeAs);
+}
+/** what the player just did with `users` (party-chat.js MOMENTS): one of them who is in the party may write about it */
+function tellParty(kind, users) {
+  const there = botCount('chat') ? users.filter((u) => isMate(u.userId)) : [];
+  const word = there.length && partyChat.moment(kind, there, { day: clock.dayIndex(realNow()), told: (player.bots.told ||= {}) });
+  if (word) writeAs(word);
+}
+/** the answer to `text`, the message number `n` of the chat; null when there is nobody to give one */
+function botReply(text, n) {
+  const crew = chatCrew();
+  if (!crew.length) return null;
+  const joining = crossCompanions().map((p) => p.userId), { own, host } = raid().bossesUp();
+  return partyChat.answer({ text, n, me: chatMe(), bossUp: own, host, stamps: stampIds(),
+    place: botCount('ranking') ? bots.partyPlace(player.bots, ownParty(), weeklyLux()) : 1,
+    crew: crew.map((p) => ({ ...p, raids: player.raid?.helped?.[p.userId] || 0, joins: joining.includes(p.userId) })) });
 }
 
 // deps of routes-party-ranking.js; onPartyChange (create/leave) restarts the Weekly party total (I-365)
@@ -4353,10 +4388,7 @@ function partyDeps() {
       lastStageId: p.quest, comment: bots.COMMENT, linkPlatformId: '', userColosseumRanking: 0, userPvpRanking: 0,
       raidHelpNumber: player.raid?.helped?.[p.userId] || 0,
     })) : [],
-    greet: () => {
-      const m = chatMembers();
-      if (m.length) chatRoutes.addMessage({ player, savePlayer, serverTime }, bots.CHAT_LINES[0], bots.BOT_BASE + (player.party.host || m[0]));
-    },
+    greet: () => chatCrew().slice(0, 1).forEach(({ userId }) => writeAs({ userId, text: partyChat.WELCOME })),
     keyblade: () => userKeybladeData(favoriteKeyblade()), lastStoryQuest: () => stageNumber(lastStoryStageId()), weeklyLux: () => weeklyLux(),
     onPartyChange: weeklyPartyReset };
 }
@@ -6504,6 +6536,7 @@ function raid() {
     supportUsers: supportUsersFor,
     helpers: raidHelpers,
     reliefHost,
+    tell: tellParty,
     guiltLists: () => guiltBurst().lists(),
     battlePoints: raidBattlePoints,
     // Daily 2007, Weekly 3001-3003/3011-3013, Beginner 1023/1024 (conditionId 3 and 6 -> counter 'raid'): one per boss defeated
@@ -7289,8 +7322,8 @@ function handler(scheme) {
         (t) => (medalGuilt.GUILT_RANGES[t] || {}).max || 0) });
       // chat del party: /user/chat (6), /payment/info (24) e il servizio in chiaro sotto /chatsvc (server/routes-chat.js)
       if (['userchat', 'paymentinfo', 'chatsvc'].includes(kind)) {
-        return chatRoutes.respondChat({ player, savePlayer, serverTime, ret, botReply, publicUrl: PUBLIC_URL,
-          stampIds: () => masterRows('stamp').filter((r) => r.validStamp).map((r) => r.stampId) },
+        const mates = new Set(partyMates().map((p) => p.userId)); // also begins a new day of theirs: the game asks for unread messages every minute
+        return chatRoutes.respondChat({ player, savePlayer, serverTime, ret, botReply, stampIds, isMember: (id) => mates.has(id), publicUrl: PUBLIC_URL },
           res, kind, req.method, req.url, entry.bodyJson || entry.bodyDecoded);
       }
       // Party (82, 87) e classifiche (129-140, 178-184): server/routes-party-ranking.js

@@ -1564,9 +1564,13 @@ This rule is temporary and will be reviewed when the game balance is studied aga
 
 **INFORMATION** · 10/25
 
-The **Chat** button at the top of the home screen opens your party chat again, as in the original game. You need to be in a party: create one from the Party menu.
+The **Chat** button at the top of the home screen opens your party chat again, as in the original game. You need to be in a party: join or create one from the Party menu.
 
-Your party has only you as a member, so the chat shows only your own messages and stickers (up to 40 characters per message, the last 1000 messages are kept). It works like a notepad for now.
+The other members are **generated companions** (not original), and they **answer** you. Ask them about Lux, the Story, raids, Union Cross or how your party is doing, or send a sticker. Write a name to choose who answers.
+
+They also **write on their own** when there is news: somebody passed you in Lux, your party's place last week, or a raid or a Union Cross quest you played together. A **red mark** on the Chat button shows that there is something new.
+
+A message has up to 40 characters, and the last 1000 are kept. Under **Other › Notices › Options** you can switch the companions' messages off; the chat is then a notepad of your own.
 
 Stickers: 7 of the original stickers are available. The others had Japanese text drawn in them and are not shown (rebuilt, list).
 

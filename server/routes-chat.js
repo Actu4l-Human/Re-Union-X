@@ -83,10 +83,12 @@ function respondChat(deps, res, kind, method, url, body) {
   const query = new URLSearchParams(q || '');
   const inParty = Boolean(deps.player.party);
   const c = inParty ? state(deps.player) : { messages: [], read: 0 };
+  // The client shows «Failed to retrieve data.» for somebody who is not in the party: their messages wait until they are in it again
+  const shown = c.messages.filter((m) => !m.userId || deps.isMember(m.userId));
   const lastNumber = c.messages.length ? c.messages[c.messages.length - 1].messageNumber : 0;
   if (method === 'GET' && path === '/user') {
     return json(res, 200, { chatEntry: [{ chatId: CHAT_ID, chatReadMessageNumber: c.read || 0,
-      chatUnreadCount: c.messages.filter((m) => m.messageNumber > (c.read || 0)).length }], blockEntry: [] });
+      chatUnreadCount: shown.filter((m) => m.messageNumber > (c.read || 0)).length }], blockEntry: [] });
   }
   if (method === 'PUT' && path === `/user/chat/${CHAT_ID}`) {
     const n = Number(body && body.chatReadMessageNumber);
@@ -95,7 +97,7 @@ function respondChat(deps, res, kind, method, url, body) {
   }
   if (method === 'GET' && path === `/chat/message/${CHAT_ID}`) {
     const count = Math.max(1, Math.min(Number(query.get('count')) || MAX_MESSAGES, MAX_MESSAGES));
-    let list = c.messages, start = 0;
+    let list = shown, start = 0;
     if (query.has('startMessageNumber')) list = list.filter((m) => m.messageNumber >= Number(query.get('startMessageNumber')));
     else start = Math.max(0, Number(query.get('startIndex')) || 0);
     return json(res, 200, { entry: list.slice(start, start + count).map((m) => element(deps, m)), startIndex: start,
@@ -105,7 +107,7 @@ function respondChat(deps, res, kind, method, url, body) {
     const text = body && body.messageData;
     if (typeof text !== 'string' || !text) return json(res, 400, {});
     if (inParty) addMessage(deps, /^ISTAMP:/.test(text) ? text : [...text].slice(0, MAX_CHARS).join(''));
-    const reply = inParty && deps.botReply && deps.botReply(c.last);
+    const reply = inParty && deps.botReply && deps.botReply(text, c.last);
     if (reply) addMessage(deps, reply.text, reply.userId);
     return json(res, 200, {});
   }
@@ -122,4 +124,4 @@ function respondChat(deps, res, kind, method, url, body) {
   return json(res, 404, {});
 }
 
-module.exports = { routeChat, respondChat, addMessage, CHAT_URL, CHAT_ID, PREFIX };
+module.exports = { routeChat, respondChat, addMessage, CHAT_URL, CHAT_ID, PREFIX, MAX_CHARS };

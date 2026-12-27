@@ -118,7 +118,7 @@ const damageOf = (parts) => parts.reduce((sum, p) => sum + (usableCount(p.damage
 
 function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smokeKey = () => null, ap0Force = () => null, realNow, serverTime, serverTimeAt, userPointData, userDetailData, stageResumptionData, inventoryBlocks,
   inventorySnapshot, send, ret, clock, apNow, changeAp, raidUser, supportUsers, guiltLists, battlePoints, onDefeat = () => {}, beginBattle, grantItem, addPresent, medalCount, medalCap,
-  stageState, webBase, rng = Math.random, log = console.log, rules = windows.DEFAULT, helpers = () => [], reliefHost = () => null }) {
+  stageState, webBase, rng = Math.random, log = console.log, rules = windows.DEFAULT, helpers = () => [], reliefHost = () => null, tell = () => {} }) {
   // Boss levels reset to LV 1 at the start of every month (original rule, notice 17888), and a boss that comes back in a later week starts at LV 1 again (notice 74823): the real-clock month of the server
   // (clock.monthIndex, 1st 00:00 PST = 08:00 UTC, as Spirit Training). A boss alive keeps its level; levelsMonth is the month
   // the stored levels belong to.
@@ -276,6 +276,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       r.lastFight.hostDamage = rel.hostDamage;
       r.relief = null;
       countHelp(USER_ID);
+      tell('hosted', [{ userId: rel.host.userId }]);
     } else {
       r.boss = null;
       const day = clock.dayIndex(nowMs);
@@ -284,6 +285,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
         const next = fight.reliefBoss(boss, nowMs);
         r.relief = { boss: next, host, hostDamage: next.parts.reduce((sum, p) => sum + p.maxHp - p.hp, 0) };
         r.reliefDay = day;
+        tell('host', [{ userId: host.userId }]);
       }
     }
     onDefeat(boss); // Daily, Weekly and Beginner «Defeat Raid Boss» missions (server.js missionCount 'raid')
@@ -320,6 +322,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
     const team = helpers(), taken = fight.helpFight(boss, HELP_SHARE * helpOf(team) / 100);
     if (!taken) return;
     boss.helpers ||= [];
+    const joined = [];
     team.forEach((user, i) => {
       const damage = Math.floor(taken * HELP_SPLIT[i] / helpOf(team));
       const known = boss.helpers.find((h) => h.user.userId === user.userId);
@@ -327,8 +330,10 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       else {
         boss.helpers.push({ user, damage });
         countHelp(user.userId);
+        joined.push({ userId: user.userId, damage });
       }
     });
+    if (joined.length) tell('help', joined);
   }
 
   function clear(res, body) {
@@ -406,11 +411,18 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
     send(res, 200, { ret: ret(), cooperators, discovererUserId: host ? host.userId : USER_ID, mvpUserId: USER_ID });
   }
 
+  /** the bosses that wait for the player: whether there is one of their own, and the companion who has one (0 without) */
+  function bossesUp() {
+    const r = state(), nowMs = realNow(), rel = reliefOf(r);
+    return { own: alive(r.boss, nowMs), host: alive(rel?.boss, nowMs) ? rel.host.userId : 0 };
+  }
+
   function notice(res) {
     const r = state(), nowMs = realNow();
     forceSmoke(r, nowMs);
     dropOrphan(r);
-    send(res, 200, { ret: ret(), raidNotice: { isSelfRaid: alive(r.boss, nowMs) ? 1 : 0, isOthersRaid: alive(reliefOf(r)?.boss, nowMs) ? 1 : 0 } });
+    const { own, host } = bossesUp();
+    send(res, 200, { ret: ret(), raidNotice: { isSelfRaid: own ? 1 : 0, isOthersRaid: host ? 1 : 0 } });
   }
 
   // catalog: the boss of the kept raid (Raid Catalog), with its own level counter cat:<key> (user 02-11): it starts at LV 1 and
@@ -596,7 +608,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
     return entry ? questApAt(entry, realMs, rules) : null;
   }
 
-  return { list, start, clear, reward, member, notice, onStageClear, events, stageAp, campaignIds, boardIds, monthOf, keep, unkeep, catalogCtx };
+  return { list, start, clear, reward, member, notice, bossesUp, onStageClear, events, stageAp, campaignIds, boardIds, monthOf, keep, unkeep, catalogCtx };
 }
 
 // Bench smoke file (save/raid_smoke.json {"key": ...}, written by tmp/raid_p2/smoke_raids.ps1 before every model): only a

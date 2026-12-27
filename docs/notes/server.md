@@ -751,7 +751,7 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
 - **Options page** (`options.js`, `GET /web/options`, opened from the Options row of Other > Notices): how many generated players each
   surface gets, and how the Union Cross companions act. `cross` 0 to 5 (1 by default), `power` 25, 50, 75 or 100 (% of the player's
   damage, 50 by default), `help` 1, 5, 10 or 20 (seconds until they help a knocked-out player, 5 by default) or 0 (never), `raid` 0 to 3,
-  `support` 0 to 5, `relief`, `party` and `ranking` on or off, and `pace` 0, 50, 100, 200 or 400 (hundredths of a level a companion gains
+  `support` 0 to 5, `relief`, `party`, `chat` and `ranking` on or off, and `pace` 0, 50, 100, 200 or 400 (hundredths of a level a companion gains
   on an average day, 100 by default). A choice is sent at once (`POST /web/options/<id>/<value>`) and kept in
   the save as `player.serverOptions`, so every save has its own. Three lists name the companions that come before anyone else: **Who joins**
   (`crew`, Union Cross rooms), **Who helps** (`helpers`, raids; the first one also hosts the raid boss of a companion) and **Who lends a
@@ -788,6 +788,18 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   crashes. So the served table always ends with row 2, for the week of the session. Tried on the emulator on 26 December 2026.
   `tools/android/update.js` makes the game load the tables again. A server that gets this code in another way needs a higher
   `KHUX_REVISION`, as after every change to a table: until then the game keeps a table without row 2.
+- **The companions in the party chat** (`party-chat.js`, stored by `routes-chat.js`): the members of the player's party write there, and
+  every number they give is theirs. `dayNews` runs when a day of the companions is counted: two messages at most about what matters (the
+  player is back after three days, the party's place last week, a companion who passes the player in Lux or in the story), else one about
+  a round number, else small talk on one day of three. `moment` is a word about what the player and a companion just did (a raid helped
+  in, a companion's raid boss, a Union Cross room, the player passing somebody in Lux), each kind once a day. `player.bots.told` keeps the
+  days, so the same companion writes about who passed whom once a week at most. `answer` looks for a topic in the player's message
+  (`TOPICS`, the first match counts) and for a name. To add one, add a row to `TOPICS`, or a kind to `MOMENTS` and a `tellParty(kind, users)`
+  where it happens. A message has 40 characters at most, and `test-party-chat.js` checks that all of them fit.
+- **When the client looks for messages**: `GET /chatsvc/user` every 60 seconds, every 15 with the chat open. A `chatUnreadCount` above 0
+  puts a red mark on the Chat button, and the open chat loads the new messages. Tried on the emulator on 26 December 2026. The client takes
+  a sender's name and picture from the party list and shows «Failed to retrieve data.» for anybody else, so messages of companions who are
+  not in the party are kept but not sent.
 - **Save editor** (`save-editor.js`, `GET /web/save`, opened from the Save editor row of Other > Notices): the player changes the save
   by the game's own rules. An area (`save-edit-*.js`) describes its pages as data: each field says what it accepts and how to set it, so
   the page offers exactly that and the server refuses the rest. What follows from a value changes with it, through the function the game

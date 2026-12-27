@@ -42,7 +42,7 @@ function world(opts = {}) {
   w.index = opts.index || { entries: [{ key: 'WW-1/Beginner', censusId: 'WW-1', available: true, stageId: STAGE, evStageId: 8001, enemyId: ENEMY, modelId: 7, tier: 'Beginner',
     upMinutes: 20, useAp: 10, questAp: [0, 5, 90], start: '2019-10-07', end: '2019-10-13', level: 25 }], models: { '0007': { fight: true, start: true, escape: true, put_down: true } } };
   w.raid = routesRaid({
-    helpers: opts.helpers, reliefHost: opts.reliefHost,
+    helpers: opts.helpers, reliefHost: opts.reliefHost, tell: (kind, users) => (w.told ||= []).push([kind, users]),
     player: w.player, savePlayer: () => { w.saves++; }, masterRows: (t) => w.tables[t] || [], raidIndex: () => w.index, storyWeek: () => w.week, smokeKey: () => w.smoke, ap0Force: () => w.ap0,
     realNow: () => w.now, serverTime: () => fmt(w.now), serverTimeAt: fmt,
     userPointData: (now) => ({ now, ap: w.ap, lux: w.lux }), userDetailData: () => ({ detail: 1 }),
@@ -203,6 +203,21 @@ const tests = {
     w.now += 2000;
     w.spawn(); w.start(); w.clearParts([900, 100, 200]);
     assert.deepStrictEqual(helped(), { 1: 1, 200001: 2, 200002: 2, 200003: 2 });
+  },
+  companions_tell_about_raids() {
+    const w = world({ helpers, reliefHost: () => helpers()[1] }), told = () => (w.told || []).splice(0);
+    w.spawn();
+    w.start(); w.clearParts([900, 100, 200]);
+    const struck = w.player.raid.boss.helpers.map((h) => ({ userId: h.user.userId, damage: h.damage }));
+    assert.deepStrictEqual(told(), [['help', struck]]);
+    w.start(); w.clearParts([600, 100, 200]);
+    assert.deepStrictEqual(told(), [], 'the same helpers and the same boss');
+    w.start(); w.clearParts([0, 100, 200]);
+    assert.deepStrictEqual(told(), [['host', [{ userId: 200002 }]]]);
+    const { raidId } = w.call('list').raids[0].raid;
+    w.call('start', { raidId });
+    w.call('clear', { parts: [{ partsId: 1, hp: 0, damage: 600 }] });
+    assert.deepStrictEqual(told(), [['hosted', [{ userId: 200002 }]]]);
   },
   // the player can change the options, or a new day the helpers, between the fight and its results
   results_name_who_struck() {

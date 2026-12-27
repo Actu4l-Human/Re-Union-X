@@ -205,13 +205,14 @@ function makeMulti(ctx) {
     p.multiRoomSeq = (p.multiRoomSeq || 0) + 1;
     const roomId = p.multiRoomSeq;
     // one room at a time: a recreate (or a new create) drops the previous room; timeMissionIds = the only ones /multi/clear pays
-    const tmIds = timeMissionIds(multiStageId);
-    p.multiRoom = { roomId, multiId, multiStageId, eventKey: event?.eventKey || null, created: Date.now(), cleared: false, timeMissionIds: tmIds };
+    const tmIds = timeMissionIds(multiStageId), company = ctx.companions?.() ?? null;
+    p.multiRoom = { roomId, multiId, multiStageId, eventKey: event?.eventKey || null, created: Date.now(), cleared: false, timeMissionIds: tmIds,
+      crew: (company?.crew || []).map((c) => c.userId) };
     const userTreasures = ctx.stageTreasures ? ctx.stageTreasures(multiStageId) : [];
     // the enemies' Cross Coin bags (bench 06-12: the ReLux flow sent none, the original rows give every enemy one)
     const userEnemyDropItems = ctx.stageEnemyDrops ? ctx.stageEnemyDrops(multiStageId) : [];
     ctx.savePlayer();
-    photon?.setCompanions(ctx.companions?.() ?? null);
+    photon?.setCompanions(company);
     console.log(`[multi] room ${roomId}${prev ? ` (replaces ${prev})` : ''}: multiId ${multiId}, event ${event?.eventKey || '-'}, `
       + `multiStageId ${multiStageId} (the client now connects to Photon, UDP ${PHOTON_PORT})`);
     return {

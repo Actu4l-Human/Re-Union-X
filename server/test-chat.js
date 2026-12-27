@@ -70,6 +70,16 @@ let out = null;
 chat.respondChat(lone, { writeHead() {}, end(b) { out = JSON.parse(b.toString('utf8')); } }, 'chatsvc', 'GET', '/chatsvc/chat/message/1?startIndex=0');
 check(out && out.totalResults === 0 && !lone.player.chat, 'chat senza party');
 
+// a message of somebody who is not in the party: the client has no picture for them and shows «Failed to retrieve data.»
+{
+  const seen = { ...deps, player: { party: {} }, isMember: (id) => id === 200001 };
+  chat.addMessage(seen, 'here', 200001); chat.addMessage(seen, 'gone', 200002); chat.addMessage(seen, 'mine');
+  const get = (url) => { let b; chat.respondChat(seen, { writeHead() {}, end(x) { b = JSON.parse(x.toString('utf8')); } }, 'chatsvc', 'GET', url); return b; };
+  const list = get('/chatsvc/chat/message/1?count=1000&startIndex=0');
+  check(list.totalResults === 2 && list.entry.map((x) => x.messageData).join() === 'here,mine', `not in the party: ${JSON.stringify(list.entry)}`);
+  check(get('/chatsvc/user').chatEntry[0].chatUnreadCount === 2 && seen.player.chat.messages.length === 3, 'hidden messages: counted as unread, or lost');
+}
+
 // rotte del server vero: nessuna rotta precedente le intercetta
 const fs = require('fs'); const os = require('os'); const path = require('path');
 const SAVE = path.join(os.tmpdir(), `khux-test-chat-${process.pid}.json`);

@@ -11,9 +11,6 @@ const COMMENT = 'Generated companion';
 // Invented names distinct from the PvP opponents.
 const NAMES = ['Ansel', 'Brisa', 'Cadoc', 'Delphi', 'Eamon', 'Faye', 'Garrick', 'Hollis', 'Isolde', 'Jarek', 'Kestrel', 'Linnea',
   'Marek', 'Nyra', 'Osric', 'Petra', 'Rurik', 'Sable', 'Thane', 'Ulla', 'Varek', 'Wynn', 'Yara', 'Zephyr'];
-const CHAT_LINES = ['Welcome to the party!', 'Nice to see you!', 'Good luck on your quests!', 'Thanks!',
-  'Let us take on a raid soon.', 'Great work today!', 'May your heart be your guiding key.',
-  'I am grinding Lux this week.', 'Anyone up for Union Cross?', 'See you later!'];
 const SURFACES = ['support', 'ranking', 'profile', 'party', 'chat', 'raid', 'relief', 'cross'];
 
 function on(surface, env = process.env) {
@@ -148,5 +145,5 @@ const QUESTS = 4; // the story quests that go with a level, as in two saves of a
 /** the story quest a companion is at, `last` at most: it follows from their level, and some care more for the story than others */
 const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux, need) * QUESTS * (0.75 + 0.5 * chance(bot.seed, 1)))); // day 1 is long past
 
-module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, CHAT_LINES, SURFACES, PARTIES,
-  on, isBot, roster, build, element, raidUser, partyLux, advance, questAt, daily };
+module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, SURFACES, PARTIES,
+  on, isBot, roster, build, element, raidUser, partyLux, partyPlace, advance, questAt, daily };

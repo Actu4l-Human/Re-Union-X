@@ -35,7 +35,7 @@ function shown() {
 }
 const DEFAULTS = { cross: [[0, 1, 2, 3, 4, 5], 1], power: [[25, 50, 75, 100], 50], help: [[1, 5, 10, 20, 0], 5],
   raid: [[0, 1, 2, 3], 3], support: [[0, 1, 2, 3, 4, 5], 5],
-  relief: [[0, 1], 1], party: [[0, 1], 1], ranking: [[0, 1], 1], pace: [[0, 50, 100, 200, 400], 100] };
+  relief: [[0, 1], 1], party: [[0, 1], 1], chat: [[0, 1], 1], ranking: [[0, 1], 1], pace: [[0, 50, 100, 200, 400], 100] };
 const reset = () => { delete t.player.serverOptions; delete t.player.party; };
 
 run('page_shows_every_option_with_its_default', () => {
@@ -272,9 +272,11 @@ run('rankings_and_parties_can_be_switched_off', () => {
   assert.deepStrictEqual([rows(), parties()], [1, 0]);
   t.player.party = { name: 'Mine', members: [1], createDate: 1 };
   assert.strictEqual(request('/party/member/list').partyUserList.length, 1);
-  assert.strictEqual(t.botReply(0), null, 'members who are switched off do not answer');
+  assert.strictEqual(t.botReply('Hi', 0), null, 'members who are switched off do not answer');
   choose('party', 1);
-  assert.strictEqual(t.botReply(0).userId, 200001);
+  assert.strictEqual(t.botReply('Hi', 0).userId, 200001);
+  choose('chat', 0);
+  assert.strictEqual(t.botReply('Hi', 0), null);
   reset();
 });
 

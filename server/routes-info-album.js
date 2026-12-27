@@ -1199,8 +1199,10 @@ const RAW_NOTICES = [
       'This rule is temporary and will be reviewed when the game balance is studied again.'] },
   // chat del party di un solo giocatore (I-210, routes-chat.js, stamp-table.js)
   { date: '10/25', tag: 'INFORMATION', title: 'Party Chat',
-    body: ['The **Chat** button at the top of the home screen opens your party chat again, as in the original game. You need to be in a party: create one from the Party menu.',
-      'Your party has only you as a member, so the chat shows only your own messages and stickers (up to 40 characters per message, the last 1000 messages are kept). It works like a notepad for now.',
+    body: ['The **Chat** button at the top of the home screen opens your party chat again, as in the original game. You need to be in a party: join or create one from the Party menu.',
+      'The other members are **generated companions** {not original}, and they **answer** you. Ask them about Lux, the Story, raids, Union Cross or how your party is doing, or send a sticker. Write a name to choose who answers.',
+      'They also **write on their own** when there is news: somebody passed you in Lux, your party\'s place last week, or a raid or a Union Cross quest you played together. A **red mark** on the Chat button shows that there is something new.',
+      'A message has up to 40 characters, and the last 1000 are kept. Under **Other › Notices › Options** you can switch the companions\' messages off; the chat is then a notepad of your own.',
       'Stickers: 7 of the original stickers are available. The others had Japanese text drawn in them and are not shown ({rebuilt} list).'] },
   // Proud Mode (I-200, make-proud.js, docs/notes/mappe_storia.md#proud-mode): released by Story date (I-354, user 01-12,
   // proud_releases.json), AP 0 (valore finale), jewel e keyblade della wiki, condizioni coi codici del client
