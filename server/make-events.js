@@ -496,6 +496,13 @@ const objText = (s, o = {}) => {
   const t = s.replace(/\s*<br\s*\/?>\s*/gi, ' ');
   return o.code === 14 && o.idType === 6 && o.id && t === `Trigger the skill ${o.id}` ? 'Trigger the skill %s' : t;
 };
+// I-520: khuxwiki has one page «High Score Event» for many runs (the objectives and prizes of a 2019 run: «Defeat 4 or more enemies»
+// shown on a quest that asks for 25). A quest where the number in a page text contradicts the number served takes the original texts and
+// prizes the record keeps beside them (donorText, donorReward) for all its objectives; other wording differences stay with the page
+const contradicts = (o) => { const n = /\d[\d,]*/.exec(o.donorText ? o.text || '' : ''); return !!n && Number(n[0].replace(/,/g, '')) !== o.num; };
+const ownObjectives = (records) => records.map((r) => (!(r.quests || []).some((q) => (q.objectives || []).some(contradicts)) ? r : { ...r,
+  quests: r.quests.map((q) => (!(q.objectives || []).some(contradicts) ? q : { ...q,
+    objectives: q.objectives.map((o) => ({ ...o, text: o.donorText || o.text, reward: o.donorReward || o.reward })) })) }));
 // Objectives of the record, in the submission field layout of the stage table. A medal reward with an assigned skill (I-348:
 // the donor row 78520 «Skills for Beginners» pays Scrooge medals with Attack Boost II LV 15 ...: reward {skillId, skillLv,
 // skillType}) writes it in submissionSkill* as the original row; server.js objectiveReward gives the medal that skill
@@ -1359,7 +1366,7 @@ function applyDateFixes(records, fixes = {}) {
 }
 
 function buildEvents(records0, config, master, ids, anchors = {}, maps = null, boardSets = null, opts = {}) {
-  const records = applyDatesOf(applyDateFixes(records0, config.dateFixes));
+  const records = ownObjectives(applyDatesOf(applyDateFixes(records0, config.dateFixes)));
   const dramas = opts.dramas ? new Set(opts.dramas) : null;
   const wwDramas = opts.wwDramas ? new Set(opts.wwDramas) : null;
   const bgmOver = (opts.bgm && opts.bgm.quests) || {};
