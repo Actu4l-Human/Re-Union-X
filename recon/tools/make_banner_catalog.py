@@ -1289,7 +1289,7 @@ def build_catalog(inputs):
             only = 'INCOMPLETE'
         else:
             only = None
-        img, img_from = image_of(r0, incl)
+        img, img_from = image_of(dict(r0, image_file=r0['image_file'] or notes_img.get(r0['row_id'], '')), incl)  # I-513: its art too
         out.append({
             'rowId': rid, 'drawMedalTypeId': 10000 + int(rid[1:]), 'name': r['name'], 'type': typ, 'flags': flags,
             'start': r['start_pt'], 'end': end, 'endSource': end_src, 'datesSource': dates_src,

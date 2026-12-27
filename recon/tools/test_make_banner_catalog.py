@@ -358,6 +358,8 @@ if os.path.exists(WIKI) and os.path.exists(TSV):
     check(tdv == ['B0255', 'B0277', 'B0287', 'B0305', 'B0313'] and all(next(x for x in bs if x['rowId'] == r)['dayLimit'] == 3 for r in tdv), f'Top-Drawer variants {tdv}')
     b623 = next(b for b in bs if b['rowId'] == 'B0623')
     check(b623['prices'] == [1200] and b623['lotCount'] == 5 and b623['dayLimit'] == 3 and b623['catalogOnly'] is None, f"B0623 Beginner's Draw {b623['prices']} {b623['lotCount']}")
+    # I-513: the original art (Supernova x2, 7★ x3, Dual Meow Wow x2) gives the picture and the Medal mix
+    check(b623['image'] == "Shop_-_Beginner's_Deal_banner_KHUX.png" and b623['rarityMix'] == [[7, 5]] and b623['bonus'], f"B0623 art {b623['image']} {b623['rarityMix']}")
     for rid in ('B0742', 'B0765'):
         bg = next(b for b in bs if b['rowId'] == rid)['guarantee']
         check(bg['every'] == 3 and len(bg['list']) >= 15, f'{rid} garanzia every {bg}')
