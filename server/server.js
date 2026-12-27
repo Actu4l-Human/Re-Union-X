@@ -1603,6 +1603,7 @@ function respondAvatarUpdate(res, body) {
     if (Number(u.defaultFlag) === 1 || no === (player.avatarCoordinate || AVATAR_COORDINATE)) {
       player.avatar = { ...(player.avatar || {}), ...parts };
       if (Number(u.defaultFlag) === 1) player.avatarCoordinate = no;
+      player.gender = player.avatar.gender ?? player.gender;   // userData.user.gender follows the worn outfit (I-504)
     }
     console.log(`  [avatar] abito ${no}${Number(u.defaultFlag) === 1 ? ' (indossato)' : ''}: corpo ${parts.bodyPartsId}, accessori ${JSON.stringify(parts.accessoriesPartsIds)}`);
   }
