@@ -321,6 +321,12 @@ if os.path.exists(WIKI) and os.path.exists(TSV):
     TIER_BANNERS = 185  # 27-11: -1 B0266, -1 B0339 (excluded duplicate of B0340); 24-11: +5 Top-Drawer «three times per day» variants of B0242 (Tier 6+ slot), drawable now; + B0267 (D3); audit delle garanzie, appendice A (178) + 5 frasi SAB del 2016 - 3 a lista dal notice (2c/G4) + B0204 (2c/G9)
     cat = m.build_catalog(m.default_inputs())
     bs = cat['banners']
+    # I-498: the guaranteed 7★ of these Deals comes with its Special Attack Bonus at the maximum (their notices), the others do not
+    MAX7 = {'B0319', 'B0348', 'B0369', 'B0373', 'B0375', 'B0377', 'B0379', 'B0380', 'B0381', 'B0382', 'B0384', 'B0386', 'B0387',
+            'B0388', 'B0402', 'B0403', 'B0306', 'B0307', 'B0308', 'B0374'}
+    got7 = {b['rowId'] for b in bs if '2018-05-25' <= b['start'] < '2018-12-31'
+            and any(p['guilt'] == 'max' and p['on'].get('slots') == [0] for p in b['enhance']['preset'])}
+    check(got7 - {'B0310'} == MAX7, f'I-498: 7★ at the maximum: {sorted(got7 ^ MAX7)}')
     check(len(bs) == 789, f'banner {len(bs)}')  # 2c: B0507 doppione di B0500 e B0125 di B0126, B0155 di B0153, B0339 di B0340, B0266 di B0267 (campo exclude); B0009 campagna di avatar board (user 23-11); 24-11: 13 notice rows of complete banners (exclude)
     check(not any(b['rowId'] == 'B0009' for b in bs), 'B0009 Zootopia: avatar boards a 3000 Jewel, non un banner (exclude)')
     from collections import Counter
