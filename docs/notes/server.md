@@ -760,6 +760,14 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   ask for, in the order they were chosen (`POST /web/options/<list>/<index>/<0|1>`, `player.serverOptions.<list>`). `closestBots` puts them
   first, then the player's party, then the companions of the day. `KHUX_BOTS` still wins: a surface the server was started without is not
   shown. To add an option or a list, add a row to `SECTIONS` and read it in `server.js`, with `botCount(id)` or `chosenCompanions(id)`.
+- **The unfinished scene of Dark Road** (`dark-scene.js`, official issue #11): the client keeps some state in its own preferences
+  (`Cocos2dxPrefsFile.xml`), which all saves of a phone share. `dark_boss_movie_id` is the openId of the Quest it started. It is written
+  at the start of a Quest and set to 0 after its last scene, and the next Dark Road login plays what is left. So a save at Quest 8 got the
+  scene another save had left after Quest 75. The server cannot read or write that file. But at the login the client itself sets the value
+  to 0 when `GET /dark/user` has a `darkStageResumption.bossStageId` other than 0. It then sends `POST /dark/stage/boss/retire` and opens
+  Dark Road as usual. `dark.scene`, beside the file of `KHUX_RESOURCE_STATE`, names the save that started the last Quest, and every other
+  save gets that answer. Tried on the emulator on 26 December 2026: another save opens on its home, and the save itself still gets its
+  scene. If the other save is opened first, the scene is gone for both; its Quest was already won, so nothing else is lost.
 - **The companions' own progress** (`bots.js` `advance`, kept in `player.bots`): each has a Lux of their own. They start around the player
   (6 to 0.15 times the player's Lux, 12 of the 24 above), and every day of the game (08:00 UTC) they gain part of a level. Levels are the
   measure because their cost in Lux grows with them: 2 to 4% of what you have, up to level 1,000. A day's gain = `pace` x habit (0.5 to

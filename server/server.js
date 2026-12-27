@@ -44,6 +44,7 @@ const infoAlbum = require('./routes-info-album');
 const routesRaid = require('./routes-raid'); // raid routes (docs/notes/raid.md)
 const routesEvents = require('./routes-events'); // event quest routes (docs/notes/events.md)
 const darkSave = require('./dark-save'); // Save User Data: Dark Road responses (I-018)
+const { keepScene } = require('./dark-scene'); // the unfinished scene of a Dark Road quest stays with its save
 const darkRes = require('./dark-resource'); // Dark Road data download: resources and masters (I-327)
 const buffCap = require('./buff-cap'); // buff / debuff cap by Story (misc 312)
 const routesHsc = require('./routes-hsc'); // High Score Challenges (Events Part 8 Task 5)
@@ -7162,7 +7163,10 @@ function handler(scheme) {
       if (dp === '/dark/system/information/list') return send(res, 200, { ret: ret(), ...infoAlbum.informationPopup(SESSION_BASE) });
       const dark = darkSave.darkResponse(req.method, req.url, { ret, serverTime, userName: player.name,
         dark: (player.dark = player.dark || {}), body: entry.bodyDecoded, save: savePlayer });
-      if (dark) return send(res, 200, dark);
+      if (dark) {
+        keepScene(dp, dark, SAVE_FILE);
+        return send(res, 200, dark);
+      }
       if (kind === 'status') return respondStatus(res);
       if (kind === 'login') return respondLogin(res);
       if (kind === 'coppa') return respondCoppa(res);
