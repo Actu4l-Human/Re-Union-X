@@ -675,6 +675,8 @@ const RULES_NOTICE = { date: '11/13', tag: 'READ FIRST', title: 'Differences fro
     'Where the original showed other players, you meet **generated companions** {not original}: shared Medals before a quest, parties and their chat, rankings, raids and Union Cross. This server makes them up; they are not real players.',
     'They **progress on their own**: every day (08:00 UTC) each of them gains Lux at a pace of their own and gets further in the Story, whether you play or not. In the Lux rankings you can pass them, and they can pass you.',
     'The **Party** tab of the Rankings compares the Lux each party has gained since **Monday**. The companions form **three parties**, and yours is one of them once you have a party.',
+    'When a week is over, **Last week** at the top of the Notices shows how much Lux each of the five **Unions** gained, and who the ten best players were.',
+    'Those ten also march in a **parade** at your first login of the new week {not original}. It is the parade of PVP: the original one of the Unions is not in our data.',
     'They also compete with you in the **High Score Challenge** and in the **Coliseum**. Your rewards there do not depend on them.',
     'Under **Other › Notices › Options** you choose how many you meet, how fast they progress, and who joins your rooms, helps in raids and lends you a Medal.',
     '## 📅 Your Story is your calendar',
@@ -1095,7 +1097,7 @@ const RAW_NOTICES = [
       'The week’s **ranking prizes** are paid by your **wins** {not original}: your wins give your rank among 100,000 virtual players, on a curve where **33 wins out of 35 battles** reach the end of the week’s top bracket. The prize of that bracket arrives in your **Presents** at the week change, or the first time you play after it, even after weeks away. No prize without a battle in that week.',
       'There is **one class**: the original never used its Rank S-G classes. The rank shown on the panel, on the cards and after a battle is the same virtual rank that picks your prize.',
       'The **ranking results** popup of a finished week appears when you open **PvP → Rankings** {not original}: shown on the home screen it would close the game in this version.',
-      'The **Rankings** list generated players of the week (Top 10, one at each prize border, and the players just above and below you). The **Congratulations!** parade of the week’s top 10 plays once, at your first login of a new week.',
+      'The **Rankings** list generated players of the week (Top 10, one at each prize border, and the players just above and below you). The **Congratulations!** parade of the week’s top 10 plays once, at your first login of a new week. The same parade also shows the ten players who gained the most Lux last week {not original}; after a week with PvP battles it plays at the login after that.',
       'The ticket prizes are paid in the currency of their week, as the original notices give them: Platinum Tickets until October 2020, then Draw Tickets, and Spooky Cookies, Holiday Draw Tickets or Moogle Points in the weeks that gave them.',
       '## Missions',
       'The PvP **Daily** and **Limited** missions follow the date of your PvP week, as the original notices give them: 15 / 30 battles a week for Silver Tickets (from September 2018), for a Blue Fairy [SA Bonus LV 8] and a Platinum Ticket (from March 2019), none after October 13, 2020, when the original removed them; the Daily mission became 1 battle for 100 Jewels from October 12, 2020.',
@@ -1478,6 +1480,7 @@ const byDate = (list) => list.map((n, i) => [n, i])
 
 // opts.web: static copy for the project site (docs/notices/, export-notices.js): opts.notices instead of the live list,
 // no timing beacon, a «Notices» frame like the in-game popup, centered, and #nN in the address opens notice N
+// opts.lastWeek: the row of last week's results (weekly-results.js), when there are any
 function noticesPage(realMs = Date.now(), opts = {}) {
   const notices = byDate(opts.notices || [appUpdateNotice(), updateNotice(realMs), ...NOTICES].filter(Boolean));
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1516,11 +1519,12 @@ function noticesPage(realMs = Date.now(), opts = {}) {
     }
     return out + flushBrief() + close();
   };
-  // below the pinned notices, the way into the options of this server (options.js) and the save editor (save-editor.js); the project
-  // site has no server and no save
+  // below the pinned notices, the way to last week's results, the options of this server (options.js) and the save editor (save-editor.js);
+  // the project site has no server and no save
   const firstPlain = notices.findIndex((x) => !x.pinned);
   const pageRow = (href, sign, color, tag, text) => `<a class="row" href="${href}"><span class="d">${sign}</span><span class="t" style="background:${color}">${tag}</span><span class="x">${text}</span><span class="a"></span></a>`;
-  const pageRows = opts.web ? '' : pageRow('/web/options', '&#9881;', '#2e9e3e', 'OPTIONS', 'Choose your companions and how they help')
+  const pageRows = opts.web ? '' : (opts.lastWeek ? pageRow('/web/results', '&#9819;', '#b8791c', 'LAST WEEK', esc(opts.lastWeek)) : '')
+    + pageRow('/web/options', '&#9881;', '#2e9e3e', 'OPTIONS', 'Choose your companions and how they help')
     + pageRow('/web/save', '&#9998;', '#8a4fbf', 'SAVE EDITOR', 'Change your level, Medals, items, story and more');
   const rows = notices.map((n, i) => `${i === firstPlain ? pageRows : ''}<a class="row${n.pinned === 1 ? ' pin' : n.pinned ? ' sub' : ''}" href="#n${i}" onclick="show(${i});return false">`
     + (n.pinned === 1 ? `<span class="d">&#9733;</span><span class="x"><span class="cap">${esc(n.tag)}</span>${esc(n.title)}</span>`

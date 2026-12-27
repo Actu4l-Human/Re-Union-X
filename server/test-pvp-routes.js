@@ -37,7 +37,7 @@ function playWeek(r, results) {
   }
 }
 function deckServer({ kbs = [[5, 3000], [7, 8000]], storyDate = '2019-01-01', pet = () => 0, medalsThrow = false, vip = false, petProfile = null,
-  presentThrows = false, oppCtx = undefined, brackets = [], now = () => NOW, fakeWeek = () => ({ start: 'W-START', end: 'W-END' }) } = {}) {
+  presentThrows = false, oppCtx = undefined, brackets = [], now = () => NOW, fakeWeek = () => ({ start: 'W-START', end: 'W-END' }), luxParade } = {}) {
   const player = {};
   const rows = [{ ...row(2018070, '2018-07-03', [3000, 8000]), scoreStartReward: 1, scoreEndReward: 2 }];
   const scoreRows = [{ scoreRewardId: 1, score: 30, validReward: 1, type: [3, 0], id: [90206, 0], num: [2, 0], skillId: [0, 0], skillLv: [0, 0] },
@@ -65,7 +65,7 @@ function deckServer({ kbs = [[5, 3000], [7, 8000]], storyDate = '2019-01-01', pe
     ownedKeyblades: () => kbs.map(([userKeybladeId, keybladeId]) => ({ userKeybladeId, keybladeId })),
     deckMedals: () => { if (medalsThrow) throw new Error('boom'); return [[11, 500], [12, 400], [13, 700], [14, 800], [15, 900]].map(([userMedalId, attack]) => ({ userMedalId, attack })); },
     normalDeck: (kb) => ({ 5: [11, 12, 0], 7: [13, 0, 0] }[kb] || [0, 0, 0]), slots: () => 3, petBaseSlot: pet,
-    playerSnapshot: snapshot, vipActive: () => vip,
+    playerSnapshot: snapshot, vipActive: () => vip, luxParade,
     // Part 4: the generator context (undefined = no dep, the mirror as in Part 3)
     ...(oppCtx ? { pvpOpponentCtx: (row, power) => { calls.ctx = [row.pvpId, power]; calls.ctxBuilds = (calls.ctxBuilds || 0) + 1; return oppCtx(row, power); } } : {}),
     // the /stage/clear body in its key order (userPvpRanking / status / getLux sit mid-body)
@@ -580,6 +580,15 @@ const tests = {
     t.ms = NOW + 7 * DAY;
     const names = b.r.respond('/ranking/pvpParade', 'GET', null).body.pvpParade.rankingPvpTopRanker.map((x) => x.userData.user.userName);
     assert.strictEqual(new Set(names).size, 10, names.join(','));
+  },
+  the_pvp_parade_goes_before_the_one_by_lux() {
+    const t = { ms: NOW }, best = [{ rank: 1, point: 9 }];
+    const { r } = deckServer({ brackets: WEEK_BRACKETS, oppCtx: stubCtx(), now: () => t.ms, luxParade: () => best });
+    playWeek(r, [1]);
+    const parade = () => r.respond('/ranking/pvpParade', 'GET', null).body.pvpParade.rankingPvpTopRanker;
+    t.ms = NOW + 7 * DAY;
+    assert.strictEqual(parade().length, 10);
+    assert.deepStrictEqual(parade(), best, 'at the next login');
   },
   parade_needs_a_finished_week() {
     const t = { ms: NOW };

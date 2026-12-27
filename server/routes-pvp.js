@@ -464,7 +464,12 @@ function routesPvp(deps) {
     if (p === '/pvp/clear') return clear(body);
     // a failure never breaks the scene: empty lists (logged)
     if (p === '/ranking/pvpParade') {
-      try { return ok({ pvpParade: paradeAnswer() }); } catch (e) { console.log(`[pvp] parade: ${e.message}`); return ok({ pvpParade: { pvpClass: 1, rankingPvpTopRanker: [] } }); }
+      try {
+        const pvpParade = paradeAnswer();
+        // the scene is free: last week's best by Lux march in it (luxParade of server.js)
+        if (!pvpParade.rankingPvpTopRanker.length && deps.luxParade) pvpParade.rankingPvpTopRanker = deps.luxParade();
+        return ok({ pvpParade });
+      } catch (e) { console.log(`[pvp] parade: ${e.message}`); return ok({ pvpParade: { pvpClass: 1, rankingPvpTopRanker: [] } }); }
     }
     if (RANKING_KEYS[p]) {
       try { return ok({ [RANKING_KEYS[p]]: rankingAnswer(p) }); } catch (e) {

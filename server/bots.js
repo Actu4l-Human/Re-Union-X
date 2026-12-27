@@ -11,6 +11,7 @@ const COMMENT = 'Generated companion';
 // Invented names distinct from the PvP opponents.
 const NAMES = ['Ansel', 'Brisa', 'Cadoc', 'Delphi', 'Eamon', 'Faye', 'Garrick', 'Hollis', 'Isolde', 'Jarek', 'Kestrel', 'Linnea',
   'Marek', 'Nyra', 'Osric', 'Petra', 'Rurik', 'Sable', 'Thane', 'Ulla', 'Varek', 'Wynn', 'Yara', 'Zephyr'];
+const UNIONS = ['Ursus', 'Anguis', 'Unicornis', 'Vulpes', 'Leopardus']; // unionId 1-5
 const SURFACES = ['support', 'ranking', 'profile', 'party', 'chat', 'raid', 'relief', 'cross'];
 
 function on(surface, env = process.env) {
@@ -32,8 +33,9 @@ function roster(seed) {
     [names[j], names[k]] = [names[k], names[j]];
   }
   return names.map((name, j) => {
-    const index = j + 1;
+    const index = j + 1, all = UNIONS.length, turn = j % (2 * all);
     return { index, userId: BOT_BASE + index, name, seed: ((base >>> 0) * 131 + index * 7919) >>> 0,
+      unionId: 1 + ((base >>> 0) + (turn < all ? turn : 2 * all - 1 - turn)) % all, // through the Unions and back: each gets strong and weak ones
       luxFactor: Math.round(600 * Math.pow(0.025, j / (ROSTER_SIZE - 1))) / 100 }; // what they start with, times the player's Lux
   });
 }
@@ -67,7 +69,7 @@ function build(bot, ctx, ownAvatar) {
   const userAvatar = [1, 2].some((g) => ctx.parts?.[g]?.[2]?.length)
     ? { ...ownAvatar, ...pickLook(mulberry32(bot.seed * 13 + 5), ctx.parts) } : ownAvatar;
   return { index: bot.index, userId: bot.userId, name: bot.name, seed: bot.seed, lux: bot.lux, weekLux: bot.weekLux, level: bot.level, quest: bot.quest,
-    unionId: 1 + Math.floor(rng() * 5), keybladeId: rows[0].keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade: keyblade([]),
+    unionId: bot.unionId, keybladeId: rows[0].keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade: keyblade([]),
     deck: { userMedals, userKeyblade: keyblade(userMedals) } }; // «View Equipment» of the High Score and the Coliseum board
 }
 
@@ -107,17 +109,20 @@ const chance = (seed, n) => mulberry32((seed + n * 2654435761) >>> 0)(); // 0 to
 
 /** Lets the days of the game up to `today` pass for the companions of `state` (player.bots): seed, day (the last one counted), lux (of each, in
  *  the order of the roster), week and from (their Lux when that week began), place and partyPlace (of the player and of the player's party
- *  when the last week ended, none in their first week). player(): lux, need, pace (the levels gained on an average day), party (which of
- *  PARTIES the player is in) and gained(week), the player's Lux of a week. Returns false when `today` is counted already */
+ *  when the last week ended, none in their first week) and last, the Lux gained in that week: { week, lux (of each), own (the player's), union
+ *  (the player's unionId) }. player(): lux, need, pace (the levels gained on an average day), party (which of PARTIES the player is in), union
+ *  and gained(week), the player's Lux of a week. Returns false when `today` is counted already */
 function advance(state, today, player) {
   if (today <= state.day && today > state.day - WEEK) return false; // a clock further back than that had been wrong before: start from there
-  const { lux, need, pace, party, gained } = player(), list = roster(state.seed), mine = levelAt(lux, need);
+  const { lux, need, pace, party, union, gained } = player(), list = roster(state.seed), mine = levelAt(lux, need);
   const open = (day) => {
     const week = Math.floor(day / WEEK);
     if (state.week === week) return;
     if (state.from) {
+      const own = gained(state.week);
       state.place = 1 + state.lux.filter((theirs) => theirs > lux).length;
-      state.partyPlace = party ? partyPlace(state, party, gained(state.week)) : 0;
+      state.partyPlace = party ? partyPlace(state, party, own) : 0;
+      state.last = { week: state.week, lux: state.lux.map((has, k) => has - state.from[k]), own, union };
     }
     Object.assign(state, { week, from: state.lux });
   };
@@ -149,5 +154,5 @@ const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux,
 /** the level that usually goes with a story quest */
 const levelOf = (quest) => quest / QUESTS;
 
-module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, SURFACES, PARTIES,
+module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, UNIONS, SURFACES, PARTIES,
   on, isBot, roster, build, element, raidUser, partyLux, partyPlace, advance, questAt, levelOf, daily };

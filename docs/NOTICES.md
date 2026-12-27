@@ -74,6 +74,10 @@ They **progress on their own**: every day (08:00 UTC) each of them gains Lux at 
 
 The **Party** tab of the Rankings compares the Lux each party has gained since **Monday**. The companions form **three parties**, and yours is one of them once you have a party.
 
+When a week is over, **Last week** at the top of the Notices shows how much Lux each of the five **Unions** gained, and who the ten best players were.
+
+Those ten also march in a **parade** at your first login of the new week (not original). It is the parade of PVP: the original one of the Unions is not in our data.
+
 They also compete with you in the **High Score Challenge** and in the **Coliseum**. Your rewards there do not depend on them.
 
 Under **Other › Notices › Options** you choose how many you meet, how fast they progress, and who joins your rooms, helps in raids and lends you a Medal.
@@ -464,7 +468,7 @@ There is **one class**: the original never used its Rank S-G classes. The rank s
 
 The **ranking results** popup of a finished week appears when you open **PvP → Rankings** (not original): shown on the home screen it would close the game in this version.
 
-The **Rankings** list generated players of the week (Top 10, one at each prize border, and the players just above and below you). The **Congratulations!** parade of the week’s top 10 plays once, at your first login of a new week.
+The **Rankings** list generated players of the week (Top 10, one at each prize border, and the players just above and below you). The **Congratulations!** parade of the week’s top 10 plays once, at your first login of a new week. The same parade also shows the ten players who gained the most Lux last week (not original); after a week with PvP battles it plays at the login after that.
 
 The ticket prizes are paid in the currency of their week, as the original notices give them: Platinum Tickets until October 2020, then Draw Tickets, and Spooky Cookies, Holiday Draw Tickets or Moogle Points in the weeks that gave them.
 

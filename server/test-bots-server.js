@@ -287,6 +287,89 @@ run('the_party_tab_shows_the_place_of_last_week', () => {
     }
   } finally { Date.now = real; delete t.player.serverOptions; delete t.player.party; delete t.player.weeklyLux; }
 });
+/** a page of the web window: its HTML, or the code of an error */
+const web = (url) => {
+  const req = Object.assign(new (require('events'))(), { url, method: 'GET', headers: {} });
+  let code, body;
+  t.handler('http')(req, { writeHead(c) { code = c; }, end(buf) { body = String(buf); } });
+  req.emit('end');
+  return code === 200 ? body : code;
+};
+/** the Sunday, October 11, 2026, of a player of Anguis whose companions came on Monday. fn gets the function that sets the clock to a day of
+ *  October, and one that says what the player has gained that week */
+const onSunday = (fn) => () => {
+  const real = Date.now, at = (day) => { Date.now = () => Date.UTC(2026, 9, day, 9); }, had = t.player.unionId;
+  try {
+    at(5);
+    Object.assign(t.player, { lux: 1000000, bots: { seed: 42 }, unionId: 2 });
+    t.botProfiles();
+    at(11);
+    const period = t.weekIndex(Date.now());
+    fn(at, (lux) => { t.player.weeklyLux = { period, lux }; });
+  } finally { Date.now = real; t.player.unionId = had; for (const k of ['weeklyLux', 'serverOptions', 'party']) delete t.player[k]; }
+};
+const parade = () => http('/ranking/pvpParade').pvpParade.rankingPvpTopRanker;
+run('last_weeks_top_ten_march_once', onSunday((at, gained) => {
+  assert.deepStrictEqual(parade(), [], 'not before the week is over');
+  gained(0);
+  at(12);
+  const ten = parade();
+  assert.deepStrictEqual(ten.map((x) => x.rank), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepStrictEqual(ten.map((x) => x.point), ten.map((x) => x.point).sort((a, b) => b - a));
+  for (const x of ten) { // what the game reads of a PvP ranker (test-pvp-routes.js)
+    assert.deepStrictEqual(Object.keys(x), ['userData', 'userKeyblade', 'userAvatar', 'rank', 'point']);
+    assert.ok(t.botById(x.userData.user.userId) && x.userKeyblade.userKeybladeId && x.userAvatar.accessoriesPartsIds.length <= 5);
+  }
+  const page = web('/web/results');
+  assert.ok(ten.every((x) => page.includes(`>${x.userData.user.userName}<`)), 'the same ten as on the page');
+  assert.deepStrictEqual(parade(), [], 'once');
+  at(18);
+  assert.deepStrictEqual(parade(), [], 'the same week');
+  at(19);
+  assert.strictEqual(parade().length, 10, 'the next Monday');
+}));
+run('you_march_with_them', onSunday((at, gained) => {
+  gained(9000000000000);
+  at(12);
+  const [first] = parade();
+  assert.deepStrictEqual([first.userData.user.userId, first.userData.user.userName, first.rank], [1, t.player.name, 1]);
+  assert.strictEqual(first.point, 4294967295, 'the game takes 32 bits');
+  assert.deepStrictEqual(first.userAvatar, t.partyDeps().userAvatarData());
+  assert.ok(first.userKeyblade.userKeybladeId);
+}));
+run('no_results_without_companions_on_the_boards', onSunday((at) => {
+  at(12);
+  t.player.serverOptions = { ranking: 0 };
+  assert.deepStrictEqual([parade(), web('/web/results')], [[], 404]);
+  assert.ok(!web('/web/notices').includes('/web/results'));
+}));
+run('nothing_to_show_after_a_long_break', onSunday((at) => {
+  at(11 + 21); // back on a Sunday: the last week they played is not last week
+  assert.deepStrictEqual([parade(), web('/web/results')], [[], 404]);
+}));
+run('nothing_to_show_to_a_player_who_had_no_union_yet', onSunday((at) => {
+  t.player.unionId = 0; // still in the tutorial
+  at(12);
+  assert.ok(!web('/web/notices').includes('/web/results'));
+  t.player.unionId = 3;
+  assert.deepStrictEqual([parade(), web('/web/results')], [[], 404]);
+  delete t.player.bots;
+  web('/web/notices');
+  assert.strictEqual(t.player.bots, undefined, 'the list of notices does not bring the companions');
+}));
+run('last_week_in_notices', onSunday((at, gained) => {
+  assert.strictEqual(web('/web/results'), 404, 'nothing to show in the first week');
+  assert.ok(!web('/web/notices').includes('/web/results'));
+  gained(9000000000000);
+  at(12);
+  assert.match(web('/web/notices'), /href="\/web\/results"[^\n]*?Your Union won! You were 1st of 25\./);
+  t.player.unionId = 5; // moved after the login
+  const page = web('/web/results');
+  assert.match(page, /1<\/b>[^\n]*?Anguis[^\n]*?your Union[^\n]*?Leopardus/, 'the Union of last week');
+  assert.ok(page.includes('9,000,000,000,000'));
+  at(18);
+  assert.strictEqual(web('/web/results'), page, 'all week');
+}));
 // the party chat as the game sees it: [who, text] of every message
 const written = () => http('/chatsvc/chat/message/1?count=1000&startIndex=0').entry.map((m) => [Number(m.nickName), m.messageData]);
 const unread = () => http('/chatsvc/user?getChatEntry=1&getBlockEntry=1').chatEntry[0].chatUnreadCount;

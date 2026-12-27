@@ -304,4 +304,4 @@ function detailPage(rows, id, det, ctx = {}) {
     + `<p class="n">The Coliseum Catalog is an addition of this server: in the original game a season was played only in its own month.</p>${back}<script>${keepJs(BASE, 'season', WHERE)}</script></body></html>`;
 }
 
-module.exports = { catalogPage, catalogFacts, detailPage, statusOf, progressOf, PILLS };
+module.exports = { catalogPage, catalogFacts, detailPage, statusOf, progressOf, PILLS, ord };

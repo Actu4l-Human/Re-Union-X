@@ -726,6 +726,25 @@ Routes in `server/routes-pvp.js` (rules `pvp-rules.js`, opponents `pvp-opponents
 - Assets the battle and result scenes load by path (none in the WW resources, imported from JP 4.3.1): see
   [pvp](pvp.md) «Part 3».
 
+<a id="lux-parade"></a>
+## The weekly parade of the Unions
+
+The client asks for `GET /ranking/parade` (141) at nearly every login. The full answer is `unionParade {rankingUnionResult [{unionId int, rank
+int, lux uint64}], rankingUnionTopRanker [{userData, userKeyblade, userAvatar, rank int, lux uint64}]}`. Our server sends a plain `ret`, which
+shows nothing. Client code and trials on the emulator, 26 December 2026:
+
+- After the notices or the login bonus, a `rankingUnionResult` that is not empty opens `SceneUnionRanking`. Only at its end does the client
+  open the parade (`SceneParade`), and only for exactly five rankers.
+- `SceneUnionRanking` plays `lwf/unionranking/unionRanking_<N>/unionRanking_<N>.lwf`, where N is the place of the player's Union. Our resources
+  do not seem to have it: the screen stays black for two seconds, and then the home screen opens without the parade. It was the same with the
+  player's Union in each of the five places. The code takes this way when the animation cannot be loaded.
+- To serve the original, find `unionRanking_1` to `_5`, `union1` to `union5` and `union_fix0` to `union_fix10`. Then check
+  `cocostudio/publish/Parade_Top.json` and `lwf/parade/parade_ranking`, which nobody has reached yet.
+
+**Instead, the ten who gained the most Lux march in the scene of the PvP parade** (`luxParade` of `server.js`), once a week. The scene shows
+names and places, not the points, and always the PvP badge. When a PvP week has ended as well, its own parade goes first and this one follows
+at the next login. `point` has 32 bits: a larger number is an error 199.
+
 <a id="party-ranking"></a>
 ## Party and rankings (home Rankings)
 
@@ -788,6 +807,10 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   crashes. So the served table always ends with row 2, for the week of the session. Tried on the emulator on 26 December 2026.
   `tools/android/update.js` makes the game load the tables again. A server that gets this code in another way needs a higher
   `KHUX_REVISION`, as after every change to a table: until then the game keeps a table without row 2.
+- **Last week's Lux** (`weekly-results.js`): when a week ends, `player.bots.last` keeps `{ week, lux (gained by each companion), own (by the
+  player), union }`. All of the next week the first row below the pinned Notices opens `GET /web/results`: the five Unions, the ten best and
+  the player. Each Union has five companions, one of them four, and strong and weak ones alike (`roster`). There is no row in the companions'
+  first week, after more than a week without the game, and with `ranking` off. The ten best also march, see [the parade](#lux-parade).
 - **The companions on the High Score and the Coliseum board** (`bot-standings.js`): the brackets of the original board tell which score
   belonged to which rank. So a companion first gets a place among the players of the time, and then the score of that place. The place
   comes from their level, compared with the usual one when the event ran (`gacha-data.js` `questOut`, four quests a level), with 20% of

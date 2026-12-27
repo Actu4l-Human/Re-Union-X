@@ -56,6 +56,7 @@ const pvpOpponents = require('./pvp-opponents'); // PvP opponent generator (Part
 const bots = require('./bots'); // companion bots (KHUX_BOTS=0 off)
 const partyChat = require('./party-chat'); // what they write in the party chat
 const { standing } = require('./bot-standings'); // what they reach in the High Score Challenge and the Coliseum
+const weeklyResults = require('./weekly-results'); // last week's Lux of everybody and of the Unions
 const options = require('./options'); // the player's options page: how many companions, who and how
 const { medalKind } = require('./detail-cards');
 const saveEditor = require('./save-editor');
@@ -266,6 +267,7 @@ function route(url) {
   if (p.startsWith('/web/avatar/')) return 'avatarweb'; // Avatar Board Catalog (Events Part 7 Task 5b)
   if (p === '/web/multi' || p.startsWith('/web/multi/')) return 'multiweb'; // Union Cross Catalog, its banners, Keep / Remove (I-056)
   if (p === '/web/options' || p.startsWith('/web/options/')) return 'optionsweb';
+  if (p === '/web/results') return 'resultsweb';
   if (p === '/web/save' || p.startsWith('/web/save/')) return 'saveweb';
   if (p === '/web/catalog' || p.startsWith('/web/catalog/')) return 'catalogweb'; // Game Catalog hub and its banner (user 26-11)
   if (p.startsWith('/web/coin/')) return 'coinweb'; // the game's coin icons of the catalogue coin chips (user 26-11)
@@ -2634,7 +2636,7 @@ const ownParty = () => (player.party ? player.party.host || 1 : 0); // which of 
 function botState(lux = player.lux || 0) {
   const state = (player.bots ||= { seed: (realNow() & 0x7fffffff) || 1 }), before = { ...state }, own = player.weeklyLux;
   if (bots.advance(state, clock.dayIndex(realNow()), () => ({ lux, need: luxLevels(), pace: options.valueOf(player.serverOptions, 'pace') / 100,
-    party: ownParty(), gained: (week) => (own?.period === week ? own.lux : 0) }))) {
+    party: ownParty(), union: player.unionId, gained: (week) => (own?.period === week ? own.lux : 0) }))) {
     partyNews(before, state);
     savePlayer();
   }
@@ -2674,6 +2676,36 @@ function botStandings({ key, date, scale }) {
   if (!botCount('ranking')) return [];
   const at = standing({ key, ...scale, usual: bots.levelOf(gachaData.questOut(gachaCatalog(), date)), start: beganAt(key) }, realNow());
   return botProfiles().map((who) => ({ who, ...at(who) })).filter(({ score }) => score);
+}
+
+/** last week's Lux (weekly-results.js); null in the companions' first week, without them on the boards, and for a player who had no Union yet.
+ *  Notices asks at every login: the roster is enough for it, the profiles take long to build */
+function lastWeek() {
+  if (!player.bots || !botCount('ranking')) return null;
+  const { seed, week, last } = botState();
+  return last?.union && last.week === week - 1 ? weeklyResults.results(last, bots.roster(seed)) : null;
+}
+/** the best ten of last week as the scene of the PvP parade takes them (routes-pvp.js), once a week; otherwise nobody */
+function luxParade() {
+  const week = lastWeek();
+  if (!week || player.bots.last.paraded) return [];
+  const now = serverTime();
+  const ten = week.players.slice(0, weeklyResults.TOP).map(({ who, lux }, k) => {
+    const them = who && botById(who.userId);
+    return { userData: { user: who ? botUser(them, now) : userObject(now) }, userKeyblade: who ? them.deck.userKeyblade : userKeybladeData(favoriteKeyblade()),
+      userAvatar: who ? them.userAvatar : userAvatarData(), rank: k + 1, point: Math.min(lux, 0xffffffff) }; // the scene shows no points, but more than 32 bits is an error
+  });
+  player.bots.last.paraded = true;
+  savePlayer();
+  return ten;
+}
+// GET /web/results
+function respondResultsWeb(res) {
+  const week = lastWeek(), cardOf = (who) => outfitCard((who ? botById(who.userId)?.userAvatar : userAvatarData())?.bodyPartsId);
+  const page = week && weeklyResults.resultsPage(week, { name: player.name, partyPlace: player.bots.partyPlace, cardOf });
+  const b = Buffer.from(page ? withPhone(page) : 'not found', 'utf8');
+  res.writeHead(page ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': b.length });
+  res.end(b);
 }
 
 // how many bots a surface gets: none without its KHUX_BOTS switch, else the player's choice on the options page
@@ -6960,7 +6992,7 @@ function pvp() {
     // addPresent(type, id, num, comment, skillId, dots, skillLv): the PvP rows carry no dots
     addPresent: (type, id, num, text, skillId, skillLv) => addPresent(type, id, num, text, skillId, undefined, skillLv),
     missionCount: (counter, n) => missionCount(counter, n),
-    vipActive: () => vipActive(realNow()),
+    vipActive: () => vipActive(realNow()), luxParade,
     fakeWeek: (realMs) => {
       const w = clock.weekIndex(realMs), off = clock.twinOffset(realMs);
       return { start: clock.fakeString(clock.weekStartOf(w), off), end: clock.fakeString(clock.weekStartOf(w + 1) - 1000, off) };
@@ -7339,6 +7371,7 @@ function handler(scheme) {
       if (kind === 'avatarweb') return req.method === 'POST' ? respondAvatarPost(res, req.url) : respondAvatarWeb(res, req.url);
       if (kind === 'multiweb') return req.method === 'POST' ? respondMultiPost(res, req.url) : respondMultiWeb(res, req.url);
       if (kind === 'optionsweb') return respondOptionsWeb(res, req);
+      if (kind === 'resultsweb') return respondResultsWeb(res);
       if (kind === 'saveweb') return respondSaveEditor(res, req, entry.bodyJson);
       if (kind === 'catalogweb') return respondGameCatalogWeb(res, req.url);
       if (kind === 'coinweb') return respondCoinIcon(res, req.url);
@@ -7353,7 +7386,8 @@ function handler(scheme) {
       }
       if (kind === 'noticespage') {
         noticesServedAt = Date.now();
-        const buf = Buffer.from(withPhone(infoAlbum.noticesPage(realNow())), 'utf8');
+        const week = lastWeek();
+        const buf = Buffer.from(withPhone(infoAlbum.noticesPage(realNow(), { lastWeek: week && weeklyResults.summary(week) })), 'utf8');
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': buf.length });
         return res.end(buf);
       }

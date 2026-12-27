@@ -2,8 +2,7 @@
 'use strict';
 const { Refused, collection, number } = require('./save-editor');
 const { MONTHS } = require('./routes-colosseum');
-
-const UNIONS = ['Ursus', 'Anguis', 'Unicornis', 'Vulpes', 'Leopardus']; // unionId 1-5
+const { UNIONS } = require('./bots');
 const AP_LIMIT = 9999; // ours: a level up goes past the full bar, and the game has no other limit
 const NAME_BYTES = 32; // the client's userName (server.js userObject)
 // what a new girl wears; a new boy: BASE_AVATAR of server.js

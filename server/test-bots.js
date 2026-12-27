@@ -30,6 +30,20 @@ run('roster_stable', () => {
   assert(!bots.isBot(200000) && bots.isBot('200001') && bots.isBot(200024) && !bots.isBot(200025));
 });
 
+run('every_union_gets_its_share', () => {
+  const ahead = new Set();
+  for (let seed = 0; seed < 40; seed++) {
+    const list = bots.roster(seed), unions = bots.UNIONS.map((_, k) => list.filter((b) => b.unionId === k + 1));
+    assert.deepStrictEqual(unions.map((members) => members.length).sort(), [4, 5, 5, 5, 5]);
+    const lux = unions.map((members) => members.reduce((sum, b) => sum + b.luxFactor, 0));
+    assert(Math.max(...lux) < 1.5 * Math.min(...lux), `Lux to start with: ${lux}`);
+    ahead.add(list[0].unionId);
+  }
+  assert.strictEqual(ahead.size, 5, 'the strongest companion is not always in the same Union');
+  const bot = bots.roster(42)[3];
+  assert.strictEqual(bots.build(bot, context(), avatar).unionId, bot.unionId);
+});
+
 run('switch', () => {
   assert.strictEqual(bots.on('support', {}), true);
   assert.strictEqual(bots.on('support', { KHUX_BOTS: '' }), true);
@@ -91,7 +105,7 @@ run('element_identity', () => {
 // The companions' own progress. A level costs 3% more Lux than the one before it, as in most of the game's own table
 const NEED = Array.from({ length: 999 }, (_, i) => Math.round(1000 * (1.03 ** i - 1)));
 const levelOf = (lux) => NEED.filter((n) => n <= lux).length;
-const game = (level, pace = 1) => () => ({ lux: NEED[level - 1], need: NEED, pace });
+const game = (level, pace = 1) => () => ({ lux: NEED[level - 1], need: NEED, pace, gained: () => 0 });
 const from = (level, day = 5000) => { const state = { seed: 42 }; bots.advance(state, day, game(level)); return state; };
 
 run('companions_start_around_the_player', () => {
@@ -203,7 +217,7 @@ run('your_party_last_week', () => {
     bots.advance(state, 5011, player);
     const sums = bots.PARTIES.map((p) => bots.partyLux(state, p));
     bots.advance(state, 5012, player);
-    assert.deepStrictEqual(asked, party ? [5005 / 7] : [], 'asks for the week that ends');
+    assert.deepStrictEqual(asked, [5005 / 7], 'asks for the week that ends');
     return { place: state.partyPlace, sums };
   };
   const { place, sums } = week(0, 0), order = [...bots.PARTIES].sort((a, b) => sums[b - 1] - sums[a - 1]), [best, middle, last] = order;
@@ -212,6 +226,19 @@ run('your_party_last_week', () => {
   assert.deepStrictEqual([best, middle, last].map((p) => week(p, 0).place), [1, 2, 3]);
   const gap = sums[best - 1] - sums[last - 1];
   assert.deepStrictEqual([week(last, gap - 1).place, week(last, gap).place], [2, 1], 'you win a tie');
+});
+
+run('last_week_is_kept', () => {
+  const player = (own, union) => () => ({ ...game(200)(), union, gained: () => own }), state = from(200, 5005); // a Monday
+  bots.advance(state, 5011, player(5, 4));
+  assert.strictEqual(state.last, undefined, 'no week before the first one');
+  const sunday = state.lux.map((lux, k) => lux - state.from[k]);
+  bots.advance(state, 5012, player(77, 4));
+  assert.deepStrictEqual(state.last, { week: 5005 / 7, lux: sunday, own: 77, union: 4 });
+  bots.advance(state, 5018, player(99, 2));
+  assert.deepStrictEqual([state.last.lux, state.last.own], [sunday, 77], 'the same all week');
+  bots.advance(state, 5019, player(99, 2));
+  assert.deepStrictEqual([state.last.week, state.last.own, state.last.union], [5012 / 7, 99, 2]);
 });
 
 run('the_last_level_is_the_end', () => {
