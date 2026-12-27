@@ -1891,12 +1891,18 @@ function stageEnemyDrops(stageId, rng = Math.random) {
 // il server sceglie il drop rubato (stealType != 0: banner e recovery_skill alla morte del nemico)
 // e a /stage/clear ne da' la quantita' x skillValue3, la stessa che il client mostra nei risultati (max
 // sv3 dei trick con invokeType 1). Lista della community: 50% di attivazione quando un nemico lascia un drop, una volta per battaglia: un tiro
-// del 50% per nemico con drop, in ordine di uid, il primo che riesce.
+// del 50% per nemico con drop, in ordine casuale (I-502), il primo che riesce.
 const STEAL_CHANCE = 0.5;
 function stealMultiplier() {
   if (!petOn()) return 0;
   const open = new Set(pet().petSubslotData().openSkillIds);
   return Math.max(0, ...masterRows('petSkill').filter((r) => open.has(r.skillId) && r.invokeType === 1).map((r) => r.skillValue3 || 0));
+}
+// I-502: the enemies are tried in random order: from the first uid on, half of the Steals of a quest hit always the same enemy
+function shuffled(list, rng) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
 }
 function applySteal(stageId, drops, rng = Math.random, mult = stealMultiplier()) {
   player.steal = null;
@@ -1906,7 +1912,7 @@ function applySteal(stageId, drops, rng = Math.random, mult = stealMultiplier())
   const withDrop = drops.filter((d) => rows.has(d.uniqueEnemyId) && (d.dropItemTypeIds || []).some(Boolean));
   // solo banco: KHUX_BENCH_STEAL_UID forza il nemico rubato (prova del crash di I-137)
   const forced = Number(process.env.KHUX_BENCH_STEAL_UID || 0);
-  const hit = forced ? withDrop.find((d) => d.uniqueEnemyId === forced) : withDrop.find(() => rng() < STEAL_CHANCE);
+  const hit = forced ? withDrop.find((d) => d.uniqueEnemyId === forced) : shuffled(withDrop, rng).find(() => rng() < STEAL_CHANCE);
   if (!hit) return drops;
   player.steal = { stageId, uid: hit.uniqueEnemyId, mult };
   console.log(`[pet] Steal: drop del nemico ${hit.uniqueEnemyId} x${mult}`);
