@@ -3,7 +3,7 @@
 //
 // A party starts with three companions, and somebody else asks to join it at once. From then on one of them asks on every other day. The player
 // can invite all the others, except the leaders of the other two parties. Whoever has no party always comes, a member of another party only
-// while the player's party has gained more Lux this week (wants). Nobody leaves unless the player removes them.
+// while the player's party has gained at least as much Lux this week (wants). Nobody leaves unless the player removes them.
 //
 // The party keeps in the save, next to its members:
 //   asking   [{ index, at, seen }]     requests to join
@@ -20,6 +20,7 @@ const { dice } = require('./party-chat');
 
 const DECLINE = 1, AUTO = 3; // agreeType, «Approval» in the client; 2 is Manual, and 0 a party from before anybody read it
 const START = 3; // companions at the start
+const ROOM = 8; // companions that fit in, as many as each of the other two parties has. With all of them the player's party would win every week
 const WAITING = 3; // requests at a time
 const WEEK = 7; // days before somebody who was sent away asks again, and from one invitation of the player to the next
 const MINUTE = 60000;
@@ -38,6 +39,9 @@ const words = (kind, index) => dice(index)(WORDS[kind]);
 const leads = (player) => Boolean(player.party && !player.party.host);
 const apart = (a, b, span) => Math.abs(a - b) >= span; // so a clock that is set back does not make anybody wait for longer
 const without = (list, index) => list.filter((x) => (x.index ?? x) !== index);
+
+/** no room for one more; whoever is invited has a place already */
+const full = ({ members, invited }) => members.length + invited.length >= ROOM;
 
 /** the companions that the player can invite, first those without a party */
 function free({ members, asking, invited }) {
@@ -61,15 +65,11 @@ function sendAway({ player: { party }, day }, index) {
   party.sent[index] = day;
 }
 
-/** somebody asks to join, or joins at once where nobody has to ask */
-function ask(world, pick) {
-  const { player: { party }, now, day, wants } = world;
+/** somebody asks to join */
+function ask({ player: { party }, now, day, wants }, pick) {
   if (party.agreeType === DECLINE || party.asking.length >= WAITING) return;
   const ready = free(party).filter((index) => (!(index in party.sent) || apart(day, party.sent[index], WEEK)) && wants(index));
-  if (!ready.length) return;
-  const index = pick(ready);
-  if (party.agreeType === AUTO) join(world, index, true);
-  else party.asking.push({ index, at: now });
+  if (ready.length) party.asking.push({ index: pick(ready), at: now });
 }
 
 /** a new party of the player, or one from before there was any recruiting: that one keeps its members */
@@ -85,17 +85,16 @@ function found(world) {
 
 /** What has happened in the party that the player leads since the last look; to be called before anything of it is shown. Returns whether it changed */
 function settle(world) {
-  const { player: { party }, now, wants, tell } = world;
-  if (!party.asking) {
-    found(world);
-    return true;
-  }
+  const { player: { party }, now, wants, tell } = world, isNew = !party.asking;
+  if (isNew) found(world);
+  const before = party.members.length;
   const answered = party.invited.filter(({ index, at }) => apart(now, at, MINUTE * dice(Math.floor(at / MINUTE) + index)(ANSWER))).map(({ index }) => index);
   const refused = answered.filter((index) => !wants(index));
   party.invited = party.invited.filter(({ index }) => !refused.includes(index));
   for (const index of answered) if (!refused.includes(index)) join(world, index, true);
+  if (party.agreeType === AUTO) for (const { index } of party.asking) if (!full(party)) join(world, index, true);
   if (refused.length) tell('refused', ...refused);
-  return answered.length > 0;
+  return isNew || answered.length > 0 || party.members.length > before;
 }
 
 /** a new day of the game: somebody may ask to join, or another party invites a player who leads none */
@@ -114,4 +113,4 @@ function offerTo({ player, now }) {
   return offer && !offer.closed && !leads(player) && offer.lead !== party?.host && !apart(now, offer.at, OPEN) ? offer : null;
 }
 
-module.exports = { words, leads, free, join, sendAway, settle, newDay, offerTo };
+module.exports = { words, leads, full, free, join, sendAway, settle, newDay, offerTo };

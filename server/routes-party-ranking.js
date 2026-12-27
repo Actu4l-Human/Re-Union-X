@@ -140,6 +140,7 @@ const LEVELS = 50; // the steps of the level filter: 1 is up to LV 50, 7 everyth
 const LEADER_ONLY = 'Only the leader of a party can do this.';
 const TOO_LATE = 'This is no longer open.\nPlease open the page again.';
 const NOT_FREE = 'This player cannot join your party.';
+const FULL = 'Your party is full.\nOpen invitations count, too.';
 const IN_PARTY = 'Please leave your party first.\nThis invitation stays open.'; // failedStatus has no number for it: 1 is another Union, 2 a full party
 const NO_MEMBER = 'This player is not in your party.';
 const STAY = 'Your members want you\nto lead this party.';
@@ -183,6 +184,7 @@ function recruiting(deps, p, body) {
     case '/party/applicant/reject': {
       const asked = asking.find(({ index }) => index === indexOf(body.partyApplicantId)), agreed = p === '/party/applicant/agree';
       if (!asked) return TOO_LATE;
+      if (agreed && recruit.full(own)) return FULL;
       if (agreed) recruit.join(world, asked.index);
       else recruit.sendAway(world, asked.index);
       return saved({ ...current(), failedStatus: 0, firstReward: 0, partyApplicant: applicant(asked, agreed ? 1 : 2) });
@@ -192,10 +194,11 @@ function recruiting(deps, p, body) {
       return { partyUserList: found.filter((m) => !level || Math.min(7, Math.ceil(m.level / LEVELS)) === level) };
     }
     case '/party/invite/offer/170119': {
-      const index = indexOf(body.userId);
-      if (asking.some((a) => a.index === index)) recruit.join(world, index); // both want it
-      else if (recruit.free(own).includes(index)) own.invited.push({ index, at: world.now, message: String(body.message || '') });
-      else return NOT_FREE;
+      const index = indexOf(body.userId), asked = asking.some((a) => a.index === index);
+      if (!asked && !recruit.free(own).includes(index)) return NOT_FREE;
+      if (recruit.full(own)) return FULL;
+      if (asked) recruit.join(world, index); // both want it
+      else own.invited.push({ index, at: world.now, message: String(body.message || '') });
       return saved({ failedStatus: 0 });
     }
     case '/party/invite/list':

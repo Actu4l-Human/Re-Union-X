@@ -101,6 +101,38 @@ run('approval', () => {
   assert.deepStrictEqual(open.told.at(-1), ['joined', fourth]);
   open.at(10);
   assert.ok(open.members().length > 5);
+  for (const day of [90, 120]) { open.at(day); assert.strictEqual(open.members().length, 8, 'while there is room'); }
+  assert.strictEqual(open.asking().length, 3);
+});
+run('whoever_waits_is_in_once_nobody_has_to_ask', () => {
+  const w = world();
+  w.found();
+  w.at(60);
+  const waiting = w.asking();
+  assert.strictEqual(waiting.length, 3);
+  w.call('/party/update', { agreeType: AUTO });
+  assert.deepStrictEqual(w.news().newcomerUsers.map((u) => indexOf(u.userId)), waiting);
+  assert.deepStrictEqual([w.members(), w.asking()], [[1, 4, 7, ...waiting], []]);
+});
+run('room_for_eight', () => {
+  const w = world(), full = (out) => assert.ok(out.code === 400 && /full/.test(out.text), JSON.stringify(out));
+  w.found();
+  const [asked] = w.asking(), agree = (index) => w.call('/party/applicant/agree', { partyApplicantId: id(index) });
+  const five = w.search().slice(0, 5);
+  for (const index of five) assert.strictEqual(w.call(OFFER, { userId: id(index) }).failedStatus, 0);
+  full(w.call(OFFER, { userId: id(w.search()[0]) }));
+  full(w.call(OFFER, { userId: id(asked) }));
+  full(agree(asked));
+  assert.deepStrictEqual([w.members(), w.asking(), w.invited()], [[1, 4, 7], [asked], five], 'nothing has changed');
+  w.call('/party/invite/cancel', { partyOfferId: id(five[0]) });
+  assert.strictEqual(agree(asked).party.memberCount, 5);
+  w.at(0, 31);
+  assert.strictEqual(w.members().length, 8);
+  w.at(60);
+  const [next] = w.asking();
+  full(agree(next));
+  w.call('/party/member/expel', { expelId: id(1) });
+  assert.strictEqual(agree(next).party.memberCount, 9);
 });
 run('somebody_asks_on_every_other_day', () => {
   const w = world();
@@ -113,7 +145,7 @@ run('somebody_asks_on_every_other_day', () => {
   v.call('/party/update', { agreeType: MANUAL });
   for (let day = 1; day <= 24; day++) {
     v.at(day);
-    for (const { partyApplicantId } of v.call('/party/applicant/list').partyApplicants) { v.call('/party/applicant/agree', { partyApplicantId }); came += 1; }
+    for (const { partyApplicantId } of v.call('/party/applicant/list').partyApplicants) { v.call('/party/applicant/reject', { partyApplicantId }); came += 1; }
   }
   assert.ok(came >= 7 && came <= 17, `${came} in 24 days`);
 });

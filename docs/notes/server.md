@@ -960,6 +960,10 @@ other day of the game, until three requests wait. An invitation is answered afte
 member of another party comes only while the player's party has gained at least as much Lux in the week. The leaders of the other two parties
 never leave theirs. A player who leads no party gets an invitation once a week, and it is open for 72 hours.
 
+There is room for eight companions (`ROOM`), as many as each of the other two parties has. In a simulation of 160 saves over half a year a
+player who gains half a level to a level a day, and accepts every request or invites somebody every day, wins 62 to 78% of the weeks with that
+limit. Without one the other two parties end up with nobody but their leaders, and the player wins every week.
+
 **What the client does with the answers:**
 
 - `PUT /party/notice` (81) goes out at the home and on the party screen. `hasNewApplicant` and `hasNewOffer` put the buttons Requests and

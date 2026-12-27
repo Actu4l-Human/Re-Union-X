@@ -279,9 +279,11 @@ You can build your own party again, on the original screens. The other players a
 
 Under **Other › Party** you create a party. **Three** companions are in it from the start, and another one asks to join. After that somebody asks about **every other day**, until three requests are waiting. The home screen shows **Requests** when there is a new one.
 
-**Accept** or **Decline** them there. Whoever you turn away can ask again after a week. **Approval** in the party settings decides what happens: with **Manual** you choose, with **Auto** everybody who asks is in at once, and with **Decline** nobody asks.
+**Accept** or **Decline** them there. Whoever you turn away can ask again after a week. **Approval** in the party settings decides what happens: with **Manual** you choose, with **Auto** everybody who asks is in at once while there is room, and with **Decline** nobody asks.
 
 **Recruit** lists everybody you can invite, and the **Level** filter works. Their answer takes up to **half an hour**. Somebody without a party always comes. A member of another party only comes if your party has gained **at least as much Lux this week** as theirs.
+
+There is room for **eight companions**, as many as each of the other two parties has (not original). Open invitations count, too. With more members your party would win the ranking every week.
 
 Tap a member's picture to **promote** or **remove** them. Nobody leaves on their own, and you stay the leader.
 
