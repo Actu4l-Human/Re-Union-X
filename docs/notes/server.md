@@ -793,7 +793,7 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   the save as `player.serverOptions`, so every save has its own. Three lists name the companions that come before anyone else: **Who joins**
   (`crew`, Union Cross rooms), **Who helps** (`helpers`, raids; the first one also hosts the raid boss of a companion) and **Who lends a
   Medal** (`lenders`, the supporter list). The page of a list (`/web/options/<list>`) shows all 24 with the card of their outfit where an
-  avatar board has one, and for `lenders` the Medal each of them lends at this point of the story. It keeps as many as its number option can
+  avatar board has one, and for `lenders` the Medal each of them lends at present, with its level. It keeps as many as its number option can
   ask for, in the order they were chosen (`POST /web/options/<list>/<index>/<0|1>`, `player.serverOptions.<list>`). `closestBots` puts them
   first, then the player's party, then the companions of the day. `KHUX_BOTS` still wins: a surface the server was started without is not
   shown. To add an option or a list, add a row to `SECTIONS` and read it in `server.js`, with `botCount(id)` or `chosenCompanions(id)`.
@@ -816,6 +816,16 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   «Last Week» of the Lux boards (`lastRank`, 0 in the first week). The profile, the party list and the boards show the level that belongs
   to the Lux. Their story quest follows from the level as well (`questAt`): four quests a level, as in two saves of a tester, times
   0.75 to 1.25 for each companion, Quest 979 at most.
+- **The companions' equipment** (`bots.js` `medalLines`, `raise`, `build`) follows from the seed, the level and the story date, so the save keeps
+  nothing of it. A Medal has got two levels for each level of its owner, times 0.7 to 1 for how much they like it. It starts at 3★ and evolves
+  after the last level of a rarity (LV 40, 60, 80, 100, 120), as far as its line goes in the Medals released by the story date. Levels left over
+  at the end bring a step of the Special Attack for every 50 (`maxEnhanceCount`), and the lent Medal a Trait as well (`shuffleskillSlot`). So at
+  level 22 a companion lends a 4★ Medal, at 76 a 5★ one, from about 90 on a 6★ one, and at 300 a finished 7★ one. Whoever gains levels never
+  lends a weaker Medal, and mostly keeps the same one: checked for all 24 from level 1 to 320 on five dates of the story, where they changed it
+  0 to 1.6 times on average. A deck is the best Medals that fit the slots, and the lent one is always in it. The Keyblade is one of the player's
+  series with an upgrade for every three levels: a tester at level 76 has four of theirs at +25. Union Cross rooms use none of this.
+  A line is named after its last Medal, because several can evolve into the same one: with the first one as the name, eight of 24 companions
+  lent 101 Dalmatians, which has 99 puppies before it.
 - **What the companions do for the player's party** (`bots.js` `deeds`, `joinsBoost`, `startsBoost`): it comes from their seed and the day, so
   the save keeps only the results, and it grows with their habit. The Weekly Missions were party totals. The goals here are about a tenth
   of the original ones (`make-weekly-series.js`), so a tenth of the Lux of each member counts, and a member defeats a Raid Boss on 7% of

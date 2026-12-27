@@ -47,7 +47,7 @@ function buildMedalPool(medalRows, burstRows, released, weekDate) {
     .filter((r) => r.type === 1 && r.burstId > 0 && !r.validPack && r.medalId < 1000000 && released.has(r.medalId) &&
       released.get(r.medalId) <= weekDate)
     .map((r) => ({ medalId: r.medalId, rare: r.rare, attribute: r.attribute, darklight: r.darklight, attack: r.attack,
-      maxAttack: r.maxAttack, defense: r.defense, maxDefense: r.maxDefense, maxLv: r.maxLv,
+      maxAttack: r.maxAttack, defense: r.defense, maxDefense: r.maxDefense, maxLv: r.maxLv, traitSlots: r.shuffleskillSlot, burstSteps: bursts.get(r.burstId)?.maxEnhanceCount || 0,
       role: support(bursts.get(r.burstId)) ? 'support' : 'attack' }));
 }
 

@@ -2,22 +2,30 @@
 'use strict';
 const assert = require('assert');
 const bots = require('./bots');
+const { statsAt } = require('./medal-level');
 
 let failed = 0;
 const run = (name, fn) => { try { fn(); console.log(`ok ${name}`); } catch (e) { failed++; console.log(`FAIL ${name}: ${e.message}`); } };
 
 const avatar = { gender: 1, hairPartsId: 5 };
-function context() {
-  const medal = (medalId, rare, role) => ({ medalId, rare, role, attribute: 1, darklight: 1, maxLv: 100,
-    attack: 1000 * rare, maxAttack: 2000 * rare, defense: 500 * rare, maxDefense: 1000 * rare });
+const LAST = { 3: 40, 4: 60, 5: 80, 6: 100, 7: 120 }; // the last level of a Medal by rarity, as in the game's table
+// Twelve lines of Medals from 3★ to `top`★ (medalId = line x 10 + rarity), every fourth one of support Medals, and two series of Keyblades
+// (keybladeId = series x 1000 + upgrade) with 3 to 5 slots
+const LINES = 12, SLOTS = (upgrade) => (upgrade < 4 ? 3 : upgrade < 10 ? 4 : 5);
+const medalOf = (id, rare) => ({ medalId: id * 10 + rare, rare, role: id % 4 ? 'attack' : 'support', attribute: 1 + id % 3, darklight: 1 + id % 2, maxLv: LAST[rare],
+  attack: 1000 * rare, maxAttack: 1000 * rare + 990, defense: 500 * rare, maxDefense: 500 * rare + 490, burstSteps: Math.min(5, rare - 2), traitSlots: rare < 7 ? 1 : 3 });
+function context(top = 7) {
   return {
-    keybladeRows: [[{ keybladeId: 4000, validConsist: 1 }, { keybladeId: 4010, validConsist: 2 }]],
-    pool: [medal(101, 4, 'attack'), medal(102, 5, 'attack'), medal(103, 6, 'support'), medal(104, 7, 'attack')],
-    traits: [101, 102, { shuffleSkillId: 103, type: 2 }], parts: null, now: '2018-01-02 10:00:00',
+    keybladeRows: [1, 2].map((category) => Array.from({ length: 120 }, (_, lv) => ({ keybladeId: 1000 * category + lv, category, lv, validConsist: SLOTS(lv) }))),
+    lines: Array.from({ length: LINES }, (_, k) => ({ id: k + 1, ...Object.fromEntries([3, 4, 5, 6, 7].filter((r) => r <= top).map((r) => [r, medalOf(k + 1, r)])) })),
+    traits: [101, 102, { shuffleSkillId: 103, type: 2 }], parts: null, now: '2018-01-02 10:00:00', expAt: (medalId, level) => medalId + level,
     keybladeElement: (row, userKeybladeId, userDeckId, deckMedals, totalAttack, totalDefense) =>
       ({ userKeybladeId, keybladeId: row.keybladeId, userDeckId, deckMedals, totalAttack, totalDefense }),
   };
 }
+const rareOf = (m) => m.medalId % 10, lineOf = (m) => Math.floor(m.medalId / 10);
+/** all the levels that somebody has given a Medal since it was 3★ */
+const made = (m) => Object.keys(LAST).filter((r) => r < rareOf(m)).reduce((sum, r) => sum + LAST[r], 0) + m.level;
 
 run('roster_stable', () => {
   const list = bots.roster(42), names = list.map((b) => b.name);
@@ -41,7 +49,7 @@ run('every_union_gets_its_share', () => {
   }
   assert.strictEqual(ahead.size, 5, 'the strongest companion is not always in the same Union');
   const bot = bots.roster(42)[3];
-  assert.strictEqual(bots.build(bot, context(), avatar).unionId, bot.unionId);
+  assert.strictEqual(bots.build({ ...bot, level: 50 }, context(), avatar).unionId, bot.unionId);
 });
 
 run('switch', () => {
@@ -61,38 +69,97 @@ run('switch', () => {
   assert.strictEqual(bots.on('unknown', { KHUX_BOTS: 'unknown, relief ' }), false);
 });
 
-run('strong_shared_medal', () => {
-  const [first, second] = bots.roster(42), ctx = context();
-  const p = bots.build(first, ctx, avatar), m = p.userMedal;
-  assert.strictEqual(m.medalId, 104);
-  assert.strictEqual(m.level, 100);
-  assert.strictEqual(m.burstUpperNumber, 4);
+run('a_strong_companion_lends_a_strong_medal', () => {
+  const [first, second] = bots.roster(42).map((b) => ({ ...b, level: 400 })), ctx = context();
+  const m = bots.build(first, ctx, avatar).userMedal;
+  assert.deepStrictEqual([rareOf(m), m.level, m.burstUpperNumber], [7, 120, 5]);
+  assert.strictEqual(m.exp, m.medalId + 120, 'with the EXP that goes with its level');
   assert.strictEqual(m.userMedalId, 8200101);
   assert.strictEqual(bots.build(second, ctx, avatar).userMedal.userMedalId, 8200201);
   assert.deepStrictEqual(m.userShuffleSkills.map((t) => [t.shuffleSkillId, t.type]).sort(), [[101, 1], [102, 1], [103, 2]]);
   assert.deepStrictEqual(m.userShuffleSkills.map((t) => t.userShuffleSkillId), [8200102, 8200103, 8200104]);
   assert(m.userShuffleSkills.every((t) => t.userMedalId === m.userMedalId));
-  assert.deepStrictEqual(p.userKeyblade, { userKeybladeId: 7200001, keybladeId: 4010, userDeckId: 0,
-    deckMedals: [], totalAttack: 26000, totalDefense: 13000 });
+});
+
+run('a_medal_gains_up_to_two_levels_with_each_level_of_a_companion_and_evolves', () => {
+  const ctx = context(), lines = new Set();
+  for (const bot of bots.roster(42)) {
+    let before = null;
+    for (let level = 1; level <= 400; level++) {
+      const { userMedal: m } = bots.build({ ...bot, level }, ctx, avatar), all = made(m), who = `${bot.name}, level ${level}: ${rareOf(m)}★ LV ${m.level}`;
+      assert(m.level >= 1 && m.level <= LAST[rareOf(m)] && all <= 2 * level && all >= Math.min(400, Math.floor(1.4 * level)), who);
+      assert(m.userShuffleSkills.length <= 3 && (all === 400 || !m.burstUpperNumber && !m.userShuffleSkills.length), `${who} has Traits before its last level`);
+      if (before) {
+        assert(all >= made(before) && m.burstUpperNumber >= before.burstUpperNumber && m.userShuffleSkills.length >= before.userShuffleSkills.length, `${who} is worse than before`);
+        assert.strictEqual(lineOf(m), lineOf(before), `${who} is another Medal than before`);
+      }
+      before = m;
+    }
+    assert(ctx.lines[lineOf(before) - 1][3].role === 'attack', 'a Medal that attacks');
+    lines.add(lineOf(before));
+  }
+  assert(lines.size >= 5, `the 24 lend ${lines.size} different Medals`);
+});
+
+run('medals_go_as_far_as_the_story', () => {
+  const m = bots.build({ ...bots.roster(42)[0], level: 400 }, context(5), avatar).userMedal;
+  assert.deepStrictEqual([rareOf(m), m.level, m.burstUpperNumber, m.userShuffleSkills.length], [5, 80, 3, 1], 'with all that a Medal of this kind can have');
+  // the next rarity appears: the Medal goes on where its levels would have taken it
+  const later = bots.build({ ...bots.roster(42)[0], level: 400 }, context(6), avatar).userMedal;
+  assert.deepStrictEqual([rareOf(later), lineOf(later)], [6, lineOf(m)]);
+  // some lines begin later: for those who have not come that far they do not exist yet
+  const ctx = context(), late = { id: 99, 6: medalOf(99, 6), 7: medalOf(99, 7) }, lent = (level) => bots.roster(42).map((b) => lineOf(bots.build({ ...b, level }, { ...ctx, lines: [late, ...ctx.lines.slice(0, 2)] }, avatar).userMedal));
+  assert(!lent(60).includes(99));
+  assert(lent(200).includes(99));
+});
+
+run('a_keyblade_of_their_own_with_an_upgrade_every_three_levels', () => {
+  const series = new Set();
+  for (const bot of bots.roster(42)) {
+    const at = (level) => bots.build({ ...bot, level }, context(), avatar), [first] = [at(1).keybladeId];
+    for (const [level, upgrade] of [[1, 0], [3, 1], [76, 25], [300, 100], [900, 119]]) assert.strictEqual(at(level).keybladeId, first + upgrade, `${bot.name}, level ${level}`);
+    const { keybladeId, userKeyblade } = at(76), { totalAttack, totalDefense, ...rest } = userKeyblade;
+    assert.deepStrictEqual(rest, { userKeybladeId: 7200000 + bot.index, keybladeId, userDeckId: 0, deckMedals: [] });
+    series.add(Math.floor(first / 1000));
+  }
+  assert.strictEqual(series.size, 2, 'not everybody has the same one');
 });
 
 run('a_full_deck_for_the_boards', () => {
-  const p = bots.build(bots.roster(42)[0], context(), avatar), { userMedals, userKeyblade } = p.deck, ids = userMedals.map((m) => m.userMedalId);
-  assert.strictEqual(userMedals.length, 2, 'a Medal in every slot of the Keyblade');
-  assert.deepStrictEqual(userKeyblade, { ...p.userKeyblade, deckMedals: ids });
-  assert(new Set(ids).size === ids.length && ids.every((id) => id > 8200100 && id < 8200200), `ids ${ids}`);
-  assert.deepStrictEqual(userMedals.find((m) => m.medalId === p.userMedal.medalId), p.userMedal, 'with the Medal they lend');
-  for (const m of userMedals) assert.deepStrictEqual(Object.keys(m), Object.keys(p.userMedal));
+  for (const bot of bots.roster(42)) for (const level of [5, 22, 76, 159, 400]) {
+    const p = bots.build({ ...bot, level }, context(), avatar), { userMedals, userKeyblade } = p.deck, ids = userMedals.map((m) => m.userMedalId);
+    assert.strictEqual(userMedals.length, SLOTS(p.keybladeId % 1000), 'a Medal in every slot of the Keyblade');
+    assert.deepStrictEqual(userKeyblade, { ...p.userKeyblade, deckMedals: ids });
+    assert(new Set(ids).size === ids.length && ids.every((id) => id > 8200000 + bot.index * 100 && id < 8200100 + bot.index * 100), `ids ${ids}`);
+    assert.strictEqual(new Set(userMedals.map(lineOf)).size, ids.length, 'no Medal twice');
+    assert.deepStrictEqual(userMedals.find((m) => m.medalId === p.userMedal.medalId), p.userMedal, 'with the Medal they lend');
+    for (const m of userMedals) {
+      assert.deepStrictEqual(Object.keys(m), Object.keys(p.userMedal));
+      assert(made(m) >= Math.min(400, Math.floor(1.4 * level)), `level ${level} with ${rareOf(m)}★ LV ${m.level}`);
+    }
+    if (level === 159) assert(new Set(userMedals.map(made)).size > 1, `${bot.name} has favourites, so not all Medals are as far`);
+    const stats = userMedals.map((m) => statsAt(medalOf(lineOf(m), rareOf(m)), m.level)), sum = (k) => stats.reduce((all, s) => all + s[k], 0);
+    assert.deepStrictEqual([userKeyblade.totalAttack, userKeyblade.totalDefense], [sum('attack'), sum('defense')]);
+  }
 });
 
-run('no_pool', () => {
-  const bot = bots.roster(42)[0];
-  assert.strictEqual(bots.build(bot, { ...context(), pool: [] }, avatar), null);
+run('lines_of_medals', () => {
+  const row = (medalId, evolveId) => ({ medalId, evolveId, validEvolve: evolveId ? 1 : 0 }), medal = (medalId, rare) => ({ medalId, rare });
+  const rows = [row(1, 2), row(2, 3), row(3, 4), row(4, 0), row(11, 13), row(12, 13), row(13, 0), row(21, 0), row(31, 32), row(32, 0)];
+  // 4 is not released yet, 11 and 12 evolve into the same one (like the 99 puppies of 101 Dalmatians), 21 is too weak to be lent and 31 has no
+  // Medal of the time at all
+  const pool = [medal(1, 2), medal(2, 3), medal(3, 4), medal(11, 5), medal(12, 5), medal(13, 6), medal(21, 2)];
+  assert.deepStrictEqual(bots.medalLines(pool, rows), [{ id: 4, 2: pool[0], 3: pool[1], 4: pool[2] }, { id: 13, 5: pool[3], 6: pool[5] }]);
+});
+
+run('nothing_to_carry', () => {
+  const bot = { ...bots.roster(42)[0], level: 50 };
+  assert.strictEqual(bots.build(bot, { ...context(), lines: [] }, avatar), null);
   assert.strictEqual(bots.build(bot, { ...context(), keybladeRows: [] }, avatar), null);
 });
 
 run('element_identity', () => {
-  const bot = bots.roster(42)[0], p = bots.build(bot, context(), avatar);
+  const bot = bots.roster(42)[0], p = bots.build({ ...bot, level: 50 }, context(), avatar);
   const e = bots.element(p, { titleLeftId: 7, supportUserId: 1 }, 1);
   assert.strictEqual(e.supportUserId, bot.userId);
   assert.strictEqual(e.userName, bot.name);

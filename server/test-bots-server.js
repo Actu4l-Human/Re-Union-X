@@ -24,6 +24,33 @@ run('profiles_built', () => {
   assert.strictEqual(t.botById(String(list[0].userId)), list[0]);
   assert.strictEqual(t.botById(1), undefined);
 });
+run('equipment_fits_the_level_and_the_time', () => {
+  const medals = new Map(t.masterRows('medal').map((r) => [r.medalId, r])), blades = new Map(t.masterRows('keyblade').map((r) => [r.keybladeId, r]));
+  const list = [...t.botProfiles()].sort((a, b) => a.level - b.level), date = String(t.storyCtx().shopFrom).slice(0, 10);
+  const time = new Set(t.pvpOpponentCtx({ startTime: date, holdKeyblade: [], validHoldKeyblade: 0 }, 0).pool.map((m) => m.medalId));
+  const worth = ({ userMedal: m }) => medals.get(m.medalId).rare * 1000 + m.level;
+  for (const { name, level, userMedal, keybladeId, deck } of list) {
+    for (const m of deck.userMedals) {
+      const row = medals.get(m.medalId);
+      assert.ok(time.has(m.medalId) && m.level >= 1 && m.level <= row.maxLv, `${name}: ${row.name} LV ${m.level}`);
+      assert.strictEqual(m.exp, m.level > 1 ? t.medalExpToPass(row, m.level - 1) : 0, `${name}: the EXP of ${row.name} LV ${m.level}`);
+    }
+    assert.ok(deck.userMedals.includes(userMedal));
+    assert.strictEqual(deck.userMedals.length, blades.get(keybladeId).validConsist);
+    assert.strictEqual(blades.get(keybladeId).lv, Math.floor(level / 3));
+  }
+  assert.ok(worth(list.at(-1)) > worth(list[0]) + 1000, `level ${list[0].level} lends ${worth(list[0])}, level ${list.at(-1).level} lends ${worth(list.at(-1))}`);
+  // somebody who has gone far: their Medals have all that they can have, and no more
+  const { lux } = t.player.bots, bursts = new Map(t.masterRows('burst').map((r) => [r.burstId, r]));
+  t.player.bots.lux = lux.map(() => Number.MAX_SAFE_INTEGER);
+  for (const { name, userMedal, deck } of t.botProfiles()) {
+    for (const { medalId, burstUpperNumber } of deck.userMedals) assert.strictEqual(burstUpperNumber, bursts.get(medals.get(medalId).burstId).maxEnhanceCount, `${name}: ${medals.get(medalId).name}`);
+    assert.strictEqual(userMedal.userShuffleSkills.length, medals.get(userMedal.medalId).shuffleskillSlot, `${name}: the Traits of ${medals.get(userMedal.medalId).name}`);
+  }
+  t.player.bots.lux = lux;
+  // the rule counts the levels of a whole line, so it has to know the last level of each rarity
+  for (const r of t.masterRows('medal').filter((m) => m.type === 1 && m.burstId > 0 && !m.validPack && m.medalId < 1000000 && m.rare > 2)) assert.strictEqual(r.maxLv, [40, 60, 80, 100, 120][r.rare - 3], r.name);
+});
 run('element_has_required_keys', () => {
   const e = t.botElement(t.botProfiles()[0], t.serverTime());
   assert.ok(e.supportUserId > 200000 && e.userMedal && Array.isArray(e.userSkills) && e.userAvatar);
@@ -711,7 +738,7 @@ function checkBoard(all, score) {
     assert.deepStrictEqual(Object.keys(row), Object.keys(mine(all)), 'the game needs every field');
     assert.deepStrictEqual([row.userData.user.userName, row.userData.userDetail.level], [name, level]);
     const ids = row.userMedals.map((m) => m.userMedalId);
-    assert.ok(ids.length > 3 && ids.includes(userMedal.userMedalId), `${ids.length} Medals`);
+    assert.ok(ids.length >= 3 && ids.includes(userMedal.userMedalId), `${ids.length} Medals`);
     assert.deepStrictEqual(row.userKeyblade.deckMedals, ids);
   }
 }

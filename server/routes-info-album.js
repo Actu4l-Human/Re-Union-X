@@ -675,6 +675,7 @@ const RULES_NOTICE = { date: '11/13', tag: 'READ FIRST', title: 'Differences fro
   body: ['Re-Union X is a fan restoration that works **completely offline**: there are **no other players** and **nothing is sold**. Some rules of the original game had to change. Here they are in short; each topic has its own notice with every detail.',
     'Where the original showed other players, you meet **generated companions** {not original}: shared Medals before a quest, parties and their chat, rankings, raids and Union Cross. This server makes them up; they are not real players.',
     'They **progress on their own**: every day (08:00 UTC) each of them gains Lux at a pace of their own and gets further in the Story, whether you play or not. In the Lux rankings you can pass them, and they can pass you.',
+    'Their **equipment grows with their level**: a beginner lends you a 4★ Medal, a veteran a fully raised one. Before a quest and under **Who lends a Medal** you see how strong it is.',
     'The **Party** tab of the Rankings compares the Lux each party has gained since **Monday**. The companions form **three parties**, and yours is one of them once you have a party.',
     'Companions ask to **join your party**, you can invite them, and other parties invite you: see the **Recruiting** notice.',
     'When a week is over, **Last week** at the top of the Notices shows how much Lux each of the five **Unions** gained, and which ten players gained the most.',

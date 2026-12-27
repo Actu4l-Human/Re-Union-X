@@ -36,9 +36,9 @@ const SECTIONS = [
   ]],
   ['support', 'medal', 'Shared Medals', [
     { id: 'support', choices: upTo(5), def: 5, name: 'Supporters', when: 'You see it in the next supporter list.',
-      text: 'Players offered before a quest with a strong shared Medal.' },
+      text: 'Players offered before a quest, each with a shared Medal.' },
     { id: 'lenders', of: 'support', medal: true, name: 'Who lends a Medal',
-      text: 'They come first in the supporter list, in the order you chose them. Their Medals change as your story goes on.' },
+      text: 'They come first in the supporter list, in the order you chose them. The higher their own level, the stronger the Medal they lend.' },
   ]],
   ['others', 'avatar', 'Parties and rankings', [
     { id: 'party', choices: SWITCH, def: 1, name: 'Parties', when: 'Open Party again to see it.',

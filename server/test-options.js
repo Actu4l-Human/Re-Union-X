@@ -178,7 +178,7 @@ run('the_lender_page_describes_each_medal', () => {
   const page = web('GET', '/web/options/lenders').body, medals = new Map(t.masterRows('medal').map((r) => [r.medalId, r])), text = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   for (const { index, name, userMedal } of t.botProfiles()) {
     const row = page.split(`name="lenders/${index}"`)[1].split('</label>')[0], medal = medals.get(userMedal.medalId);
-    for (const part of [name, `${medal.name}\u00a0${medal.rare}\u2605`, ['', 'Power', 'Speed', 'Magic'][medal.attribute], ['', 'Upright', 'Reversed'][medal.darklight]]) assert.ok(row.includes(text(part)), `${name}: ${part}`);
+    for (const part of [name, `${medal.name}\u00a0${medal.rare}\u2605 LV\u00a0${userMedal.level}`, ['', 'Power', 'Speed', 'Magic'][medal.attribute], ['', 'Upright', 'Reversed'][medal.darklight]]) assert.ok(row.includes(text(part)), `${name}: ${part}`);
   }
   assert.ok(!web('GET', '/web/options/helpers').body.includes('Upright'));
 });

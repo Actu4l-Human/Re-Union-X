@@ -1,5 +1,5 @@
 'use strict';
-const { mulberry32, buildDecks, TIERS, pickLook } = require('./pvp-opponents');
+const { mulberry32, buildDecks, slotFits, TIERS, pickLook } = require('./pvp-opponents');
 const { statsAt } = require('./medal-level');
 
 const BOT_BASE = 200000;
@@ -40,36 +40,69 @@ function roster(seed) {
   });
 }
 
+// What a companion carries grows with their level. A Medal has got up to two levels for each of theirs. After the last level of its rarity it
+// evolves into the next Medal of its line, which is never weaker. Where the line ends, or the story has not come to its next Medal yet, the
+// levels left over add to the Special Attack and bring Traits. A Keyblade has got an upgrade for every three levels
+const MEDAL_LEVELS = 2, EXTRA = 50, KEYBLADE_LEVELS = 3;
+const LAST_LEVEL = { 3: 40, 4: 60, 5: 80, 6: 100, 7: 120 }; // of a Medal by rarity; nobody uses one below 3★
+
+/** the Medals of a pool (pvp-opponents.js buildMedalPool) in lines of those that evolve into each other: { id: the last Medal, [rarity]: a Medal
+ *  of the pool }; rows: the game's table. Several Medals can evolve into the same one, 99 puppies into 101 Dalmatians, and are one line then */
+function medalLines(pool, rows) {
+  const next = new Map(rows.filter((r) => r.validEvolve).map((r) => [r.medalId, r.evolveId])), lines = new Map();
+  for (const medal of pool) {
+    let id = medal.medalId;
+    while (next.has(id)) id = next.get(id);
+    if (!lines.has(id)) lines.set(id, { id });
+    lines.get(id)[medal.rare] ??= medal;
+  }
+  return [...lines.values()].filter((line) => Object.keys(LAST_LEVEL).some((rare) => line[rare]));
+}
+
+/** the Medal that so many levels have made of a line, with its level and what is left over; undefined when the line begins at a higher rarity */
+function raise(line, levels) {
+  const top = Math.max(...Object.keys(LAST_LEVEL).filter((rare) => line[rare]));
+  let rare = 3, level = levels;
+  while (rare < top && level > LAST_LEVEL[rare]) level -= LAST_LEVEL[rare++];
+  return line[rare] && { ...line[rare], level: Math.min(level, LAST_LEVEL[rare]), over: Math.max(0, level - LAST_LEVEL[rare]) };
+}
+
+/** ctx: pvpOpponentCtx of the server with lines (medalLines) and expAt(medalId, level), the EXP a Medal has when it reaches a level */
 function build(bot, ctx, ownAvatar) {
-  const rows = ctx.keybladeRows.map((series) => series[series.length - 1]);
-  if (!rows.length || !ctx.pool.length) return null;
-  const rng = mulberry32(bot.seed), tier = TIERS[TIERS.length - 1];
-  const deck = buildDecks(rng, ctx.pool, rows.slice(0, 1), TIERS.length)[0] || [];
-  if (!deck.length) return null;
-  const shared = deck.find((m) => m.role === 'attack') || deck[0];
+  // everybody has favourites: the more they like a line, the more levels it has got, from 70% to all of them
+  const favourites = (list, idOf) => list.map((it) => ({ it, liking: chance(bot.seed, idOf(it)) })).sort((a, b) => b.liking - a.liking);
+  const own = favourites(ctx.lines, (line) => line.id)
+    .map(({ it, liking }) => raise(it, Math.max(1, Math.round(MEDAL_LEVELS * bot.level * (0.7 + 0.3 * liking))))).filter(Boolean)
+    .sort((a, b) => b.rare - a.rare || b.level - a.level || b.over - a.over);
+  const shared = own.find((m) => m.role === 'attack') || own[0], series = favourites(ctx.keybladeRows, ([first]) => first.category)[0]?.it;
+  if (!shared || !series) return null;
+  const row = series[Math.min(series.length - 1, Math.floor(bot.level / KEYBLADE_LEVELS))];
+  const [deck] = buildDecks(() => 0, own, [row], TIERS.length); // the best first
+  if (!deck.includes(shared)) deck[Math.max(0, deck.findIndex((_, slot) => slotFits(shared, row, slot)))] = shared;
+  const extra = ({ over }) => Math.floor(over / EXTRA);
   const idOf = (k) => BOT_MEDAL_BASE + bot.index * 100 + 1 + 10 * k, userMedalId = idOf(0);
-  const left = ctx.traits.slice(), traits = [];
-  const count = Math.min(left.length, tier.traits[1]);
+  const rng = mulberry32(bot.seed), left = ctx.traits.slice(), traits = [];
+  const count = Math.min(left.length, shared.traitSlots, extra(shared));
   for (let k = 0; k < count; k++) {
     const tr = left.splice(Math.floor(rng() * left.length), 1)[0];
     const { shuffleSkillId, type } = typeof tr === 'number' ? { shuffleSkillId: tr, type: 1 } : tr;
     traits.push({ userShuffleSkillId: userMedalId + 1 + k, shuffleSkillId, type, getDatetime: ctx.now, userMedalId });
   }
-  const medal = (m, id, userShuffleSkills) => ({ userMedalId: id, medalId: m.medalId, number: 1, level: m.maxLv, exp: 0,
-    attackUpperNumber: 0, defenseUpperNumber: 0, burstUpperNumber: tier.sab, lock: 0, upperCost: 0, guiltFactor: 0,
+  const medal = (m, id, userShuffleSkills) => ({ userMedalId: id, medalId: m.medalId, number: 1, level: m.level, exp: ctx.expAt(m.medalId, m.level),
+    attackUpperNumber: 0, defenseUpperNumber: 0, burstUpperNumber: Math.min(m.burstSteps, extra(m)), lock: 0, upperCost: 0, guiltFactor: 0,
     userSkills: [], userShuffleSkills, getDatetime: ctx.now });
   const userMedal = medal(shared, userMedalId, traits), userMedals = deck.map((m, k) => (m === shared ? userMedal : medal(m, idOf(k + 1), [])));
   let attack = 0, defense = 0;
   for (const m of deck) {
-    const stats = statsAt(m, m.maxLv);
+    const stats = statsAt(m, m.level);
     attack += stats.attack;
     defense += stats.defense;
   }
-  const keyblade = (medals) => ctx.keybladeElement(rows[0], BOT_KB_BASE + bot.index, 0, medals.map((m) => m.userMedalId), attack, defense);
+  const keyblade = (medals) => ctx.keybladeElement(row, BOT_KB_BASE + bot.index, 0, medals.map((m) => m.userMedalId), attack, defense);
   const userAvatar = [1, 2].some((g) => ctx.parts?.[g]?.[2]?.length)
     ? { ...ownAvatar, ...pickLook(mulberry32(bot.seed * 13 + 5), ctx.parts) } : ownAvatar;
   return { index: bot.index, userId: bot.userId, name: bot.name, seed: bot.seed, lux: bot.lux, weekLux: bot.weekLux, level: bot.level, quest: bot.quest,
-    unionId: bot.unionId, keybladeId: rows[0].keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade: keyblade([]),
+    unionId: bot.unionId, keybladeId: row.keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade: keyblade([]),
     deck: { userMedals, userKeyblade: keyblade(userMedals) } }; // «View Equipment» of the High Score and the Coliseum board
 }
 
@@ -112,7 +145,7 @@ function partyPlace(state, party, gained, crew) {
 
 const WEEK = 7; // days, from Monday to Monday; also the most that counts after a break
 const NEAR = 20; // as many levels behind the player, a companion gains twice as much; as many ahead, half as much
-const chance = (seed, n) => mulberry32((seed + n * 2654435761) >>> 0)(); // 0 to 1, always the same for a companion and a day
+const chance = (seed, n) => mulberry32((seed + n * 2654435761) >>> 0)(); // 0 to 1, always the same for a companion and a day (or a Medal)
 const habit = ({ seed }) => 0.5 + chance(seed, 0); // 0.5 to 1.5: how much somebody plays
 
 // What somebody does on a day for the party they are in with the player. The rates are for a companion who plays as much as most of them do
@@ -181,4 +214,4 @@ const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux,
 const levelOf = (quest) => quest / QUESTS;
 
 module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, UNIONS, SURFACES, PARTIES,
-  on, isBot, roster, build, element, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };
+  on, isBot, roster, medalLines, build, element, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };

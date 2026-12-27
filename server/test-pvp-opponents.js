@@ -149,7 +149,7 @@ const tests = {
   },
   pool_roles_and_dates() {
     const medals = [
-      { medalId: 1, type: 1, burstId: 10, validPack: 0, rare: 5, attribute: 1, darklight: 1, attack: 1, maxAttack: 2, defense: 1, maxDefense: 2, maxLv: 50 },
+      { medalId: 1, type: 1, burstId: 10, validPack: 0, rare: 5, attribute: 1, darklight: 1, attack: 1, maxAttack: 2, defense: 1, maxDefense: 2, maxLv: 50, shuffleskillSlot: 2 },
       { medalId: 2, type: 1, burstId: 20, validPack: 0, rare: 5, attribute: 1, darklight: 1, attack: 1, maxAttack: 2, defense: 1, maxDefense: 2, maxLv: 50 },
       { medalId: 3, type: 1, burstId: 10, validPack: 0, rare: 5, attribute: 1, darklight: 1, attack: 1, maxAttack: 2, defense: 1, maxDefense: 2, maxLv: 50 },
       { medalId: 4, type: 9, burstId: 10, validPack: 0, rare: 5, attribute: 1, darklight: 1 },
@@ -159,7 +159,7 @@ const tests = {
       { medalId: 8, type: 1, burstId: 0, validPack: 0, rare: 5, attribute: 1, darklight: 1 },
       { medalId: 9, type: 1, burstId: 30, validPack: 0, rare: 5, attribute: 1, darklight: 1, attack: 1, maxAttack: 2, defense: 1, maxDefense: 2, maxLv: 50 },
     ];
-    const bursts = [{ burstId: 10, basePower: 100 }, { burstId: 20, debufDefenseAll: 3 }, { burstId: 30, heal: 1000 }];
+    const bursts = [{ burstId: 10, basePower: 100, maxEnhanceCount: 3 }, { burstId: 20, debufDefenseAll: 3 }, { burstId: 30, heal: 1000 }];
     const dates = new Map([[1, '2018-05-01'], [2, '2017-01-01'], [3, '2018-06-01'], [4, '2016-01-01'], [5, '2016-01-01'],
       [1000003, '2016-01-01'], [8, '2016-01-01'], [9, '2016-01-01']]);
     const early = opp.buildMedalPool(medals, bursts, dates, '2018-05-01');
@@ -167,7 +167,8 @@ const tests = {
     assert.deepStrictEqual(Object.fromEntries(early.map((m) => [m.medalId, m.role])), { 1: 'attack', 2: 'support', 9: 'support' });
     assert.ok(opp.buildMedalPool(medals, bursts, dates, '2018-06-01').some((m) => m.medalId === 3), 'released that day');
     const m1 = early.find((m) => m.medalId === 1);
-    assert.deepStrictEqual(Object.keys(m1).sort(), ['attack', 'attribute', 'darklight', 'defense', 'maxAttack', 'maxDefense', 'maxLv', 'medalId', 'rare', 'role'].sort());
+    assert.deepStrictEqual(m1, { medalId: 1, rare: 5, attribute: 1, darklight: 1, attack: 1, maxAttack: 2, defense: 1, maxDefense: 2, maxLv: 50, traitSlots: 2, burstSteps: 3, role: 'attack' });
+    assert.strictEqual(early.find((m) => m.medalId === 2).burstSteps, 0);
   },
   medals_fit_slots() {
     const { medals, bursts, dates } = poolRows();

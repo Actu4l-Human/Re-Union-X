@@ -2662,7 +2662,9 @@ function botProfiles() {
   const date = String(storyCtx().shopFrom).slice(0, 10);
   const key = [state.seed, state.day, state.lux, date, ids].join('|');
   if (botMemo && botMemo.key === key) return botMemo.list;
-  const ctx = pvpOpponentCtx({ startTime: date, holdKeyblade: ids, validHoldKeyblade: ids.length }, 0);
+  const medals = new Map(masterRows('medal').map((r) => [r.medalId, r])), opponents = pvpOpponentCtx({ startTime: date, holdKeyblade: ids, validHoldKeyblade: ids.length }, 0);
+  const ctx = { ...opponents, lines: bots.medalLines(opponents.pool, masterRows('medal')),
+    expAt: (medalId, level) => (level > 1 ? medalExpToPass(medals.get(medalId), level - 1) : 0) };
   const avatar = userAvatarData();
   const need = luxLevels(), progress = (b, k) => ({ ...botProgress(b, state.lux[k], need), weekLux: state.lux[k] - state.from[k] });
   botMemo = { key, list: bots.roster(state.seed).map((b, k) => bots.build({ ...b, ...progress(b, k) }, ctx, avatar)).filter(Boolean) };
@@ -2763,7 +2765,7 @@ function companionChoices() {
   return botProfiles().map(({ index, name, userAvatar: { bodyPartsId }, userMedal }) => {
     const medal = medals.get(userMedal.medalId);
     return { index, name, outfit: outfits.get(bodyPartsId), card: outfitCard(bodyPartsId), party: mine.has(index),
-      medal: { name: `${medal.name}\u00a0${medal.rare}\u2605`, kind: medalKind(medal), effect: attacks.get(medal.burstId)?.description || '' } };
+      medal: { name: `${medal.name}\u00a0${medal.rare}\u2605 LV\u00a0${userMedal.level}`, kind: medalKind(medal), effect: attacks.get(medal.burstId)?.description || '' } };
   });
 }
 
@@ -8086,6 +8088,7 @@ module.exports._test = {
   respondGameCatalogWeb, gameCatalogEvents, gameCatalogCards, gameCatalogOn, eventsTabNow, respondCoinIcon, coinWallet, // server/test-game-catalog.js
   raidIndex, respondSphereCheck, respondSphereUpdate, userSphereAll, raidPageCtx, // server/test-raid-boards.js
   storyCtx, // server/test-raid-routes.js, server/test-raid-boards.js (the Shop week the raids follow)
+  medalExpToPass, // server/test-bots-server.js
   respondShopCampaign, // server/test-shop-campaign.js (Task 15)
   fileMd5, MD5_CACHE_FILE, // server/test-md5-cache.js (startup MD5 cache on disk)
   writeResourceState, noteGameAtHome, resourceFiles, resourceChain, resourcePlan, respondResource, // server/test-resource-state.js, test-resource-remote.js
