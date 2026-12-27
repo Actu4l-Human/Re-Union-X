@@ -184,11 +184,25 @@ run('the_lender_page_describes_each_medal', () => {
 });
 
 run('the_next_room_gets_the_chosen_rules', () => {
-  const rules = () => { const { crew, ...rest } = t.crossCompany(); return [crew.length, rest]; };
-  assert.deepStrictEqual(rules(), [1, { power: 50, help: 5 }]);
+  const rules = () => { const { crew, help } = t.crossCompany(); return [crew.length, crew[0].power, help]; };
+  pick(t.botProfiles().find((p) => p.level >= t.luxRankFor(t.player.lux)).index); // with their full strength
+  assert.deepStrictEqual(rules(), [1, 50, 5]);
   choose('cross', 3); choose('power', 100); choose('help', 0);
-  assert.deepStrictEqual(rules(), [3, { power: 100, help: 0 }]);
+  assert.deepStrictEqual(rules(), [3, 100, 0]);
   reset();
+});
+
+run('the_pages_show_how_strong_each_companion_is', () => {
+  const { lux, bots } = t.player;
+  Object.assign(t.player, { lux: 1000000, bots: { seed: bots.seed } }); // so that some are above the player and some below
+  const own = t.luxRankFor(t.player.lux), shown = (level) => `LV\u00a0${level} \u00b7 ${level >= own ? 100 : Math.round(100 * level / own)}%`;
+  assert.ok(t.botProfiles().some((p) => p.level < own));
+  for (const list of ['crew', 'helpers']) {
+    const page = web('GET', `/web/options/${list}`).body;
+    for (const { index, name, level } of t.botProfiles()) assert.ok(page.split(`name="${list}/${index}"`)[1].split('</label>')[0].includes(shown(level)), `${list}: ${name}, ${shown(level)}`);
+  }
+  assert.ok(!web('GET', '/web/options/lenders').body.includes('their strength')); // there the Medal counts
+  Object.assign(t.player, { lux, bots });
 });
 
 run('at_most_five_companions_are_chosen', () => {

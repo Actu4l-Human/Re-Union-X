@@ -111,6 +111,9 @@ function element(profile, base, partyId = 0) {
     keybladeId: profile.keybladeId, partyId, isParty: partyId ? 1 : 0, userMedal: profile.userMedal, userSkills: [], userAvatar: profile.userAvatar };
 }
 
+/** how much of what a companion can do in a battle they do beside a player of level `own`: all of it from that level on, less below it */
+const strength = (level, own) => Math.min(1, level / own);
+
 function raidUser(profile) {
   return { userId: profile.userId, name: profile.name, level: profile.level, userAvatar: profile.userAvatar };
 }
@@ -214,4 +217,4 @@ const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux,
 const levelOf = (quest) => quest / QUESTS;
 
 module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, UNIONS, SURFACES, PARTIES,
-  on, isBot, roster, medalLines, build, element, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };
+  on, isBot, roster, medalLines, build, element, strength, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };

@@ -22,17 +22,17 @@ const SECTIONS = [
     { id: 'crew', of: 'cross', name: 'Who joins',
       text: 'They join your Union Cross rooms before anyone else, in the order you chose them.' },
     { id: 'power', of: 'cross', choices: [25, 50, 75, 100].map((n) => [n, `${n}%`]), def: 50, name: 'Strength', when: NEXT_ROOM,
-      text: 'How much of your damage each of them deals. You stay the damage MVP.' },
+      text: 'How much of your damage a companion of your level or above deals. Those below it deal less. You stay the damage MVP.' },
     { id: 'help', of: 'cross', choices: [[1, '1 s'], [5, '5 s'], [10, '10 s'], [20, '20 s'], [0, 'Never']], def: 5, name: 'Help after a knockout', when: NEXT_ROOM,
       text: 'How long it takes until they get you up again.' },
   ]],
   ['raid', 'raid', 'Raids', [
     { id: 'raid', choices: upTo(3), def: 3, name: 'Raid helpers', when: 'It counts from the next raid fight you lose.',
-      text: 'After a raid fight you lose, they take HP from your boss: 12.5% with one, 20% with two, 25% with three.' },
+      text: 'After a raid fight you lose, they take HP from your boss: up to 12.5% with one, 20% with two, 25% with three. Those below your level take less.' },
     { id: 'helpers', of: 'raid', name: 'Who helps',
       text: 'They strike before anyone else, in the order you chose them. The first one also brings the raid boss of a companion.' },
     { id: 'relief', choices: SWITCH, def: 1, name: 'Raid boss of a companion', when: 'It counts from the next boss you defeat.',
-      text: 'Once a day, after you defeat your own boss, you can fight a second one that has already lost HP.' },
+      text: 'Once a day, after you defeat your own boss, you can fight a second one that has already lost up to 40% of its HP.' },
   ]],
   ['support', 'medal', 'Shared Medals', [
     { id: 'support', choices: upTo(5), def: 5, name: 'Supporters', when: 'You see it in the next supporter list.',
@@ -144,16 +144,20 @@ function optionsPage(saved, namesOf, allowed) {
   return page('Options', `<p class="n">Saved with your game. No restart needed.</p>${cards || '<p class="n">This server was started without companions.</p>'}`, '/web/notices');
 }
 
-/** the page of a list; companions: [{ index, name, outfit, card (its picture, or null), party, medal: { name, kind, effect } }] */
+/** the page of a list; companions: [{ index, name, level, strength (bots.js), outfit, card (its picture, or null), party, medal: { name, kind,
+ *  effect } }] */
 function crewPage(list, saved, companions) {
   const crew = crewOf(saved, list.id), option = optionOf(list);
-  const about = list.medal ? ({ medal }) => `<em>${esc(medal.name)}</em>${esc(`${medal.kind}. ${medal.effect}`)}` : ({ outfit }) => esc(outfit);
+  const about = list.medal ? ({ medal }) => `<em>${esc(medal.name)}</em>${esc(`${medal.kind}. ${medal.effect}`)}`
+    : ({ level, strength, outfit }) => `<em>LV\u00a0${level} \u00b7 ${Math.round(100 * strength)}%</em>${esc(outfit)}`;
   const rows = companions.map((c) => {
     const at = crew.indexOf(c.index);
     return `<label class="mate"><input type="checkbox" name="${list.id}/${c.index}"${at < 0 ? '' : ' checked'}><span class="pic">${c.card ? `<img src="${esc(c.card)}" alt="" loading="lazy">` : special.icon('avatar')}</span>`
       + `<span class="ot"><b>${esc(c.name)}${c.party ? '<span class="in">in your party</span>' : ''}</b><small>${about(c)}</small></span><span class="no" id="no-${c.index}">${at < 0 ? '' : at + 1}</span><i></i></label>`;
   });
-  return page(list.name, `<p class="n">Tap up to ${mostInWords(list)}. ${esc(list.text)}</p><p class="n">You set their number under Options. It is ${valueOf(saved, list.of)} now.</p>`
+  return page(list.name, `<p class="n">Tap up to ${mostInWords(list)}. ${esc(list.text)}</p>`
+    + (list.medal ? '' : '<p class="n">The percentage is their strength: 100% from your own level on, less below it.</p>')
+    + `<p class="n">You set their number under Options. It is ${valueOf(saved, list.of)} now.</p>`
     + `<div class="crew" data-when="${esc(option.when)}">${rows.join('')}</div>`, '/web/options');
 }
 

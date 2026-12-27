@@ -787,7 +787,8 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   which needs `boardUsers: []` even when the player follows nobody.
 - **Options page** (`options.js`, `GET /web/options`, opened from the Options row of Other > Notices): how many generated players each
   surface gets, and how the Union Cross companions act. `cross` 0 to 5 (1 by default), `power` 25, 50, 75 or 100 (% of the player's
-  damage, 50 by default), `help` 1, 5, 10 or 20 (seconds until they help a knocked-out player, 5 by default) or 0 (never), `raid` 0 to 3,
+  damage that a companion of the player's level or above deals, 50 by default), `help` 1, 5, 10 or 20 (seconds until they help a
+  knocked-out player, 5 by default) or 0 (never), `raid` 0 to 3,
   `support` 0 to 5, `relief`, `party`, `chat` and `ranking` on or off, and `pace` 0, 50, 100, 200 or 400 (hundredths of a level a companion gains
   on an average day, 100 by default). A choice is sent at once (`POST /web/options/<id>/<value>`) and kept in
   the save as `player.serverOptions`, so every save has its own. Three lists name the companions that come before anyone else: **Who joins**
@@ -797,6 +798,12 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   ask for, in the order they were chosen (`POST /web/options/<list>/<index>/<0|1>`, `player.serverOptions.<list>`). `closestBots` puts them
   first, then the player's party, then the companions of the day. `KHUX_BOTS` still wins: a surface the server was started without is not
   shown. To add an option or a list, add a row to `SECTIONS` and read it in `server.js`, with `botCount(id)` or `chosenCompanions(id)`.
+- **The level of a companion counts in battle** (`bots.js` `strength`): from the player's level on they do all they can, below it in
+  proportion, so at half the level half of it. It never exceeds what the player chose or what the rule allows. It scales three things: the
+  share of the player's damage in Union Cross (`power`, rounded up to a whole percent, so never nothing), the HP that raid helpers take
+  after a lost fight (12.5, 7.5 and 5% in their order), and the 40% that the raid boss of a companion has already lost. The pages of `crew`
+  and `helpers` show level and strength. The level counts because the player can see it, and because the attack of a deck says little at
+  the end of the story: 59,000 to 158,000 there among companions of about the same level.
 - **The unfinished scene of Dark Road** (`dark-scene.js`, official issue #11): the client keeps some state in its own preferences
   (`Cocos2dxPrefsFile.xml`), which all saves of a phone share. `dark_boss_movie_id` is the openId of the Quest it started. It is written
   at the start of a Quest and set to 0 after its last scene, and the next Dark Road login plays what is left. So a save at Quest 8 got the

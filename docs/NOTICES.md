@@ -399,7 +399,7 @@ Cross Coins go to **one balance** that never expires (not original), spent on th
 
 Tap **Begin**, then **Begin Now** under your deck: the room opens, **generated companions** join you (not original) and the battle starts. They follow you, fight the same enemies and help you up after a knockout.
 
-Under **Other › Notices › Options** you choose how many come along, from none to five, who joins, how hard they hit and how fast they help you up. Until you change it, one comes along: a member of your party, or another generated player who changes every day. A companion then deals half of your damage and helps you up after about five seconds.
+Under **Other › Notices › Options** you choose how many come along, from none to five, who joins, how hard they hit and how fast they help you up. Until you change it, one comes along: a member of your party, or another generated player who changes every day. A companion of your level or above then deals half of your damage, one below it less. They help you up after about five seconds.
 
 Nobody else can join: this restoration has a single player, so party play, public matching and invitations are not available (not original). **Begin with Party** can be pressed when you are in a party, but it only shows a connection error: its waiting room is incomplete in our data. Tap **Begin Now** instead.
 
@@ -1211,7 +1211,7 @@ The quest top shows the weekday AP; on Saturday and Sunday the yellow «Bonus Ti
 
 Raids are **solo for now**: no other player joins your fight. Every raid can be won alone with its original HP, over several attempts.
 
-**Generated companions** help (not original). After a fight you lose, up to three of them take **25%** of the HP of your boss together, but never its last point; fewer helpers take less. You choose how many help, and who, under **Other › Notices › Options**. Once a day, after you defeat your own boss, the boss of a companion appears in the list with part of its HP already gone: a win pays like one of yours, but your boss level stays the same and no level rewards are given.
+**Generated companions** help (not original). After a fight you lose, up to three of them take up to **25%** of the HP of your boss together, but never its last point. Fewer helpers take less, and so do companions below your level. You choose how many help, and who, under **Other › Notices › Options**. Once a day, after you defeat your own boss, the boss of a companion appears in the list with part of its HP already gone: a win pays like one of yours, but your boss level stays the same and no level rewards are given.
 
 A boss you do not defeat **keeps the damage** you dealt: it stays on the field with the HP it has left until you defeat it or its timer runs out and it escapes. The first fight costs 0 AP; each further attempt costs the AP shown.
 

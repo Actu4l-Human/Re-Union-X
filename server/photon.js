@@ -469,7 +469,7 @@ function sendLogged(sock, log) {
 // (/multi/clear took 3-5 s on phones, bench 08-12) must not hold the replies to the client's PINGs, or the client drops the room
 // and reports 1040 connectionErrorReturn. The real Photon was a separate server too. KHUX_PHOTON_THREAD=0: in the server thread.
 // Returns the Worker (or the socket when in the server thread); log lines are forwarded to logOut.
-// setCompanions({ crew, power, help }) selects the next room's companions (cross-companion.js createCompanions); null: solo.
+// setCompanions({ crew, help }) selects the next room's companions (cross-companion.js createCompanions); null: solo.
 function startPhoton(port, logOut = console.log, address) {
   if (process.env.KHUX_PHOTON === '0') return null;
   if (process.env.KHUX_PHOTON_THREAD !== '0') {

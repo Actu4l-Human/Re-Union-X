@@ -152,6 +152,11 @@ run('lines_of_medals', () => {
   assert.deepStrictEqual(bots.medalLines(pool, rows), [{ id: 4, 2: pool[0], 3: pool[1], 4: pool[2] }, { id: 13, 5: pool[3], 6: pool[5] }]);
 });
 
+run('a_companion_below_the_players_level_is_weaker', () => {
+  const pairs = [[76, 76], [159, 76], [38, 76], [19, 76], [1, 1]]; // [the companion's level, the player's]
+  assert.deepStrictEqual(pairs.map(([level, own]) => bots.strength(level, own)), [1, 1, 0.5, 0.25, 1]);
+});
+
 run('nothing_to_carry', () => {
   const bot = { ...bots.roster(42)[0], level: 50 };
   assert.strictEqual(bots.build(bot, { ...context(), lines: [] }, avatar), null);

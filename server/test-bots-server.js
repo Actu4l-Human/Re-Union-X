@@ -90,12 +90,13 @@ run('off', () => {
     { cwd: __dirname, env: { ...process.env, KHUX_BOTS: '0' } });
   assert.strictEqual(child.status, 0, child.stderr?.toString());
 });
+const joining = () => t.crossCompanions().map(({ power, ...who }) => who);
 run('cross_uses_the_current_roster', () => {
   const second = t.botProfiles()[1];
   try {
     assert.ok(t.botProfiles().some((p) => p.userId === t.crossCompanions()[0].userId));
     t.player.party = { members: [second.index] };
-    assert.deepStrictEqual(t.crossCompanions(), [{ userId: second.userId, name: second.name, look: second.userAvatar }]);
+    assert.deepStrictEqual(joining(), [{ userId: second.userId, name: second.name, look: second.userAvatar }]);
     process.env.KHUX_BOTS = '0';
     assert.deepStrictEqual(t.crossCompanions(), []);
   } finally {
@@ -120,9 +121,19 @@ run('every_bot_can_join_a_cross_room', () => {
   }
   delete t.player.party;
 });
-run('selected_profile', () => {
+run('in_a_cross_room_the_level_of_a_companion_counts', () => {
   t.player.lux = 1000000;
   t.player.bots = { seed: t.player.bots.seed }; // a save from before they had a Lux of their own
+  const own = t.luxRankFor(t.player.lux), profiles = t.botProfiles(), weaker = profiles.filter((p) => p.level < own);
+  assert.ok(weaker.length && weaker.length < profiles.length, `${weaker.length} of them are below level ${own}`);
+  for (const p of profiles) {
+    t.player.party = { members: [p.index] };
+    const [{ power }] = t.crossCompanions(), share = 50 * p.level / own, who = `${p.name}, level ${p.level} of ${own}: ${power}%`;
+    assert.ok(share >= 50 ? power === 50 : power >= share && power < share + 1, who);
+  }
+  delete t.player.party;
+});
+run('selected_profile', () => {
   const p = t.botProfiles()[0];
   const profile = (userId) => call(t.respondUserProfile, { userId });
   const out = profile(p.userId);
@@ -149,7 +160,7 @@ run('party_integration', () => {
   assert.strictEqual(t.player.chat.messages[0].messageData, 'Welcome to the party!');
   const members = request('/party/member/list').partyUserList;
   const leader = partyList[0].partyLeader;
-  assert.deepStrictEqual(t.crossCompanions(), [{ userId: leader.supportUserId, name: leader.userName, look: leader.userAvatar }]);
+  assert.deepStrictEqual(joining(), [{ userId: leader.supportUserId, name: leader.userName, look: leader.userAvatar }]);
   assert.ok(members.some((m) => m.supportUserId === t.botReply('Hi', 2).userId));
   assert.strictEqual(request('/ranking/lux').luxRanking.rankingDatas[12].userData.user.userId, 1);
   request('/party/leave');

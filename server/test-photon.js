@@ -131,8 +131,8 @@ function record(body) {
 const companion = { userId: 200007, name: 'Hollis', look: { gender: 1, hairPartsId: 31, hairColorPartsId: 32, facePartsId: 33, bodyPartsId: 34,
   skinPartsId: 35, accessoriesPartsIds: [36, 37] } };
 const crew = ['Hollis', 'Linnea', 'Faye', 'Marek', 'Nyra', 'Osric'].map((name, i) => ({ userId: 200007 + i, name, look: { ...companion.look, hairPartsId: 41 + i } }));
-// what a room gets (server.js crossCompany): the companions, their share of the player's damage in percent, the seconds until they help
-const company = (bots, rules) => ({ crew: bots, power: 50, help: 5, ...rules });
+// what a room gets (server.js crossCompany): the companions, each with their share of the player's damage in percent, and the seconds until they help
+const company = (bots, rules) => ({ crew: bots.map((bot) => ({ power: 50, ...bot })), help: 5, ...rules });
 const local = Buffer.alloc(42);
 local.writeBigUInt64LE(1n); local.write('Local', 8); local[41] = 1;
 const words = (...n) => { const b = Buffer.alloc(4 * n.length); n.forEach((v, i) => b.writeInt32LE(v, i * 4)); return b; };
@@ -406,11 +406,18 @@ run('three_companions_send_one_support', () => withRoom((r, join) => {
 run('the_chosen_strength_of_the_companions', () => {
   // [percent, the player's damage, a companion's]: always less than the player, who stays the damage MVP
   for (const [power, mine, theirs] of [[25, 9001n, 2250n], [75, 9001n, 6750n], [100, 9001n, 9000n], [100, 1n, 0n], [100, 0n, 0n]]) withRoom((r, join) => {
-    r.h.setCompanions(company([companion], { power })); join();
+    r.h.setCompanions(company([{ ...companion, power }])); join();
     const out = published(r, { [hit(1n, 12)]: record(damage(3, mine)), vv541: record(total(mine)) });
     assert.deepStrictEqual([body(out[hit(200007n, 12)]), body(out.vv54200007)], [damage(3, theirs, 1), total(theirs)], `${power}% of ${mine}`);
   });
 });
+
+run('each_companion_deals_a_share_of_their_own', () => withRoom((r, join) => {
+  r.h.setCompanions(company([{ ...crew[0], power: 75 }, { ...crew[1], power: 14 }])); join();
+  const out = publishedBy(r, { [hit(1n, 12)]: record(damage(3, 9001n)), vv541: record(total(9001n)) });
+  assert.deepStrictEqual(out.map(([actor, props], i) => [actor, body(props[hit(BigInt(200007 + i), 12)]), body(props[`vv54${200007 + i}`])]),
+    [[2, damage(3, 6750n, 1), total(6750n)], [3, damage(3, 1260n, 1), total(1260n)]]);
+}));
 
 run('the_chosen_time_until_the_companions_help', () => withRoom((r, join) => withTimers((timers) => {
   for (const [help, after] of [[1, [1000]], [20, [20000]], [0, []]]) { // 0: never

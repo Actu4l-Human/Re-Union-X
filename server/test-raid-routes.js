@@ -50,7 +50,7 @@ function world(opts = {}) {
     inventoryBlocks: () => ({ userSkills: [{ userSkillId: 1 }], userMedals: [{ userMedalId: 9 }], userMaterials: [], userKeyblades: [{ userKeybladeId: 1 }], userAvatarParts: [],
       userTitles: (w.player.titles || []).map((titleId, i) => ({ userTitleId: i + 1, titleId })) }),
     inventorySnapshot: () => null, send: (res, code, body) => { w.sentCode = code; w.sent = body; }, ret: () => ({ ok: 1 }), clock: { dayIndex: require('./clock').dayIndex, weekEnd: (ms) => ms + 1000, monthIndex: (ms) => { const d = new Date(ms - 8 * 3600e3); return d.getUTCFullYear() * 12 + d.getUTCMonth(); } },
-    apNow: () => w.ap, changeAp: (d) => { w.ap += d; }, raidUser: () => USER, supportUsers: (id) => (id ? [{ supportUserId: id }] : []),
+    apNow: () => w.ap, changeAp: (d) => { w.ap += d; }, raidUser: () => opts.user || USER, supportUsers: (id) => (id ? [{ supportUserId: id }] : []),
     guiltLists: () => ({ guiltBurstFirstUserMedalIds: [], guiltBurstMaxUserMedalIds: [] }),
     battlePoints: (getPoint, burst, factor = 1) => { const lux = (Number(getPoint?.lux) || 0) * factor; w.lux += lux; w.burst = burst; w.luxFactor = factor; return lux; }, beginBattle: (k) => { w.keyblade = k; },
     onDefeat: (boss) => { w.defeats = (w.defeats || 0) + 1; w.defeated = boss.raidId; },
@@ -188,6 +188,23 @@ const tests = {
       assert.strictEqual(w.call('list').selfRaid.raid.parts[0].hp, hp);
       assert.deepStrictEqual(w.call('member', { raidId }).cooperators.slice(1).map((c) => [c.user.userId, c.damage]), split);
     }
+  },
+  helpers_below_the_players_level_take_less() {
+    const user = { ...USER, level: 100 }, levels = [250, 40, 20], struck = [[200001, 125], [200002, 30], [200003, 10]];
+    const w = world({ user, helpers: () => helpers().map((h, i) => ({ ...h, level: levels[i] })) });
+    const { raidId } = w.spawn();
+    w.start(); w.clearParts([900, 100, 200]);
+    assert.strictEqual(w.call('list').selfRaid.raid.parts[0].hp, 900 - 165);
+    assert.deepStrictEqual(w.call('member', { raidId }).cooperators.slice(1).map((c) => [c.user.userId, c.damage]), struck);
+  },
+  the_boss_of_a_companion_below_the_players_level_has_lost_less() {
+    const w = world({ user: { ...USER, level: 100 }, reliefHost: () => ({ ...helpers()[0], level: 50 }) });
+    w.spawn(); w.start(); w.clearParts([0, 0, 0]);
+    const { raid } = w.call('list').raids[0];
+    assert.deepStrictEqual(raid.parts.map((p) => p.hp), [800, 80, 160]);
+    w.call('start', { raidId: raid.raidId });
+    w.call('clear', { parts: [{ partsId: 1, hp: 0, damage: 800 }] });
+    assert.strictEqual(w.call('member', { raidId: raid.raidId }).cooperators[1].damage, 260);
   },
   raid_support_counts_the_raids_helped_in() {
     const w = world({ helpers, reliefHost: () => helpers()[0] }), helped = () => w.player.raid.helped;

@@ -34,11 +34,11 @@ function seal(body) {
 }
 
 /**
- * crew: [{ userId, name, look }] (look: the userAvatar fields); power: the percentage of the player's damage each one deals; help: the
- * seconds until they help a knocked-out player, 0 = never; player: the actor properties the client joined with.
+ * crew: [{ userId, name, look, power }] (look: the userAvatar fields; power: the percentage of the player's damage this one deals); help:
+ * the seconds until they help a knocked-out player, 0 = never; player: the actor properties the client joined with.
  * null when there is no companion or those are not readable: the room stays solo.
  */
-function createCompanions({ crew: bots, power, help }, player) {
+function createCompanions({ crew: bots, help }, player) {
   if (!bots.length) return null;
   const self = open(player?.Qt1D, 42), worn = open(player?.QPEA, 48);
   if (!self || !worn || typeof player.LL4A !== 'boolean') return null;
@@ -49,7 +49,7 @@ function createCompanions({ crew: bots, power, help }, player) {
   let assumed = false; // the end of the path is where the player was going, not a place it reported
   let last = null;     // the player's last report of the walk it is on: { x, y }
   // the player is actor 1; at, to: where the companion walks from and to
-  const crew = bots.map(({ userId }, place) => ({ actor: place + 2, id: BigInt(userId), gap: gapOf(place), step: stepOf(place), at: [0, 0], to: [0, 0] }));
+  const crew = bots.map(({ userId, power }, place) => ({ actor: place + 2, id: BigInt(userId), power: BigInt(power), gap: gapOf(place), step: stepOf(place), at: [0, 0], to: [0, 0] }));
 
   const joins = crew.map(({ actor, id }, place) => {
     const { name, look } = bots[place];
@@ -105,10 +105,11 @@ function createCompanions({ crew: bots, power, help }, player) {
     return true;
   });
   const writeWalk = (body, { at, to }, offset) => [...at, ...to].forEach((v, i) => body.writeInt32LE(v, offset + i * 4));
-  /** turns the player's damage at `at` into a companion's: below the player's own, who stays the damage MVP */
-  function share(body, at) {
-    const mine = body.readBigUInt64LE(at), part = mine * BigInt(power) / 100n;
-    body.writeBigUInt64LE(part && part === mine ? mine - 1n : part, at);
+  /** a record of the player with the damage at `at` as this companion's: below the player's own, who stays the damage MVP */
+  function dealt(body, at, { power }) {
+    const own = Buffer.from(body), mine = body.readBigUInt64LE(at), part = mine * power / 100n;
+    own.writeBigUInt64LE(part && part === mine ? mine - 1n : part, at);
+    return seal(own);
   }
 
   return {
@@ -130,21 +131,17 @@ function createCompanions({ crew: bots, power, help }, player) {
         } else if (key === `vv54${playerId}`) {   // u64 total damage
           const body = open(value, 8);
           if (!body) continue;
-          share(body, 0);
-          const total = seal(body);
-          crew.forEach((c, i) => { out[i].props[`vv54${c.id}`] = total; });
+          crew.forEach((c, i) => { out[i].props[`vv54${c.id}`] = dealt(body, 0, c); });
         } else if (key.startsWith('CGSB')) {
           // CGSB<base64 of u64 user id, i32 enemy>, 20 bytes: u32 enemy generation, u64 total damage, u32 attack (burstId), u32.
           // The client plays the increase as the partner's next attack.
           const body = open(value, 20), target = Buffer.from(key.slice(4), 'base64');
           if (!body || target.length !== 12) continue;
-          share(body, 4);
           body.writeUInt32LE(SWING, 12);
           body.writeUInt32LE(0, 16);
-          const damage = seal(body);
           crew.forEach((c, i) => {
             target.writeBigUInt64LE(c.id, 0);
-            out[i].props[`CGSB${target.toString('base64')}`] = damage;
+            out[i].props[`CGSB${target.toString('base64')}`] = dealt(body, 4, c);
           });
         }
       }

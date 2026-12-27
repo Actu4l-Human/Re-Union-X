@@ -10,11 +10,12 @@ const rewards = require('./raid-rewards');
 const calendar = require('./raid-calendar');
 const { raidAp0Ids } = require('./make-ev-campaign');
 const windows = require('./raid-windows');
+const { strength } = require('./bots');
 
 const USER_ID = 1; // the only player: same id as userObject and supportUserId of server.js
-// three helpers take HELP_SHARE of the boss's HP after a lost fight, each its percentage of that; fewer helpers take less
-const HELP_SHARE = 0.25, HELP_SPLIT = [50, 30, 20];
-const helpOf = (team) => HELP_SPLIT.slice(0, team.length).reduce((a, b) => a + b, 0);
+// Three helpers take HELP_SHARE of the boss's HP after a lost fight, each its percentage of that. The boss that a companion brings has lost
+// RELIEF_SHARE of it. Both are for companions of the player's level or above: the others do less (strength)
+const HELP_SHARE = 0.25, HELP_SPLIT = [50, 30, 20], RELIEF_SHARE = 0.4;
 const SPAWN_POINTS = 8600, SPAWN_POINTS_BONUS = 6000; // misc 110; bonus time: 2 eggs of 3000 (inferred, plan decision 3)
 const BONUS_HOURS = new Set([2, 8, 14, 20]); // PT, one hour each, on the real clock (plan decision 4)
 // Bonus-time level step (notices #44500 2018-09-17 .. #55884 2019-08-01: «The raid boss will gain an increased 2 levels upon
@@ -282,7 +283,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
       const day = clock.dayIndex(nowMs);
       const host = r.reliefDay !== day && reliefHost();
       if (host) {
-        const next = fight.reliefBoss(boss, nowMs);
+        const next = fight.reliefBoss(boss, nowMs, 1 - RELIEF_SHARE * strength(host.level, raidUser().level));
         r.relief = { boss: next, host, hostDamage: next.parts.reduce((sum, p) => sum + p.maxHp - p.hp, 0) };
         r.reliefDay = day;
         tell('host', [{ userId: host.userId }]);
@@ -319,13 +320,14 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
 
   // After a lost fight. boss.helpers keeps who took how much: the results come later, when others may be on the options page or on duty
   function helpersStrike(boss) {
-    const team = helpers(), taken = fight.helpFight(boss, HELP_SHARE * helpOf(team) / 100);
+    const own = raidUser().level, team = helpers().map((user, i) => ({ user, share: HELP_SPLIT[i] * strength(user.level, own) }));
+    const all = team.reduce((sum, { share }) => sum + share, 0), taken = fight.helpFight(boss, HELP_SHARE * all / 100);
     if (!taken) return;
     boss.helpers ||= [];
     const joined = [];
-    team.forEach((user, i) => {
-      const damage = Math.floor(taken * HELP_SPLIT[i] / helpOf(team));
-      if (!damage) return; // the boss had hardly any HP left
+    for (const { user, share } of team) {
+      const damage = Math.floor(taken * share / all);
+      if (!damage) continue; // the boss had hardly any HP left
       const known = boss.helpers.find((h) => h.user.userId === user.userId);
       if (known) known.damage += damage;
       else {
@@ -333,7 +335,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
         countHelp(user.userId);
         joined.push({ userId: user.userId, damage });
       }
-    });
+    }
     if (joined.length) tell('help', joined);
   }
 

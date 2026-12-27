@@ -2762,9 +2762,10 @@ function outfitCard(bodyPartsId) {
 function companionChoices() {
   const mine = new Set(player.party?.members || []), outfits = new Map(masterRows('avatarParts').map((p) => [p.avatarPartsId, p.name]));
   const medals = new Map(masterRows('medal').map((r) => [r.medalId, r])), attacks = new Map(masterRows('burst').map((r) => [r.burstId, r]));
-  return botProfiles().map(({ index, name, userAvatar: { bodyPartsId }, userMedal }) => {
+  const own = luxRankFor(player.lux || 0);
+  return botProfiles().map(({ index, name, level, userAvatar: { bodyPartsId }, userMedal }) => {
     const medal = medals.get(userMedal.medalId);
-    return { index, name, outfit: outfits.get(bodyPartsId), card: outfitCard(bodyPartsId), party: mine.has(index),
+    return { index, name, level, strength: bots.strength(level, own), outfit: outfits.get(bodyPartsId), card: outfitCard(bodyPartsId), party: mine.has(index),
       medal: { name: `${medal.name}\u00a0${medal.rare}\u2605 LV\u00a0${userMedal.level}`, kind: medalKind(medal), effect: attacks.get(medal.burstId)?.description || '' } };
   });
 }
@@ -7727,9 +7728,13 @@ function multiScheduleData() {
   return multiSchedule;
 }
 let multiInstance = null;
-const crossCompanions = () => closestBots(botCount('cross'), chosenCompanions('crew')).map((p) => ({ userId: p.userId, name: p.name, look: p.userAvatar }));
+function crossCompanions() {
+  const power = options.valueOf(player.serverOptions, 'power'), own = luxRankFor(player.lux || 0);
+  return closestBots(botCount('cross'), chosenCompanions('crew'))
+    .map((p) => ({ userId: p.userId, name: p.name, look: p.userAvatar, power: Math.ceil(power * bots.strength(p.level, own)) }));
+}
 // what the next Union Cross room gets (multi.js -> photon.js -> cross-companion.js)
-const crossCompany = () => ({ crew: crossCompanions(), power: options.valueOf(player.serverOptions, 'power'), help: options.valueOf(player.serverOptions, 'help') });
+const crossCompany = () => ({ crew: crossCompanions(), help: options.valueOf(player.serverOptions, 'help') });
 
 function multi() {
   return multiInstance ??= makeMulti({

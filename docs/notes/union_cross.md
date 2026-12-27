@@ -396,7 +396,8 @@ Code 3 carries movement, not medal attacks. The first four 32-bit values in its 
 
 The bot surface `cross` puts generated players in the room, as many as the player chose on the options page (`options.js`, 0 to 5,
 1 by default): the chosen ones, then the members of the player's party, its leader first, then the bots of the day. The page also sets
-their damage (`power`) and when they help a knocked-out player (`help`). `multi.js` hands all of it to `photon.js` when a room is
+their damage (`power`, for a companion of the player's level or above; those below it deal less, see `strength` in [server.md](server.md))
+and when they help a knocked-out player (`help`). `multi.js` hands all of it to `photon.js` when a room is
 created, so a change counts from the next room. The 4.3.1 client has the whole co-op. It draws a partner, walks it and plays its attacks
 from the records the partner's own client sends. `photon.js` handles the protocol and seats them as actors 2 to 6.
 `cross-companion.js` writes their records from the player's own.
@@ -412,7 +413,7 @@ count and the element type `0x69`.
 | `QPEA` | avatar parts, Keyblade in hand | its own look, the player's Keyblade |
 | `JT8W<user ID>` | state, enemy, area, position, destination | the player's state and enemy, its own position |
 | event 3 | walk | a walk along the player's path that stops 100 units short, and 60 more for each companion before it |
-| `CGSB<base64 of user ID and enemy>` | damage total, attack ID | the chosen share of the player's damage, attack 1 |
+| `CGSB<base64 of user ID and enemy>` | damage total, attack ID | their own share of the player's damage, attack 1 |
 | `vv54<user ID>` | total damage | the same share, at 100 % one point less, so that the player stays the damage MVP |
 | `tHgM<base64 of helper ID and player ID>` | knockout number, supports given for it | the knockout number twice with helper ID 0, the chosen time after the player goes down, once for the whole room; nothing at «Never» |
 
