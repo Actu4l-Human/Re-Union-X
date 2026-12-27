@@ -1954,6 +1954,7 @@ function sphereBonus() {
   return player.sphereBonus || { hp: 0, ap: 0, cost: 0 };
 }
 
+const luxLevels = () => masterRows('player').filter((r) => r.lv >= 1 && r.lv <= miscValue(100, 999)).map((r) => r.needExp); // where each level begins
 function luxRankFor(lux) {
   // fino al livello massimo (misc 100): la tabella ha una riga in piu' (make-lux-levels.js)
   const max = miscValue(100, 999);
@@ -2613,28 +2614,30 @@ function selfPlayerElement(now, medal, partyId = 0) {
   };
 }
 
-// Only the seed is saved. Rebuild on a new story date or a change to the player's Keyblades.
+// The save keeps the seed and what the companions have gained (bots.advance). The rest is rebuilt on a new day of the game, on a new story
+// date or on a change to the player's Keyblades.
 var botMemo = null;
 function botProfiles() {
-  if (!player.bots) { player.bots = { seed: (realNow() & 0x7fffffff) || 1 }; savePlayer(); }
+  const today = clock.dayIndex(realNow()), state = (player.bots ||= { seed: (realNow() & 0x7fffffff) || 1 });
+  if (state.day !== today) {
+    bots.advance(state, today, { lux: player.lux || 0, need: luxLevels(), pace: options.valueOf(player.serverOptions, 'pace') / 100 });
+    savePlayer();
+  }
   const ids = ownedKeyblades().map((k) => k.keybladeId);
   const date = String(storyCtx().shopFrom).slice(0, 10);
-  const key = `${player.bots.seed}|${date}|${ids.join(',')}`;
+  const key = [state.seed, state.day, state.lux, date, ids].join('|');
   if (botMemo && botMemo.key === key) return botMemo.list;
   const ctx = pvpOpponentCtx({ startTime: date, holdKeyblade: ids, validHoldKeyblade: ids.length }, 0);
   const avatar = userAvatarData();
-  botMemo = { key, list: bots.roster(player.bots.seed).map((b) => bots.build(b, ctx, avatar)).filter(Boolean) };
+  const progress = (k) => ({ lux: state.lux[k], weekLux: state.lux[k] - state.from[k], level: luxRankFor(state.lux[k]) });
+  botMemo = { key, list: bots.roster(state.seed).map((b, k) => bots.build({ ...b, ...progress(k) }, ctx, avatar)).filter(Boolean) };
   return botMemo.list;
 }
 const botById = (userId) => (bots.isBot(userId) ? botProfiles().find((p) => p.userId === Number(userId)) : undefined);
 const botElement = (p, now, partyId = 0) => bots.element(p, selfPlayerElement(now, sharedMedalData(now)), partyId);
-const botLux = (p) => bots.luxOf(p, player.lux || 0);
 const botUser = (p, now) => ({ ...userObject(now), userId: p.userId, nativeUserId: p.userId, userName: p.name, gender: p.userAvatar.gender, comment: bots.COMMENT });
 const botDetail = (p, partyId = 0) => ({ ...userDetailData(), level: p.level, luxRank: p.level, unionId: p.unionId, partyId, playTimezones: [], playFrequently: 0, isPet: 0 });
-function botRank(p) {
-  const mine = botLux(p);
-  return 1 + botProfiles().filter((q) => botLux(q) > mine).length + ((player.lux || 0) >= mine ? 1 : 0);
-}
+const botRank = (p) => 1 + botProfiles().filter((q) => q.lux > p.lux).length + ((player.lux || 0) >= p.lux ? 1 : 0);
 
 // how many bots a surface gets: none without its KHUX_BOTS switch, else the player's choice on the options page
 const botCount = (surface) => (bots.on(surface) ? options.valueOf(player.serverOptions, surface) : 0);
@@ -3049,9 +3052,9 @@ function respondUserProfile(res, body) {
   };
   const p = bots.on('profile') && botById(body?.userId);
   if (p) Object.assign(out, {
-    userData: { user: botUser(p, now), userPoint: out.userData.userPoint, userDetail: botDetail(p), lastActionDatetime: now },
+    userData: { user: botUser(p, now), userPoint: { ...out.userData.userPoint, lux: p.lux }, userDetail: botDetail(p), lastActionDatetime: now },
     userMedals: [p.userMedal], userSkills: [], userAvatar: p.userAvatar, userKeyblade: p.userKeyblade,
-    userRecord: { ...userRecord, getLux: botLux(p) }, userRanking: { lux: botLux(p), rank: botRank(p) },
+    userRecord: { ...userRecord, getLux: p.lux }, userRanking: { lux: p.lux, rank: botRank(p) },
     party: { ...out.party, unionId: p.unionId }, petBaseSlotMedal: 0,
   });
   send(res, 200, out);
@@ -4321,12 +4324,12 @@ function partyDeps() {
   return { send, ret, serverTime, serverTimeAt, clock, realNow, outTime, player, chatUrl: chatRoutes.CHAT_URL({ publicUrl: PUBLIC_URL }), userObject, userDetailData, userAvatarData, savePlayer, addPresent,
     selfElement: (now, partyId) => selfPlayerElement(now, sharedMedalData(now), partyId),
     botRows: (now) => botCount('ranking') ? botProfiles().map((p) => ({
-      userData: { user: botUser(p, now), userDetail: botDetail(p) }, userAvatar: p.userAvatar, lux: botLux(p),
+      userData: { user: botUser(p, now), userDetail: botDetail(p) }, userAvatar: p.userAvatar, lux: p.lux,
     })) : [],
     botParties,
     recruits: () => botCount('party') ? botProfiles().filter((p) => p.index % 3 === 1).map((p) => p.index) : [],
     botMembers: (indexes, now, partyId) => botCount('party') ? botProfiles().filter((p) => indexes.includes(p.index)).map((p) => ({
-      ...botElement(p, now, partyId), userKeyblade: p.userKeyblade, userRanking: { lux: botLux(p), rank: botRank(p) },
+      ...botElement(p, now, partyId), userKeyblade: p.userKeyblade, userRanking: { lux: p.weekLux, rank: botRank(p) }, // the home shows «Weekly Lux»
       lastStageId: stageNumber(lastStoryStageId()), comment: bots.COMMENT, linkPlatformId: '', userColosseumRanking: 0, userPvpRanking: 0,
       raidHelpNumber: p.index * 3,
     })) : [],

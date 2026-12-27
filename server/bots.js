@@ -37,7 +37,7 @@ function roster(seed) {
   return names.map((name, j) => {
     const index = j + 1;
     return { index, userId: BOT_BASE + index, name, seed: ((base >>> 0) * 131 + index * 7919) >>> 0,
-      luxFactor: Math.round(600 * Math.pow(0.025, j / (ROSTER_SIZE - 1))) / 100 };
+      luxFactor: Math.round(600 * Math.pow(0.025, j / (ROSTER_SIZE - 1))) / 100 }; // what they start with, times the player's Lux
   });
 }
 
@@ -68,7 +68,7 @@ function build(bot, ctx, ownAvatar) {
   const userKeyblade = ctx.keybladeElement(rows[0], BOT_KB_BASE + bot.index, 0, [], attack, defense);
   const userAvatar = [1, 2].some((g) => ctx.parts?.[g]?.[2]?.length)
     ? { ...ownAvatar, ...pickLook(mulberry32(bot.seed * 13 + 5), ctx.parts) } : ownAvatar;
-  return { index: bot.index, userId: bot.userId, name: bot.name, luxFactor: bot.luxFactor, level: 300,
+  return { index: bot.index, userId: bot.userId, name: bot.name, lux: bot.lux, weekLux: bot.weekLux, level: bot.level,
     unionId: 1 + Math.floor(rng() * 5), keybladeId: rows[0].keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade };
 }
 
@@ -81,8 +81,42 @@ function raidUser(profile) {
   return { userId: profile.userId, name: profile.name, level: profile.level, userAvatar: profile.userAvatar };
 }
 
-function luxOf(profile, playerLux) {
-  return Math.round(Math.max(Number(playerLux) || 0, 100000) * profile.luxFactor);
+// The companions' own progress. It counts in levels: a level costs more Lux the higher it is, so one pace suits a beginner and a veteran.
+// need: the Lux at which level 1, 2, 3... begins; a level has a fraction, the part of the way to the next one
+function levelAt(lux, need) {
+  const level = need.findIndex((n) => n > lux);
+  return level < 0 ? need.length : level + (lux - need[level - 1]) / (need[level] - need[level - 1]);
+}
+function luxAt(level, need) {
+  const full = Math.floor(level);
+  return full < need.length ? Math.round(need[full - 1] + (level - full) * (need[full] - need[full - 1])) : need[need.length - 1];
+}
+
+const WEEK = 7; // days, from Monday to Monday; also the most that counts after a break
+const NEAR = 20; // as many levels behind the player, a companion gains twice as much; as many ahead, half as much
+const chance = (seed, n) => mulberry32((seed + n * 2654435761) >>> 0)(); // 0 to 1, always the same for a companion and a day
+
+/** Lets the days of the game up to `today` pass for the companions of `state` (player.bots): seed, day (the last one counted), lux (of each, in
+ *  the order of the roster), week and from (their Lux when that week began). player: lux, need, and pace, the levels gained on an average day */
+function advance(state, today, { lux, need, pace }) {
+  const list = roster(state.seed), mine = levelAt(lux, need);
+  const open = (day) => {
+    const week = Math.floor(day / WEEK);
+    if (state.week !== week) Object.assign(state, { week, from: state.lux });
+  };
+  if (!state.lux) {
+    Object.assign(state, { day: today, lux: list.map((bot) => Math.round(Math.max(lux, 100000) * bot.luxFactor)) });
+    open(today);
+  }
+  for (let day = Math.max(state.day, today - WEEK) + 1; day <= today; day++) {
+    open(day);
+    state.lux = state.lux.map((had, k) => {
+      const { seed } = list[k], level = levelAt(had, need), behind = mine - level;
+      const habit = 0.5 + chance(seed, 0), form = 2 * chance(seed, day);
+      return Math.max(had, luxAt(level + pace * habit * form * (behind > 0 ? 1 + behind / NEAR : NEAR / (NEAR - behind)), need));
+    });
+  }
+  state.day = today;
 }
 
 function daily(list, day, count) {
@@ -92,4 +126,4 @@ function daily(list, day, count) {
 }
 
 module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, CHAT_LINES, SURFACES,
-  on, isBot, roster, build, element, raidUser, luxOf, daily };
+  on, isBot, roster, build, element, raidUser, advance, daily };

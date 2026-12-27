@@ -35,7 +35,7 @@ function shown() {
 }
 const DEFAULTS = { cross: [[0, 1, 2, 3, 4, 5], 1], power: [[25, 50, 75, 100], 50], help: [[1, 5, 10, 20, 0], 5],
   raid: [[0, 1, 2, 3], 3], support: [[0, 1, 2, 3, 4, 5], 5],
-  relief: [[0, 1], 1], party: [[0, 1], 1], ranking: [[0, 1], 1] };
+  relief: [[0, 1], 1], party: [[0, 1], 1], ranking: [[0, 1], 1], pace: [[0, 50, 100, 200, 400], 100] };
 const reset = () => { delete t.player.serverOptions; delete t.player.party; };
 
 run('page_shows_every_option_with_its_default', () => {

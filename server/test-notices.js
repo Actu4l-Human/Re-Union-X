@@ -782,7 +782,8 @@ for (const x of n.NOTICES) {
   const u = n.NOTICES.find((x) => x.title === 'Union Cross'), t = u ? u.body.join(' ') : '';
   check(u && u.tag === 'IMPORTANT' && /^12\/0[0-9]$/.test(u.date), 'Union Cross: IMPORTANT notice');
   const every = n.NOTICES.flatMap((x) => x.body).join('\n');
-  check(/Options\*\* you choose how many you meet, and who joins your rooms, helps in raids and lends you a Medal/.test(every) && /You choose how many help, and who, under \*\*Other › Notices › Options\*\*/.test(every), 'companions: the notices do not say where to choose raid helpers and lenders');
+  check(/Options\*\* you choose how many you meet, how fast they progress, and who joins your rooms, helps in raids and lends you a Medal/.test(every) && /You choose how many help, and who, under \*\*Other › Notices › Options\*\*/.test(every), 'companions: the notices do not say where to choose raid helpers and lenders');
+  check(/They \*\*progress on their own\*\*: every day \(08:00 UTC\)/.test(every), 'companions: the notices do not say that they gain Lux by themselves');
   check(/\*\*generated companions\*\* join you \{not original\}/.test(t) && /Under \*\*Other › Notices › Options\*\* you choose how many come along, from none to five, who joins, how hard they hit and how fast they help you up/.test(t) && !/alone in the room/.test(t) && /party play, public matching and invitations are not available \{not original\}/.test(t), 'Union Cross: generated companions, as many as chosen, no party play');
   check(/ReLux Team/.test(t) && /room server/.test(t) && /original maps/.test(t) && /2021 worldwide data/.test(t), 'Union Cross: original data and maps, ReLux Team credit');
   check(/\*\*Story week\*\*/.test(t) && /time of day/.test(t) && /nearest/.test(t) && /\*\*open all day\*\* \{not original\}/.test(t), 'Union Cross: rotation and all day');

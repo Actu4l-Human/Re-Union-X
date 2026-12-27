@@ -76,12 +76,104 @@ run('element_identity', () => {
   assert.strictEqual(e.partyId, 1);
   assert.strictEqual(e.isParty, 1);
   assert.strictEqual(e.titleLeftId, 7);
-  assert.deepStrictEqual(bots.raidUser(p), { userId: bot.userId, name: bot.name, level: 300, userAvatar: avatar });
+  assert.deepStrictEqual(bots.raidUser({ ...p, level: 84 }), { userId: bot.userId, name: bot.name, level: 84, userAvatar: avatar });
 });
 
-run('lux', () => {
-  assert.strictEqual(bots.luxOf({ luxFactor: 6 }, 0), 600000);
-  assert.strictEqual(bots.roster(42).filter((p) => bots.luxOf(p, 1000000) > 1000000).length, 12);
+// The companions' own progress. A level costs 3% more Lux than the one before it, as in most of the game's own table
+const NEED = Array.from({ length: 999 }, (_, i) => Math.round(1000 * (1.03 ** i - 1)));
+const levelOf = (lux) => NEED.filter((n) => n <= lux).length;
+const game = (level, pace = 1) => ({ lux: NEED[level - 1], need: NEED, pace });
+const from = (level, day = 5000) => { const state = { seed: 42 }; bots.advance(state, day, game(level)); return state; };
+
+run('companions_start_around_the_player', () => {
+  const state = { seed: 42 }, place = (lux) => 1 + state.lux.filter((x) => x > lux).length;
+  bots.advance(state, 5000, { lux: 1000000, need: NEED, pace: 1 });
+  assert.deepStrictEqual([state.lux.length, state.lux[0], state.lux[23], place(1000000)], [24, 6000000, 150000, 13]);
+  const beginner = { seed: 42 };
+  bots.advance(beginner, 5000, { lux: 0, need: NEED, pace: 1 });
+  assert.strictEqual(beginner.lux[0], 600000);
+});
+
+run('a_day_counts_once', () => {
+  const state = from(200), start = state.lux;
+  bots.advance(state, 5000, game(200));
+  assert.deepStrictEqual(state.lux, start);
+  bots.advance(state, 5001, game(200));
+  const next = state.lux;
+  assert(next.every((lux, k) => lux >= start[k]) && next.some((lux, k) => lux > start[k]));
+  bots.advance(state, 4990, game(200)); // the clock of the phone went back
+  assert.deepStrictEqual(state.lux, next);
+  bots.advance(state, 4991, game(200));
+  assert.notDeepStrictEqual(state.lux, next);
+});
+
+run('each_at_their_own_pace', () => {
+  const state = from(200), gains = Array(24).fill(0);
+  for (let day = 5001; day <= 5200; day++) { // everyone at the player's level again every morning
+    state.lux = Array(24).fill(NEED[199]);
+    bots.advance(state, day, game(200));
+    state.lux.forEach((lux, k) => { gains[k] += Math.log((lux / 1000 + 1) / 1.03 ** 199) / Math.log(1.03) / 200; });
+  }
+  const mean = gains.reduce((a, b) => a + b) / 24;
+  assert(mean > 0.85 && mean < 1.3, `one level a day on average, not ${mean}`);
+  assert(Math.max(...gains) > 2 * Math.min(...gains) && Math.min(...gains) > 0.4, `habits ${gains.map((g) => g.toFixed(2))}`);
+});
+
+run('your_place_follows_from_how_much_you_play', () => {
+  const place = (levels, pace = 1) => {
+    const state = { seed: 42 };
+    for (let day = 0; day <= 60; day++) bots.advance(state, 5000 + day, game(200 + Math.floor(levels * day), pace));
+    return 1 + state.lux.filter((lux) => lux > NEED[199 + Math.floor(levels * 60)]).length;
+  };
+  assert.deepStrictEqual([place(4), place(0)], [1, 25]);
+  const steady = place(1.5);
+  assert(steady > 1 && steady < 25, `place ${steady}`);
+  assert(place(1.5, 2) > steady, 'the higher their pace, the harder to stay ahead');
+});
+
+run('they_stay_near_the_player', () => {
+  const state = from(100), spread = () => Math.max(...state.lux.map(levelOf)) - Math.min(...state.lux.map(levelOf));
+  for (let day = 1; day <= 100; day++) bots.advance(state, 5000 + day, game(100 + day));
+  const levels = state.lux.map(levelOf);
+  assert(levels.every((level) => Math.abs(level - 200) <= 50), `levels ${levels}`);
+  assert(spread() > 10);
+});
+
+run('no_progress_when_switched_off', () => {
+  const state = from(200), start = state.lux;
+  for (let day = 5001; day < 5030; day++) bots.advance(state, day, game(230, 0));
+  assert.deepStrictEqual(state.lux, start);
+});
+
+run('a_break_counts_as_a_week_at_most', () => {
+  const away = from(200), week = { ...from(200), day: 5093 };
+  bots.advance(away, 5100, game(200));
+  bots.advance(week, 5100, game(200));
+  assert.deepStrictEqual(away.lux, week.lux);
+  const short = { ...from(200), day: 5094 };
+  bots.advance(short, 5100, game(200));
+  assert.notDeepStrictEqual(short.lux, week.lux);
+});
+
+run('what_they_gained_this_week', () => {
+  const state = from(200, 5002), gained = () => state.lux.map((lux, k) => lux - state.from[k]); // 5005 is a Monday
+  assert(gained().every((n) => n === 0));
+  bots.advance(state, 5004, game(200));
+  const sunday = state.lux;
+  assert(gained().some((n) => n > 0));
+  bots.advance(state, 5005, game(200));
+  assert.deepStrictEqual(gained(), state.lux.map((lux, k) => lux - sunday[k]));
+  const away = from(200, 5002), daily = from(200, 5002);
+  for (let day = 5003; day <= 5007; day++) bots.advance(daily, day, game(200));
+  bots.advance(away, 5007, game(200)); // over the weekend and back on Wednesday
+  assert.deepStrictEqual(away, daily);
+});
+
+run('the_last_level_is_the_end', () => {
+  const state = from(998);
+  const start = state.lux;
+  for (let day = 5001; day < 5400; day++) bots.advance(state, day, game(999, 4));
+  assert(state.lux.every((lux, k) => lux === Math.max(start[k], NEED[998])), 'at the last level, and nobody loses Lux');
 });
 
 run('daily', () => {

@@ -92,6 +92,7 @@ run('every_bot_can_join_a_cross_room', () => {
 });
 run('selected_profile', () => {
   t.player.lux = 1000000;
+  t.player.bots = { seed: t.player.bots.seed }; // a save from before they had a Lux of their own
   const p = t.botProfiles()[0];
   const profile = (userId) => call(t.respondUserProfile, { userId });
   const out = profile(p.userId);
@@ -102,6 +103,8 @@ run('selected_profile', () => {
   assert.strictEqual(out.userKeyblade.userKeybladeId, p.userKeyblade.userKeybladeId);
   assert.deepStrictEqual(out.userRanking, { rank: 1, lux: 6000000 });
   assert.strictEqual(out.userRecord.getLux, 6000000);
+  assert.strictEqual(out.userData.userPoint.lux, 6000000);
+  assert.strictEqual(out.userData.userDetail.luxRank, t.luxRankFor(6000000));
   for (const id of [undefined, 1, 200025]) assert.strictEqual(profile(id).userData.user.userId, 1);
   process.env.KHUX_BOTS = '0';
   try { assert.strictEqual(profile(p.userId).userData.user.userId, 1); } finally { delete process.env.KHUX_BOTS; }
@@ -124,5 +127,40 @@ run('party_integration', () => {
   request('/party/leave');
   assert.strictEqual(request('/party/create', { name: 'Mine' }).party.memberCount, 9);
   assert.strictEqual(t.player.chat.messages.at(-1).userId, 200001);
+});
+run('companions_gain_lux_on_their_own', () => {
+  const { respondPartyRanking } = require('./routes-party-ranking');
+  const request = (path) => call((res) => respondPartyRanking(t.partyDeps(), res, t.route(path), path));
+  const board = () => new Map(request('/ranking/lux').luxRanking.rankingDatas.filter((row) => t.botById(row.userData.user.userId))
+    .map((row) => [row.userData.user.userId, { lux: row.lux, level: row.userData.userDetail.luxRank }]));
+  const party = () => request('/party/member/list').partyUserList.filter((m) => t.botById(m.supportUserId));
+  const real = Date.now, at = (...utc) => { Date.now = () => Date.UTC(...utc); return board(); };
+  try {
+    t.player.lux = 1000000;
+    t.player.bots = { seed: 42 };
+    const wednesday = at(2026, 9, 7, 9);
+    assert.strictEqual(wednesday.size, 24);
+    assert.ok(party().every((m) => m.userRanking.lux === 0), 'nothing gained this week yet');
+    assert.deepStrictEqual(at(2026, 9, 8, 7), wednesday, 'the day of the game ends at 08:00 UTC');
+    const thursday = at(2026, 9, 8, 9), gained = (id) => thursday.get(id).lux - wednesday.get(id).lux;
+    assert.ok([...thursday.keys()].every((id) => gained(id) >= 0));
+    assert.ok([...thursday.keys()].filter((id) => gained(id) > 0).length > 12);
+    for (const { lux, level } of thursday.values()) assert.strictEqual(level, t.luxRankFor(lux));
+    assert.ok(party().length > 0);
+    for (const m of party()) {
+      assert.deepStrictEqual([m.userRanking.lux, m.level], [gained(m.supportUserId), thursday.get(m.supportUserId).level]);
+    }
+    const kept = JSON.parse(fs.readFileSync(process.env.KHUX_SAVE, 'utf8')).bots;
+    assert.deepStrictEqual(new Set(kept.lux), new Set([...thursday.values()].map((c) => c.lux)));
+    t.player.lux = 5000000000; // what the player gains is theirs alone
+    assert.deepStrictEqual(board(), thursday);
+    t.player.serverOptions = { pace: 0 };
+    assert.deepStrictEqual(at(2026, 9, 9, 9), thursday);
+    t.player.serverOptions = { pace: 400 };
+    const saturday = at(2026, 9, 10, 9);
+    assert.notDeepStrictEqual(saturday, thursday);
+    t.player.bots = kept; // a restored backup brings back what they had
+    assert.deepStrictEqual(at(2026, 9, 8, 9), thursday);
+  } finally { Date.now = real; delete t.player.serverOptions; }
 });
 console.log('test-bots-server: OK');
