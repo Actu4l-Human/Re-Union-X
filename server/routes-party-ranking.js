@@ -135,6 +135,7 @@ function respondPartyRanking(deps, res, kind, p, body) {
   }
   if (kind === 'partyleave' && player.party) {
     console.log(`  [party] sciolto «${player.party.name}»`);
+    deps.weeklyLux(); // a week that is over ends first, with the place of this party
     delete player.party;
     deps.onPartyChange?.(); // I-365: leaving drops the Weekly party total
     deps.savePlayer();

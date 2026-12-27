@@ -256,7 +256,7 @@ run('the_party_tab_shows_the_place_of_last_week', () => {
     const sunday = JSON.stringify(t.player), period = t.weekIndex(Date.now());
     [[3, 0], [2, middle.lux - last.lux], [1, best.lux - last.lux]].forEach(([place, lux]) => {
       // on Monday the player's own number starts again, whoever asks first
-      for (const first of [() => board(), () => request('/party/member/list'), () => t.partyDeps().weeklyLux()]) {
+      for (const first of [() => request('/party/leave'), () => board(), () => request('/party/member/list'), () => t.partyDeps().weeklyLux()]) {
         at(2026, 9, 11, 9);
         Object.assign(t.player, JSON.parse(sunday), { weeklyLux: { period, lux } });
         assert.strictEqual(board().rankingDatas.find((row) => row.party.partyId === partyId).rank, place);

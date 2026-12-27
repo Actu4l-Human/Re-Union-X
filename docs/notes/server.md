@@ -786,6 +786,8 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   stay empty («Text Label») until `POST /ranking/reward/check` {type 2} names an open ranking in `openRankingIds`. The client looks that
   number up in the `ranking` table and shows the row's `endDatetime`, and it does not check that the row exists: without it the tab
   crashes. So the served table always ends with row 2, for the week of the session. Tried on the emulator on 26 December 2026.
+  `tools/android/update.js` makes the game load the tables again. A server that gets this code in another way needs a higher
+  `KHUX_REVISION`, as after every change to a table: until then the game keeps a table without row 2.
 - **Save editor** (`save-editor.js`, `GET /web/save`, opened from the Save editor row of Other > Notices): the player changes the save
   by the game's own rules. An area (`save-edit-*.js`) describes its pages as data: each field says what it accepts and how to set it, so
   the page offers exactly that and the server refuses the rest. What follows from a value changes with it, through the function the game
