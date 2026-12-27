@@ -193,14 +193,14 @@ chain before action 251 or without a session; the errors stay `:251` for the who
   heart. The server log then has two `GET /` (the launcher and the game's own check) and no request of the client. A bug in the client:
   - Cause: `networkThread` of cocos2d-x's `HttpClient` finds the request queue empty, unlocks `s_requestQueueMutex`, locks `s_SleepMutex`
     and waits. `send` adds a request and notifies without `s_SleepMutex`. A request between the look and the wait wakes nobody: it stays in
-    the queue, the thread sleeps, and the game waits for ever. `HOME` and back does not help, a new start does.
+    the queue, the thread sleeps, and the game waits for ever. `HOME` and back did not help (tried on one stuck game), a new start did.
   - Proof on a stuck game: `PUT /system/status` was in the queue and the thread slept on that condition. The signal it had missed, given by
     hand, let the game go on at once. Stopping and continuing the process without the signal changed nothing.
   - Fix: four instructions (ten bytes) make the thread wait with `s_requestQueueMutex`, which the wait releases by itself. With a pause of
     0.4 s between the look and the wait (in memory, only for the test) the original got stuck in 4 of 4 starts, the fixed client in 0 of 4.
   - The gap is there after every request, not only at the start: two of those four got stuck at the second one. The emulator translates the
-    ARM code, which makes the gap wide. On a phone it should be rare (not measured). The server cannot help, because the client has not
-    reached it yet.
+    ARM code, which probably makes the gap wider, so it should be rarer on a phone (neither is measured). The server cannot help, because
+    the client has not reached it yet.
   - The rule is still not to patch the client for features. The user chose this one change for the emulator on 27-12. For everyone it belongs
     into the launcher's own patch list (`assets/game/patchset.txt`), which already changes this file. `TextureCache` and `DataReaderHelper`
     of the engine wait in the same way and are not changed: no case of them seen.

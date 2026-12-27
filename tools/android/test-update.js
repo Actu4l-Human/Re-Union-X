@@ -70,7 +70,11 @@ function setup() {
     push: (at, names, from) => { device.calls.push(`push ${at}`); for (const n of names) { if (n === device.breaksAt) { device.breaksAt = null; throw new Error('cable out'); } write(path.join(app, at), { [n]: fs.readFileSync(path.join(from, n)) }); } },
     remove: (at, names) => { for (const n of names) fs.rmSync(path.join(app, at, n), { force: true }); },
     rooted: () => device.root, readGame: () => device.game,
-    writeGame: (b) => { if (device.breaksAt === 'game') { device.breaksAt = null; throw new Error('cable out'); } device.calls.push('game'); device.game = Buffer.from(b); },
+    writeGame: (b, was) => {
+      if (device.breaksAt === 'game') { device.breaksAt = null; throw new Error('cable out'); }
+      if (was && !device.game.equals(was)) throw new Error('another game');
+      device.calls.push('game'); device.game = Buffer.from(b);
+    },
   };
   const game = (which, build) => assert.ok(device.game.equals(program(which, build)), `expected the ${which === FIXED ? 'fixed' : 'original'} program`);
   const said = [], say = (l) => said.push(l), t = { dir, official, root, app, backups, device, game, said, head: () => git(root, 'rev-parse', 'HEAD') };
@@ -305,6 +309,15 @@ fs.writeFileSync(f('${me}'), ''); setTimeout(() => { const crowded = fs.existsSy
     assert.match(t.said.join('\n'), /loading screen[^\n]*cable out/);
     assert.strictEqual(t.server()['server/ours.js'], 'new module\n');
     t.undo(); t.game(ORIGINAL); assert.deepStrictEqual(t.server(), before);
+  },
+  async 'leaves a game alone that the app builds again during the install'() {
+    const t = setup(), { pull } = t.device; t.device.game = program(ORIGINAL);
+    await t.run(); t.device.game = program(ORIGINAL); t.said.length = 0;
+    t.device.pull = (...a) => { pull(...a); t.device.game = program(ORIGINAL, 2); };   // while the saves are copied
+    await t.run(); t.game(ORIGINAL, 2);
+    assert.match(t.said.join('\n'), /loading screen[^\n]*another game/);
+    t.device.pull = pull; t.undo(); t.game(ORIGINAL, 2);
+    await t.run(); t.game(FIXED, 2);
   },
   async 'does not put the program of an older game into a newer one'() {
     const t = setup(), before = t.server(); t.device.game = program(ORIGINAL);

@@ -90,14 +90,15 @@ function adbDevice(adb, serial) {
       if (sha256(program) !== hashOf(file)) throw new Error('The program of the game was not read correctly.');
       return program;
     },
-    /** needs root. The new program is complete beside the old one, with its owner and rights, before it takes its place */
-    writeGame(program) {
+    /** needs root. The new program is complete beside the old one, with its owner and rights, before it takes its place. `was` still has to be there then */
+    writeGame(program, was) {
       const file = gameFile(), fresh = `${file}.rx-new`, parked = '/data/local/tmp/rx-game', local = path.join(os.tmpdir(), `reunionx-game-${process.pid}`);
       try {
         fs.writeFileSync(local, program);
         run('push', local, parked);
         run('shell', `su 0 sh -c "cp -p '${file}' '${fresh}' && cat ${parked} > '${fresh}'"`);
         if (hashOf(fresh) !== sha256(program)) throw new Error('it was not copied correctly.');
+        if (hashOf(file) !== sha256(was)) throw new Error('the app has built another game in the meantime. Run this again.');
         run('shell', `su 0 mv -f '${fresh}' '${file}'`);
       } finally {
         fs.rmSync(local, { force: true });
@@ -221,9 +222,9 @@ async function test(tree, official, say) {
 
 const different = (device, dir, names) => { const there = device.hashes('pkg', names); return names.filter((n) => there.get(n) !== fileHash(path.join(dir, n))); };
 
-/** keeps what the app has of `names`, all its saves, and with `game` the program of the game; backup.json comes last, so a backup without it was cut off */
-function backup(device, names, backups, game) {
-  const folder = path.join(backups, new Date().toISOString().replace(/[:.]/g, '-')), there = device.hashes('pkg', names), program = game ? device.readGame() : null;
+/** keeps what the app has of `names`, all its saves, and `program` if there is one; backup.json comes last, so a backup without it was cut off */
+function backup(device, names, backups, program) {
+  const folder = path.join(backups, new Date().toISOString().replace(/[:.]/g, '-')), there = device.hashes('pkg', names);
   const kept = { package: device.package(), had: names.filter((n) => there.has(n)), lacked: names.filter((n) => !there.has(n)), saves: device.list('data/saves', ['.']), game: Boolean(program) };
   fs.mkdirSync(folder, { recursive: true });
   device.pull('pkg', kept.had, path.join(folder, 'pkg'));
@@ -241,14 +242,14 @@ function putBack(device, folder) {
   if (!game) return false;
   const old = fs.readFileSync(path.join(folder, PROGRAM)), now = device.readGame();
   if (!now || now.equals(old) || !fix(now).equals(fix(old))) return false;
-  device.writeGame(old);
+  device.writeGame(old, now);
   return true;
 }
 const closed = (device) => { if (device.playing()) throw new Stop('The game is open. Close it and run this again.'); };
 
-/** the program of the game with its bug fixed. Nothing when it has the fix, or when it cannot get it, and then it says why */
-function repairedGame(device, say) {
-  const program = device.readGame(), is = program && state(program);
+/** `program` with its bug fixed. Nothing when it has the fix, or when it cannot get it, and then it says why */
+function repaired(program, device, say) {
+  const is = program && state(program);
   if (!program || is === 'fixed') return undefined;
   if (is === 'original' && device.rooted()) return fix(program);
   say(`The game can still get stuck on its loading screen: ${is === 'original' ? 'changing it needs root rights, so an emulator image without Google Play' : 'its program is not the one tools/android/game-fix.js knows'}.`);
@@ -257,10 +258,10 @@ function repairedGame(device, say) {
 
 /** puts `names` of `dir` and the repaired game in place, after a backup of what they replace. False when there is nothing to do */
 function replace(device, dir, names, backups, say) {
-  const game = repairedGame(device, say);
+  const was = device.readGame(), game = repaired(was, device, say);
   if (!names.length && !game) return false;
   device.stop();
-  const folder = backup(device, names, backups, Boolean(game));
+  const folder = backup(device, names, backups, game && was);
   say(`Backup of the saves and of the files to replace: ${folder}`);
   try { if (names.length) device.push('pkg', names, dir); } catch (e) {
     say('The install broke off. Putting the old files back. If the device is gone, start it again and run this with --undo.');
@@ -269,7 +270,7 @@ function replace(device, dir, names, backups, say) {
   }
   if (game) {
     try {
-      device.writeGame(game);
+      device.writeGame(game, was);
       say('Fixed a bug in the game that could leave it stuck on its loading screen.');
     } catch (e) { say(`The game can still get stuck on its loading screen, because its program could not be changed: ${e.message}`); }
   }
@@ -308,7 +309,7 @@ async function update({ root = ROOT, official = OFFICIAL, backups = BACKUPS, dev
   say(`App ${app} on ${device.name}, package ${pkg}, now with ${stamp ? 'our' : 'the official'} code. New official commits to take in: ${news}.`);
   if (check) {
     say(`${different(device, root, tracked(root, ...CODE)).length} server files of the app differ from this folder.`);
-    if (repairedGame(device, say)) say('The game has a bug that can leave it stuck on its loading screen. The update fixes it.');
+    if (repaired(device.readGame(), device, say)) say('The game has a bug that can leave it stuck on its loading screen. The update fixes it.');
     if (newer) say(newer);
     return;
   }
@@ -352,7 +353,7 @@ function undo({ backups = BACKUPS, device, saves = false, say = console.log }) {
   if (kept.package !== pkg) throw new Stop(`The last backup is from package ${kept.package} and the app has ${pkg}: that code does not fit this data.`);
   closed(device);
   device.stop();
-  const now = backup(device, [...kept.had, ...kept.lacked], backups, kept.game);
+  const now = backup(device, [...kept.had, ...kept.lacked], backups, kept.game && device.readGame());
   let game;
   try {
     game = putBack(device, folder);
