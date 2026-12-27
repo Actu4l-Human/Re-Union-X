@@ -13,9 +13,9 @@ const BOARD = [{ startRank: 40001, endRank: 100000, score: 2000 }, { startRank: 
 const PLAYERS = 100000;
 const mate = (level, k = 0) => ({ seed: 1000 + 7919 * k, level });
 const crew = range(24).map((k) => mate(300 - 11 * k, k));
-const DAY = 86400000, START = Date.UTC(2026, 9, 5, 8), WEEK = START + 7 * DAY;
+const DAY = 86400000, START = Date.UTC(2026, 9, 5, 8);
 // 200 is the level a player usually had at the time of this event
-const event = { key: 'EV-1', ...scaleOf(BOARD), usual: 200, start: START, end: WEEK };
+const event = { key: 'EV-1', ...scaleOf(BOARD), usual: 200, start: START };
 const at = (days, over = {}) => standing({ ...event, ...over }, START + days * DAY);
 const fits = ({ score, rank, since }, thresholds, players, now) => {
   assert(Number.isInteger(rank) && rank > 1000 && rank <= players && Number.isInteger(score) && score > 0, `rank ${rank} of ${players} with ${score}`);
@@ -59,16 +59,17 @@ run('they_join_one_after_the_other', () => {
   assert(joined(7) > 4 && joined(7) < 20, `${joined(7)} of 24 after seven hours`);
 });
 
-run('scores_grow_while_the_event_runs', () => {
+run('scores_only_ever_grow', () => {
   for (const who of crew) {
-    const way = range(28, 4).map((k) => at(k / 4)(who));
+    const way = range(280, 4).map((k) => at(k / 4)(who)); // ten weeks: some events have no end
     way.forEach((now, i) => { if (i) assert(now.score >= way[i - 1].score && now.rank <= way[i - 1].rank && now.since >= way[i - 1].since, `${JSON.stringify(way[i - 1])} -> ${JSON.stringify(now)}`); });
-    assert(way.at(-1).score > way[0].score, 'more at the end than on the second day');
-    assert.deepStrictEqual(at(30)(who), at(7)(who), 'the end is the end');
+    assert(way[24].score > way[0].score, 'more after a week than on the second day');
+    assert(at(70)({ ...who, level: who.level + 20 }).score > way.at(-1).score, 'and later only with a higher level');
+    assert.deepStrictEqual(at(700)(who), way.at(-1));
   }
   const total = (day) => crew.reduce((sum, who) => sum + at(day)(who).score, 0);
   assert(total(1) > 0.3 * total(7) && total(1) < 0.9 * total(7), `${total(1)} of ${total(7)} on the first day`);
-  assert(total(6) > 0.9 * total(7), 'and no leap at the end');
+  assert(total(7) > 0.9 * total(70), 'most of it in the first week');
 });
 
 run('the_time_of_a_score_is_when_it_was_reached', () => {

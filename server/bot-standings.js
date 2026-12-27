@@ -1,14 +1,15 @@
 // What the companions reach on the boards with a score: the High Score Challenge of the week (routes-hsc.js) and the Coliseum
 // (routes-colosseum.js). A companion gets a place among the players of the time, by their level, and the score which that place had on
-// the original board. Nothing is saved: it follows from the companion, the event and how long it has been running. The player's prizes do
-// not depend on it.
+// the original board. It follows from the companion, the event and the week in which it began for this save (server.js beganAt). The
+// player's prizes do not depend on it.
 'use strict';
 const { mulberry32 } = require('./pvp-opponents');
 
-const BEST = 1000; // the best players of the world: no companion gets among them, so those brackets are the player's alone
+const BEST = 1000; // the best players of the world: no companion gets a place, and so a score, among them
 const KEEN = 1 / 200; // this part of the other players was ahead of somebody at twice the usual level of the time
 const LUCK = 0.2; // so much better or worse than their level somebody does at one event
-const TRIES = 12; // how often a companion takes part, spread over the event
+const EVERY = 14 * 3600000; // ms between two tries of a companion: twelve a week
+const TRIES = 100; // after these only a higher level gets a companion any further
 const FIRST_TRY = 0.4; // how far the first of them brings a companion on the way to their place
 const CATCH_UP = 0.4; // the most of the way still left that another one adds
 const ABOVE = 0.1; // rank 1 has so much more than the highest bracket needs
@@ -27,18 +28,17 @@ function scaleOf(thresholds) {
 const hash = (text) => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 
 /** How far the companions have got in an event at `now`: key (its own, for their luck), scoreAt and players (its scale), usual (the level
- *  of a player of the time), start and end; times in ms. Returns ({ seed, level }) -> { score, rank, since }, since: when they reached it,
- *  or null for a companion who has not taken part yet */
-function standing({ key, scoreAt, players, usual, start, end }, now) {
-  const step = (end - start) / TRIES;
+ *  of a player of the time) and start, when it began; times in ms. Returns ({ seed, level }) -> { score, rank, since }, since: when they
+ *  reached it, or null for a companion who has not taken part yet. A score only ever grows, because an event need not have an end */
+function standing({ key, scoreAt, players, usual, start }, now) {
   return ({ seed, level }) => {
-    const rng = mulberry32(hash(`${key}/${seed}`)), first = rng(), ahead = level / usual * (1 - LUCK + 2 * LUCK * rng());
+    const rng = mulberry32(hash(`${key}/${seed}`)), first = start + rng() * EVERY, ahead = level / usual * (1 - LUCK + 2 * LUCK * rng());
     const place = (BEST + (players - BEST) * KEEN ** (ahead / 2)) / players;
     let way = 0, reached = null;
-    for (let k = 0; k < TRIES && start + (k + first) * step <= now; k++) {
+    for (let k = 0; k < TRIES && first + k * EVERY <= now; k++) {
       way = k ? way + (1 - way) * CATCH_UP * rng() : FIRST_TRY;
       const rank = Math.round(players * place ** way), score = Math.round(scoreAt(rank));
-      if (!reached || score > reached.score) reached = { score, rank, since: start + (k + first) * step };
+      if (!reached || score > reached.score) reached = { score, rank, since: first + k * EVERY };
     }
     return reached;
   };

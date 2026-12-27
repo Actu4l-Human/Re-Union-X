@@ -2656,11 +2656,21 @@ const botElement = (p, now, partyId = 0) => bots.element(p, selfPlayerElement(no
 const botUser = (p, now) => ({ ...userObject(now), userId: p.userId, nativeUserId: p.userId, userName: p.name, gender: p.userAvatar.gender, comment: bots.COMMENT });
 const botDetail = (p, partyId = 0) => ({ ...userDetailData(), level: p.level, luxRank: p.level, unionId: p.unionId, partyId, playTimezones: [], playFrequently: 0, isPet: 0 });
 const botRank = (p) => 1 + botProfiles().filter((q) => q.lux > p.lux).length + ((player.lux || 0) >= p.lux ? 1 : 0);
-/** the companions on a board with a score, as board() of bot-standings.js takes them. key and date: of the original event; scale: { scoreAt,
- *  players }; start and end: when it runs here, this week unless told otherwise. It begins anew each time it runs */
-function botStandings({ key, date, scale, start = clock.weekStartOf(clock.weekIndex(realNow())), end = clock.weekEnd(realNow()) }) {
+/** when an event or a season began for the companions: in the first week this save had it (player.bots.began, { key: week }). Their results
+ *  stay like the player's, so they go on from there whenever it is on */
+function beganAt(key) {
+  const began = (botState().began ||= {}), week = clock.weekIndex(realNow());
+  if (!(began[key] <= week)) { // new, or seen while the clock was ahead
+    began[key] = week;
+    savePlayer();
+  }
+  return clock.weekStartOf(began[key]);
+}
+/** the companions on a board with a score, as board() of bot-standings.js takes them. key and date: of the original event or season; scale:
+ *  { scoreAt, players } */
+function botStandings({ key, date, scale }) {
   if (!botCount('ranking')) return [];
-  const at = standing({ key: `${key}/${start}`, ...scale, usual: bots.levelOf(gachaData.questOut(gachaCatalog(), date)), start, end }, realNow());
+  const at = standing({ key, ...scale, usual: bots.levelOf(gachaData.questOut(gachaCatalog(), date)), start: beganAt(key) }, realNow());
   return botProfiles().map((who) => ({ who, ...at(who) })).filter(({ score }) => score);
 }
 
@@ -4380,6 +4390,8 @@ function botReply(text, n) {
 
 // deps of routes-party-ranking.js; onPartyChange (create/leave) restarts the Weekly party total (I-365)
 function partyDeps() {
+  let ranks = null;
+  const coliseumRank = (userId) => (ranks ??= colosseumRanks()).get(userId) || 0;
   return { send, ret, serverTime, serverTimeAt, clock, realNow, outTime, player, chatUrl: chatRoutes.CHAT_URL({ publicUrl: PUBLIC_URL }), userObject, userDetailData, userAvatarData, savePlayer, addPresent,
     selfElement: (now, partyId) => selfPlayerElement(now, sharedMedalData(now), partyId),
     botRows: (now) => botCount('ranking') ? botProfiles().map((p) => ({
@@ -4390,10 +4402,10 @@ function partyDeps() {
     rivalParties: (now) => (botCount('ranking') ? botParties(now, bots.PARTIES.filter((lead) => lead !== ownParty())) : []),
     botParties,
     recruits: () => botCount('party') ? botProfiles().filter((p) => p.index % 3 === 1).map((p) => p.index) : [],
-    colosseumRank: () => colosseumRanks().get(1),
-    botMembers: (indexes, now, partyId, ranks = colosseumRanks()) => botCount('party') ? botProfiles().filter((p) => indexes.includes(p.index)).map((p) => ({
+    colosseumRank: () => coliseumRank(1),
+    botMembers: (indexes, now, partyId) => botCount('party') ? botProfiles().filter((p) => indexes.includes(p.index)).map((p) => ({
       ...botElement(p, now, partyId), userKeyblade: p.userKeyblade, userRanking: { lux: p.weekLux, rank: botRank(p) }, // the home shows «Weekly Lux»
-      lastStageId: p.quest, comment: bots.COMMENT, linkPlatformId: '', userColosseumRanking: ranks.get(p.userId) || 0, userPvpRanking: 0,
+      lastStageId: p.quest, comment: bots.COMMENT, linkPlatformId: '', userColosseumRanking: coliseumRank(p.userId), userPvpRanking: 0,
       raidHelpNumber: player.raid?.helped?.[p.userId] || 0,
     })) : [],
     greet: () => chatCrew().slice(0, 1).forEach(({ userId }) => writeAs({ userId, text: partyChat.WELCOME })),

@@ -580,7 +580,7 @@ From **December 2018** the Coliseum Boards add the **Tier 11, 12 and 13 Bonus** 
 
 Each reward bracket of a season is a **score threshold** (not original), on the original measure: the furthest round you cleared. Reach a threshold and its rewards go to your **Present Box**, once; the Ranking screen lists the thresholds.
 
-The **generated companions** take part as well (not original): the Ranking screen shows how far each of them has got, and the **PVE Ranking** of your party members is above their heads on the home screen. Your rewards do not depend on them.
+The **generated companions** take part as well (not original): the Ranking screen shows how far each of them has got, and the **PVE Ranking** of your party members is above their heads on the home screen. Your rewards do not depend on them. In **May 2016** and in **May and June 2021** one round is enough for the first prize, so your rank there is your place among the companions.
 
 The thresholds are (rebuilt): the only worldwide cutoffs on record are those of **August 2016** (recordings of its ranking). August to October 2016 use values read from them; the other seasons are interpolated from them and adjusted to their number of rounds (from November 2016, ten more rounds: every threshold is 10 rounds higher).
 
@@ -940,7 +940,9 @@ A **Spirit part** reward earned while your Spirit cannot receive it is **kept**,
 
 The **High Score Challenges** are back: **74 High Score Challenges** of 2016 to 2021, with their target, their **Score Bonus Medals** and their original point milestones. As in the original game, your score in battle is multiplied by the score bonus of the Medals in your Keyblade (the red **SCORE +N%** plate of the Keyblade screen), and your best run counts.
 
-In the original game the ranking rewards went to the players by **leaderboard position**. This server has one player, so each rank bracket became a **score threshold** (not original): reach it with your best run and you receive the original rewards of that bracket, **once** per event. Only the highest bracket you reach is paid; a better run later pays only the **difference**. The rank shown on the Rankings screen is the best rank of the bracket you reached.
+In the original game the ranking rewards went to the players by **leaderboard position**. Here each rank bracket is a **score threshold** instead (not original): reach it with your best run and you receive the original rewards of that bracket, **once** per event. Only the highest bracket you reach is paid; a better run later pays only the **difference**. The rank shown on the Rankings screen is the best rank of the bracket you reached.
+
+On the Rankings screen the **generated companions** compete with you (not original). Their level decides how far they get: each of them has a rank among the players of the time, and the score that went with it. They improve their scores while the event runs, but the scores of the best **1,000** are out of their reach. Your rewards do not depend on them.
 
 The thresholds are the **original scores** of each bracket, from the players' results of the time (leaderboard screens in videos, posts of the community), or estimated from the other events of the same years where an event left none. The brackets above **rank 1,000** were reached only by the best players in the world, so they are lowered to the score of rank 1,000 (not original): the rank 1 rewards need that score. The event's **Details** show each threshold, with the original score beside a lowered one («Original:»). This applies to **74** events. No threshold is lower than half of the event's first point milestone.
 

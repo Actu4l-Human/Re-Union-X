@@ -792,13 +792,16 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   belonged to which rank. So a companion first gets a place among the players of the time, and then the score of that place. The place
   comes from their level, compared with the usual one when the event ran (`gacha-data.js` `questOut`, four quests a level), with 20% of
   luck. 1 in 200 of the players was ahead of somebody at twice that level, and nobody gets into the best 1,000. The Coliseum uses the
-  curve of the season (`make-colosseum.js` `seasonCurve`) in place of the brackets. A companion takes part twelve times while the event
-  runs, so the scores grow from the first hours on. Nothing is saved: it follows from the seed of the companion, the event and its start.
+  curve of the season (`make-colosseum.js` `seasonCurve`) in place of the brackets. A companion takes part every 14 hours, so the scores
+  grow from the first hours on, and most of the way is done after a week. `player.bots.began` keeps the week in which this save first had
+  the event or the season; everything else follows from the seed of the companion. A score only ever grows: most sections of the story stay
+  in one month, so their season has no end, and the player's own results stay as well. An event that comes back goes on where it was.
 - **The player's rank on these boards** is the best one of the bracket reached, as before, because the prizes and «Goal» go by it.
-  `board` therefore moves the companions around it: whoever has a higher score gets a rank before it, everybody else one behind it. Only
-  where no rank is left before it (May 2016 and May 2017 have a first bracket from rank 1), the player's is the next free one. The own tab
-  sends everybody, Top 10 the first ten and the border list the thresholds. `userColosseumRanking` of the party list is the same rank: the
-  bubble «PVE Ranking» at home, 0 = «---». Tried on the emulator on 26 December 2026.
+  `board` therefore moves the companions around it: whoever has a higher score gets a rank before it, everybody else one behind it, so a
+  companion's rank can be better than their score alone would give. Only where no rank is left before it, the player's is the next free
+  one. That happens where the first bracket reaches beyond rank 1,000: the seasons of May 2016, May 2021 and June 2021, EV-0114 and
+  EV-0165. The own tab sends everybody, Top 10 the first ten and the border list the thresholds. `userColosseumRanking` of the party list
+  is the same rank: the bubble «PVE Ranking» at home, 0 = «---». Tried on the emulator on 26 December 2026.
 - **The companions in the party chat** (`party-chat.js`, stored by `routes-chat.js`): the members of the player's party write there, and
   every number they give is theirs. `dayNews` runs when a day of the companions is counted: two messages at most about what matters (the
   player is back after three days, the party's place last week, a companion who passes the player in Lux or in the story), else one about

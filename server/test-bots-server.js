@@ -431,6 +431,30 @@ run('companions_compete_in_the_high_score_challenge', competing((at) => {
   t.player.serverOptions = { ranking: 0 };
   assert.deepStrictEqual(list('/ranking/highscore/own').map((row) => [idOf(row), row.rank]), [[1, goal.startRank]]);
 }));
+run('companions_never_lose_a_result', competing((at) => {
+  const events = challenges.slice(-2).map((e) => ({ kept: e.censusId }));
+  const results = () => new Map([...list('/ranking/highscore/own').map((row) => [`score of ${idOf(row)}`, row.lux]),
+    ...list('/ranking/colosseum/own').map((row) => [`round of ${idOf(row)}`, row.userColosseum.userStageTotalCount])]);
+  t.colosseum().setProgress(t.colosseum().liveSeason().id, 1); // the story stays in this month, so the season has no end
+  [t.player.events] = events;
+  at(400); // a clock that is wrong once
+  results();
+  at(3);
+  let had = results();
+  assert.strictEqual(had.size, 50);
+  const later = (day) => {
+    at(day);
+    const now = results();
+    for (const [what, before] of had) assert.ok(now.get(what) >= before, `day ${day}, ${what}: ${before}, then ${now.get(what)}`);
+    had = now;
+  };
+  for (let day = 4; day < 45; day++) later(day);
+  [, t.player.events] = events;
+  at(50);
+  results();
+  [t.player.events] = events;
+  later(59); // the event is back after two weeks
+}));
 run('the_same_companions_are_further_ahead_at_an_early_event', competing(() => {
   const middle = (event) => { t.player.events = { kept: event.censusId }; return list('/ranking/highscore/own')[12].rank / event.hsc.thresholds[0].endRank; };
   const early = challenges[0], late = challenges.at(-1);

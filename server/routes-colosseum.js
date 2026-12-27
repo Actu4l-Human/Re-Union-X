@@ -57,7 +57,7 @@ const copiedFrom = (s) => (COPY_STAGES[s.month] ? [...new Set(COPY_STAGES[s.mont
 // Coliseum AP campaign (campaigns.js colosseumAp), battlePoints (getPoint, burst) ->
 // lux, beginBattle (userKeybladeId), grantItem ({type, id, num, skillId, skillLv}), addPresent ({type, id, num, skillId, skillLv}, text),
 // medalCount () / medalCap () -> the medal storage (a medal that does not fit goes to the Presents, as raid-rewards.js deliverReward),
-// element (now, rank, userColosseum, arrivalTime, who) -> ranking entry, standings ({key, date, scale, start, end}) -> the companions on the
+// element (now, rank, userColosseum, arrivalTime, who) -> ranking entry, standings ({key, date, scale}) -> the companions on the
 // board, titleIds () -> owned title ids, stageState (stageId) -> {score,
 // playStatus, clearMissionIds} (the catalog banner's Training Grounds), webBase (banner URLs), log
 function routesColosseum({ player, savePlayer, masterRows, storyWeek, shopFromAtWeek = null, realNow, serverTime, serverTimeAt, clock,
@@ -135,7 +135,7 @@ function routesColosseum({ player, savePlayer, masterRows, storyWeek, shopFromAt
     const r = rankedOfSeason(s), curve = seasonCurve(s.rows);
     if (!r) return [];
     return board(st.last > 0 ? { score: st.last, rank: ranked.shownRank(r.thresholds, st.last) } : null,
-      standings({ key: s.id, date: `${s.month}-15`, scale: { scoreAt: curve.round, players: curve.players }, ...seasonBounds(realNow(), s) }));
+      standings({ key: s.id, date: `${s.month}-15`, scale: { scoreAt: curve.round, players: curve.players } }));
   }
   const shownRank = (s, st) => boardOf(s, st).find(({ who }) => !who)?.rank || 0; // 0: not ranked
   // a bracket newly reached by the best progress: the difference into the Presents, once (state st.ranked = {best, paidIndex})
