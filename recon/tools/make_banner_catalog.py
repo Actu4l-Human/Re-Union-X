@@ -785,6 +785,14 @@ def extend_medals(medals, M, rd, debut):
         if not base:
             base = next((f + bare for f, _ in reversed(FAMILIES) if f + bare in medals and f + bare != n), None)
         b = medals.get(base)
+        same = {i[0]: i[2] for i in b['ids']} if b and not fam else {}
+        if same and all(r['medalId'] in same for r in rs):
+            # I-497: a short name of the same rows («Zack» = «Zack A», sets 2.1, 6.1, 6.3): released with them, not with
+            # the first banner that prints the short name (else the set lost the Medal until that day)
+            medals[n] = {**b, 'ids': [[r['medalId'], r['rare'], same[r['medalId']], r.get('guiltValue') or 0]
+                                      for r in sorted(rs, key=lambda r: r['medalId'])], 'alias': base}
+            added += 1
+            continue
         if n in debut:
             date = max(debut[n], b['date']) if b else debut[n]
         elif b:

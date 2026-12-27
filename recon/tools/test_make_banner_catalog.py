@@ -294,6 +294,14 @@ check(MO.get('axel', {}).get('alias') != 'sn++ - axel', f"extend_medals: «axel�
 check(m.resolve_name('axel', '2016-09-16', MO, {}) == 'axel a', f"6.2: axel -> {m.resolve_name('axel', '2016-09-16', MO, {})}")
 check(m.resolve_name('axel', '2017-01-23', MO, {}) == 'axel a', 'B0083: axel -> axel a')
 check(m.resolve_name('key art #20', '2020-02-01', MED, RD) == 'sn++ - key art #20', 'famiglia uscita: resta SN++')
+# I-497: «Zack» (set 2.1, 13/05/2016) = rows of «Zack A»: released with them, not with the first banner printing the short name
+MZ = {'zack a': {'date': '2016-05-01', 'cls': '', 'class2': 'Attack', 'att': 'power', 'origin': 'ffkh',
+                 'ids': [[300390, 7, '2018-05-14', 3], [31135, 5, '2016-05-13', 0], [31136, 6, '2016-05-13', 3]]}}
+m.extend_medals(MZ, [{'medalId': 31135, 'name': 'Zack', 'rare': 5, 'type': 1, 'validPack': 0, 'guiltValue': 0},
+                     {'medalId': 31136, 'name': 'Zack', 'rare': 6, 'type': 1, 'validPack': 0, 'guiltValue': 3}],
+                {'zack': 'zack a'}, {'zack': '2016-09-23'})
+check(MZ['zack']['ids'] == [[31135, 5, '2016-05-13', 0], [31136, 6, '2016-05-13', 3]] and MZ['zack']['date'] == '2016-05-01',
+      f"extend_medals: «zack» with the dates of «zack a» {MZ['zack']}")
 # 7★ [+] mai prima del lancio delle 7★ (firstRarity[7]); le altre voci non cambiano
 MP = {'vexen [+]': {'date': '2018-04-13', 'ids': [[301446, 6, '2018-04-13', 8], [301447, 7, '2018-05-14', 8]]},
       'axel a': {'date': '2016-09-01', 'ids': [[300642, 7, '2018-05-14', 3]]}}
