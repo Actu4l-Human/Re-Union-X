@@ -32,8 +32,8 @@ run('you_and_your_union_win_a_tie', () => {
 });
 
 run('the_row_in_notices', () => {
-  assert.strictEqual(weekly.summary(week(0)), 'Your Union came 4th. You were 13th of 13.');
-  assert.strictEqual(weekly.summary(week(850)), 'Your Union won! You were 2nd of 13.');
+  assert.strictEqual(weekly.summary(week(0)), 'Your Union came 4th. You were 13th of 13 by Lux gained.');
+  assert.strictEqual(weekly.summary(week(850)), 'Your Union won! You were 2nd of 13 by Lux gained.');
 });
 
 /** the rows of the page as the player reads them: [Unions, players] */

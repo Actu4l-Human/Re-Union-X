@@ -362,7 +362,7 @@ run('last_week_in_notices', onSunday((at, gained) => {
   assert.ok(!web('/web/notices').includes('/web/results'));
   gained(9000000000000);
   at(12);
-  assert.match(web('/web/notices'), /href="\/web\/results"[^\n]*?Your Union won! You were 1st of 25\./);
+  assert.match(web('/web/notices'), /href="\/web\/results"[^\n]*?Your Union won! You were 1st of 25 by Lux gained\./);
   t.player.unionId = 5; // moved after the login
   const page = web('/web/results');
   assert.match(page, /1<\/b>[^\n]*?Anguis[^\n]*?your Union[^\n]*?Leopardus/, 'the Union of last week');

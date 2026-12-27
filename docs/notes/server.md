@@ -810,7 +810,8 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
 - **Last week's Lux** (`weekly-results.js`): when a week ends, `player.bots.last` keeps `{ week, lux (gained by each companion), own (by the
   player), union }`. All of the next week the first row below the pinned Notices opens `GET /web/results`: the five Unions, the ten best and
   the player. Each Union has five companions, one of them four, and strong and weak ones alike (`roster`). There is no row in the companions'
-  first week, after more than a week without the game, and with `ranking` off. The ten best also march, see [the parade](#lux-parade).
+  first week, for a week in which the player never opened the game, and with `ranking` off. A place here goes by the Lux gained in the week,
+  «Last Week» of the Lux boards by all the Lux a player has. The ten best also march, see [the parade](#lux-parade).
 - **The companions on the High Score and the Coliseum board** (`bot-standings.js`): the brackets of the original board tell which score
   belonged to which rank. So a companion first gets a place among the players of the time, and then the score of that place. The place
   comes from their level, compared with the usual one when the event ran (`gacha-data.js` `questOut`, four quests a level), with 20% of

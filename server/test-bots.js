@@ -241,6 +241,28 @@ run('last_week_is_kept', () => {
   assert.deepStrictEqual([state.last.week, state.last.own, state.last.union], [5012 / 7, 99, 2]);
 });
 
+run('a_week_without_the_player_has_no_results', () => {
+  const week = (day) => Math.floor(day / 7), player = () => ({ ...game(200)(), union: 1 });
+  for (let start = 5005; start <= 5011; start++) { // from Monday to Sunday
+    for (let away = 1; away <= 30; away++) {
+      const state = from(200, 5000), back = start + away; // the player was there the week before, too
+      for (const day of [start, back]) bots.advance(state, day, player);
+      assert.strictEqual(state.last.week === week(back) - 1, [5000, start].some((day) => week(day) === week(back) - 1), `played on ${start}, back after ${away} days`);
+    }
+  }
+});
+
+run('results_and_a_clock_that_was_wrong', () => {
+  const state = from(200, 5005), on = (day, own) => bots.advance(state, day, () => ({ ...game(200)(), union: 1, gained: () => own }));
+  on(5012, 77); // a Monday
+  const { last } = state;
+  for (const day of [5004, 5012]) on(day, 0); // eight days back, and right again
+  assert.strictEqual(state.last, last, 'the week is over already');
+  for (const day of [5019, 5012]) on(day, 3); // a week ahead, and right again
+  for (let day = 5013; day <= 5019; day++) on(day, 88);
+  assert.deepStrictEqual([state.last.week, state.last.own], [5012 / 7, 88], 'the week as it really was');
+});
+
 run('the_last_level_is_the_end', () => {
   const state = from(998);
   const start = state.lux;

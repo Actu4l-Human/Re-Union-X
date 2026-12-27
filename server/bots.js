@@ -109,12 +109,12 @@ const chance = (seed, n) => mulberry32((seed + n * 2654435761) >>> 0)(); // 0 to
 
 /** Lets the days of the game up to `today` pass for the companions of `state` (player.bots): seed, day (the last one counted), lux (of each, in
  *  the order of the roster), week and from (their Lux when that week began), place and partyPlace (of the player and of the player's party
- *  when the last week ended, none in their first week) and last, the Lux gained in that week: { week, lux (of each), own (the player's), union
- *  (the player's unionId) }. player(): lux, need, pace (the levels gained on an average day), party (which of PARTIES the player is in), union
- *  and gained(week), the player's Lux of a week. Returns false when `today` is counted already */
+ *  when the last week ended, none in their first week) and last, the Lux gained in the last week that the player was there for and that is over:
+ *  { week, lux (of each), own (the player's), union (the player's unionId) }. player(): lux, need, pace (the levels gained on an average day),
+ *  party (which of PARTIES the player is in), union and gained(week), the player's Lux of a week. Returns false when `today` is counted already */
 function advance(state, today, player) {
   if (today <= state.day && today > state.day - WEEK) return false; // a clock further back than that had been wrong before: start from there
-  const { lux, need, pace, party, union, gained } = player(), list = roster(state.seed), mine = levelAt(lux, need);
+  const { lux, need, pace, party, union, gained } = player(), list = roster(state.seed), mine = levelAt(lux, need), played = state.week;
   const open = (day) => {
     const week = Math.floor(day / WEEK);
     if (state.week === week) return;
@@ -122,7 +122,7 @@ function advance(state, today, player) {
       const own = gained(state.week);
       state.place = 1 + state.lux.filter((theirs) => theirs > lux).length;
       state.partyPlace = party ? partyPlace(state, party, own) : 0;
-      state.last = { week: state.week, lux: state.lux.map((has, k) => has - state.from[k]), own, union };
+      if (week === played + 1) state.last = { week: played, lux: state.lux.map((has, k) => has - state.from[k]), own, union };
     }
     Object.assign(state, { week, from: state.lux });
   };

@@ -27,7 +27,7 @@ function results(last, companions) {
 /** the row in Notices */
 function summary({ players, unions }) {
   const mine = players.findIndex((p) => !p.who), union = 1 + unions.findIndex((u) => u.unionId === players[mine].unionId);
-  return `Your Union ${union === 1 ? 'won!' : `came ${ord(union)}.`} You were ${ord(mine + 1)} of ${players.length}.`;
+  return `Your Union ${union === 1 ? 'won!' : `came ${ord(union)}.`} You were ${ord(mine + 1)} of ${players.length} by Lux gained.`;
 }
 
 const CSS = special.CSS + CARD_CSS + BAR_CSS

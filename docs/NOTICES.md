@@ -74,7 +74,7 @@ They **progress on their own**: every day (08:00 UTC) each of them gains Lux at 
 
 The **Party** tab of the Rankings compares the Lux each party has gained since **Monday**. The companions form **three parties**, and yours is one of them once you have a party.
 
-When a week is over, **Last week** at the top of the Notices shows how much Lux each of the five **Unions** gained, and who the ten best players were.
+When a week is over, **Last week** at the top of the Notices shows how much Lux each of the five **Unions** gained, and which ten players gained the most.
 
 Those ten also march in a **parade** at your first login of the new week (not original). It is the parade of PVP: the original one of the Unions is not in our data.
 
