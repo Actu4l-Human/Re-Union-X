@@ -82,15 +82,15 @@ run('element_identity', () => {
 // The companions' own progress. A level costs 3% more Lux than the one before it, as in most of the game's own table
 const NEED = Array.from({ length: 999 }, (_, i) => Math.round(1000 * (1.03 ** i - 1)));
 const levelOf = (lux) => NEED.filter((n) => n <= lux).length;
-const game = (level, pace = 1) => ({ lux: NEED[level - 1], need: NEED, pace });
+const game = (level, pace = 1) => () => ({ lux: NEED[level - 1], need: NEED, pace });
 const from = (level, day = 5000) => { const state = { seed: 42 }; bots.advance(state, day, game(level)); return state; };
 
 run('companions_start_around_the_player', () => {
   const state = { seed: 42 }, place = (lux) => 1 + state.lux.filter((x) => x > lux).length;
-  bots.advance(state, 5000, { lux: 1000000, need: NEED, pace: 1 });
+  bots.advance(state, 5000, () => ({ lux: 1000000, need: NEED, pace: 1 }));
   assert.deepStrictEqual([state.lux.length, state.lux[0], state.lux[23], place(1000000)], [24, 6000000, 150000, 13]);
   const beginner = { seed: 42 };
-  bots.advance(beginner, 5000, { lux: 0, need: NEED, pace: 1 });
+  bots.advance(beginner, 5000, () => ({ lux: 0, need: NEED, pace: 1 }));
   assert.strictEqual(beginner.lux[0], 600000);
 });
 
@@ -101,12 +101,19 @@ run('a_day_counts_once', () => {
   bots.advance(state, 5001, game(200));
   const next = state.lux;
   assert(next.every((lux, k) => lux >= start[k]) && next.some((lux, k) => lux > start[k]));
-  bots.advance(state, 4990, game(200)); // the clock of the phone went back
+  bots.advance(state, 4990, game(200)); // the clock of the phone had been wrong
   assert.deepStrictEqual(state.lux, next);
   bots.advance(state, 4991, game(200));
   assert.notDeepStrictEqual(state.lux, next);
 });
 
+run('a_clock_that_goes_back_counts_no_day_twice', () => {
+  const state = from(200, 5002);
+  for (let day = 5003; day <= 5008; day++) bots.advance(state, day, game(200));
+  const before = structuredClone(state);
+  for (const day of [5007, 5008, 5003, 5008]) bots.advance(state, day, game(300)); // 5005 is a Monday
+  assert.deepStrictEqual(state, before);
+});
 run('each_at_their_own_pace', () => {
   const state = from(200), gains = Array(24).fill(0);
   for (let day = 5001; day <= 5200; day++) { // everyone at the player's level again every morning

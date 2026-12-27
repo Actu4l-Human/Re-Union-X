@@ -773,7 +773,8 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   measure because their cost in Lux grows with them: 2 to 4% of what you have, up to level 1,000. A day's gain = `pace` x habit (0.5 to
   1.5, a companion's own) x form (0 to 2, the day's) x distance (twice as much 20 levels behind the player, half as much 20 levels
   ahead). Habit and form come from the seed, so nothing else is saved. The days are counted at the first request of a day that needs the
-  companions. After a break a week counts at most, and a phone clock that went back starts from there. `from` is their Lux at the start of
+  companions. After a break a week counts at most. A phone clock that goes back by less than a week makes no day count twice; one that
+  goes back further had been wrong before, and the count goes on from there. `from` is their Lux at the start of
   the week: the home bubble «Weekly Lux» of the party shows the difference. `place` is the player's place among them at that moment, the
   «Last Week» of the Lux boards (`lastRank`, 0 in the first week). The profile, the party list and the boards show the level that belongs
   to the Lux.

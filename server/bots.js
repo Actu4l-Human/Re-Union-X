@@ -98,9 +98,10 @@ const chance = (seed, n) => mulberry32((seed + n * 2654435761) >>> 0)(); // 0 to
 
 /** Lets the days of the game up to `today` pass for the companions of `state` (player.bots): seed, day (the last one counted), lux (of each, in
  *  the order of the roster), week and from (their Lux when that week began), place (the player's among them at that moment, none in their
- *  first week). player: lux, need, and pace, the levels gained on an average day */
-function advance(state, today, { lux, need, pace }) {
-  const list = roster(state.seed), mine = levelAt(lux, need);
+ *  first week). player(): lux, need, and pace, the levels gained on an average day. Returns false when `today` is counted already */
+function advance(state, today, player) {
+  if (today <= state.day && today > state.day - WEEK) return false; // a clock further back than that had been wrong before: start from there
+  const { lux, need, pace } = player(), list = roster(state.seed), mine = levelAt(lux, need);
   const open = (day) => {
     const week = Math.floor(day / WEEK);
     if (state.week === week) return;
@@ -120,6 +121,7 @@ function advance(state, today, { lux, need, pace }) {
     });
   }
   state.day = today;
+  return true;
 }
 
 function daily(list, day, count) {

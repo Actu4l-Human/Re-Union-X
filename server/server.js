@@ -2620,10 +2620,7 @@ function selfPlayerElement(now, medal, partyId = 0) {
 var botMemo = null;
 function botProfiles() {
   const today = clock.dayIndex(realNow()), state = (player.bots ||= { seed: (realNow() & 0x7fffffff) || 1 });
-  if (state.day !== today) {
-    bots.advance(state, today, { lux: player.lux || 0, need: luxLevels(), pace: options.valueOf(player.serverOptions, 'pace') / 100 });
-    savePlayer();
-  }
+  if (bots.advance(state, today, () => ({ lux: player.lux || 0, need: luxLevels(), pace: options.valueOf(player.serverOptions, 'pace') / 100 }))) savePlayer();
   const ids = ownedKeyblades().map((k) => k.keybladeId);
   const date = String(storyCtx().shopFrom).slice(0, 10);
   const key = [state.seed, state.day, state.lux, date, ids].join('|');
