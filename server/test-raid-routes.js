@@ -219,6 +219,13 @@ const tests = {
     w.call('clear', { parts: [{ partsId: 1, hp: 0, damage: 600 }] });
     assert.deepStrictEqual(told(), [['hosted', [{ userId: 200002 }]]]);
   },
+  nobody_tells_about_a_blow_that_took_nothing() {
+    for (const [hp, told] of [[2, []], [3, [['help', [{ userId: 200001, damage: 1 }]]]]]) { // helpers leave the last HP to the player
+      const w = world({ helpers });
+      w.spawn(); w.start(); w.clearParts([hp, 100, 200]);
+      assert.deepStrictEqual(w.told || [], told, `${hp} HP left`);
+    }
+  },
   // the player can change the options, or a new day the helpers, between the fight and its results
   results_name_who_struck() {
     let team = helpers(), host = helpers()[0];

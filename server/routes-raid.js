@@ -325,6 +325,7 @@ function routesRaid({ player, savePlayer, masterRows, raidIndex, storyWeek, smok
     const joined = [];
     team.forEach((user, i) => {
       const damage = Math.floor(taken * HELP_SPLIT[i] / helpOf(team));
+      if (!damage) return; // the boss had hardly any HP left
       const known = boss.helpers.find((h) => h.user.userId === user.userId);
       if (known) known.damage += damage;
       else {
