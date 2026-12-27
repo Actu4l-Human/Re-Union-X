@@ -905,7 +905,7 @@ function servedMasterRowsBase(name, realMs) {
   // passes the skill on in one of five tries (official issue #12)
   if (name === 'moogleshop') {
     const end = clock.fakeString(clock.weekStartOf(clock.weekIndex(realMs) + 1), clock.twinOffset(realMs)), skills = skillRowsById();
-    return rows.map((r) => ({ ...r, ...(r.display && { endDate: end }), ...(r.skillId && { skillLv: skills.get(r.skillId).maxLv }) }));
+    return rows.map((r) => ({ ...r, ...(r.display && { endDate: end }), ...(r.skillId && { skillLv: skills.get(r.skillId)?.maxLv ?? r.skillLv }) }));
   }
   if (name !== 'mission') return rows;
   const off = clock.twinOffset(realMs);
