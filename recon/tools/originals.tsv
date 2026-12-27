@@ -26337,3 +26337,6 @@ img/medal/Medal_S_0.png	loc	=relux/img/medal/Medal_S_0.png	# I-428 WW original A
 lwf/burst/motion/abl_00011/	loc	relux/lwf/burst/motion/abl_00011/
 lwf/burst/effect/eff_00011/	loc	relux/lwf/burst/effect/eff_00011/
 audio/503000001.akb	jp
+
+# I-509 speech bubbles of the map NPCs: the last table of the original (142 NPCs; the served one is the 2016 table, 75)
+img/stage_npc/npc_rule.bin	jp
