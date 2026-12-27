@@ -73,6 +73,11 @@ if sr:
 RD = m.redirects({'SN+ - KH III Demyx': '#REDIRECT[[SN - KH III Demyx]]', 'X': '#REDIRECT [[Y|y]] ', 'Sora': 'text'})
 check(RD == {'sn+ - kh iii demyx': 'sn - kh iii demyx', 'x': 'y'}, f'redirects {RD}')
 
+# rows of 2016 and 2017 have no 7★ column: 9 cells, price and dates one place to the left (I-485)
+OLD = m.wiki_shop_rows({'Shop/2017': "{|\n|-\n| [[File:Banner Old.png|x40px]]<br>'''Old''' || 1 || 4 || 0 || 0 || 0 || 1500 || 11/10/17-11/20/17 || Guarantees [[Toon Sora]].\n|}"})
+check(len(OLD) == 1 and OLD[0]['price'] == '1500' and OLD[0]['duration'] == '11/10/17-11/20/17' and OLD[0]['mix'] == ['1', '4', '0', '0', '0']
+      and OLD[0]['notes'].startswith('Guarantees [[Toon Sora]].'), 'shop: riga 2016-2017 senza colonna 7★ ' + repr(OLD))
+
 if errori:
     print(f'ERRORI ({len(errori)})')
     for e in errori:

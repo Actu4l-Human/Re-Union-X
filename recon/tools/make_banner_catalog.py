@@ -720,7 +720,8 @@ def clean_name(n):
 
 
 # refusi della wiki nei nomi delle medaglie boosted (I-150): la medaglia vera e' una sola
-WIKI_TYPOS = {'launchpad mcquakc': 'launchpad mcquack', 'webby vanderquakc': 'webby vanderquack',
+WIKI_TYPOS = {'hd armor of the master': 'hd armor of eraqus',  # wiki redirect «Armor of the Master HD Ver»
+              'launchpad mcquakc': 'launchpad mcquack', 'webby vanderquakc': 'webby vanderquack',
               'axel [ex]': 'axel art [ex]',  # B0238: «{{EX|Axel Art}}» in garanzia, «Axel [EX]» nella frase boosted
               'kairi [ex+]': 'kh ii kairi [ex+]'}  # B0362/B0363: «{{b|Kairi|EX+}}», il nome della medaglia e' KH II Kairi
 
@@ -1152,7 +1153,9 @@ def build_catalog(inputs):
         v['origin'] = medal_origin(wiki.get(f['_page'], '') if f else pages.get(k, ''))
     rd = bsrc.redirects(wiki)
 
-    notes_of = {r['row_id']: full_notes(r, wsx) for r in rows}
+    # I-485 «notes_image»: the wiki Shop picture whose row describes the banner, for a row known only from its notice (B0623)
+    notes_img = {o['row_id']: o['value'] for o in inputs['overrides'] if o.get('field') == 'notes_image'}
+    notes_of = {r['row_id']: full_notes(dict(r, image_file=notes_img.get(r['row_id'], r['image_file'])), wsx) for r in rows}
     types = {r['row_id']: classify(r, notes_of[r['row_id']][0]) for r in rows}
     # 2c: righe doppie (campo «exclude»: B0507 = B0500, stesso notice 52345 e stesso periodo)
     excl = {o['row_id'] for o in inputs['overrides'] if o.get('field') == 'exclude'}

@@ -2011,3 +2011,7 @@ B0802	pool_match	kh iii	banner art «SN+ Medal+ ×3, KHIII Medal+ ×7»: the 7 o
 B0804	pool_match	kh iii	banner art «SN+ Medal+ ×3, KHIII Medal+ ×7»: the 7 other Medals are KH III Medals (bug report 21-12, 61espresso)
 B0806	pool_match	kh iii	banner art «SN+ Medal+ ×3, KHIII Medal+ ×7»: the 7 other Medals are KH III Medals (bug report 21-12, 61espresso)
 B0808	pool_match	kh iii	banner art «SN+ Medal+ ×3, KHIII Medal+ ×7»: the 7 other Medals are KH III Medals (bug report 21-12, 61espresso)
+B0017	slot	new@0x1/5:names=timeless river pete|cerberus|the queen|pain & panic|hag|hades	wiki Shop/2016 «WICKED DEAL»: «Guarantees a 5★ Reversed Medal»; the six 5★ Reversed Medals of its sets 1.1-2.2 (bug report 27-12, Nine)
+B0623	notes_image	Shop_-_Beginner's_Deal_banner_KHUX.png	wiki Shop/2020 «Beginner's Deal» 12/06/19-10/11/20: two of 27 listed Medals guaranteed, one SN - KH III Kairi A if bought 3 times (as notice 60743)
+B0414	pity	5;names=naminé [ex+];star=6;slot=2	notice 46656 ([notice text kept locally]) and the Deal's own name; the 7★ slots stay
+B0414	featured	naminé [ex+]	the Deal is named after her (notice 46656)

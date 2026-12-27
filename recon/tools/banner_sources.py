@@ -210,8 +210,9 @@ def wiki_shop_rows(w):
             nm = re.search(r"'''(.*?)'''", cells[0])
             if len(cells) < 9:
                 continue
+            p = 6 if len(cells) == 9 else 7  # I-485: the tables of 2016 and 2017 have no 7★ column
             out.append({'page': k, 'image': norm_img(m.group(1)) if m else '', 'name': nm.group(1) if nm else '',
-                        'mix': cells[1:7], 'price': cells[7], 'duration': cells[8], 'notes': ' '.join(cells[9:]).strip()})
+                        'mix': cells[1:p], 'price': cells[p], 'duration': cells[p + 1], 'notes': ' '.join(cells[p + 2:]).strip()})
     return out
 
 

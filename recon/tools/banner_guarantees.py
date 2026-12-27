@@ -323,7 +323,7 @@ def _target_names(seg, trait):
     di loro, «strengthened 0 times», non servono) e senza i resti generici"""
     out = []
     for n in mbc.list_names(seg):
-        n = re.sub(r'^(?:an?|version of) ', '', re.sub(r'\s*\d★\s*', ' ', n).strip())  # «The World Ends with You Art 2» resta
+        n = re.sub(r'^(?:an? special|special|an?|version of) (?!\[)', '', re.sub(r'\s*\d★\s*', ' ', n).strip())  # «The World Ends with You Art 2» resta
         if n.startswith('trait medal'):
             trait[0] = trait[0] or not trait_known(n)
         elif n and not GENERIC.search(n):
@@ -507,6 +507,9 @@ def enhance_of(text, slots, featured, medal_rows, skill_rows, mix=None):
                 add('maxSkill', {'on': on, 'skills': have})
     if trait[0]:
         nr.add('trait')
+    # I-485: the server applies the first rule that matches: «When drawing a Lexaeus [+] ... 5 times» wins over the 1-3 dots
+    # of the reserved slot, wherever its sentence is
+    out['preset'].sort(key=lambda x: 'slots' in x['on'])
     out['notReproduced'] = sorted(nr)
     return out
 

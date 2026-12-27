@@ -390,6 +390,16 @@ check(g.pity_gift(TXT['k91'], M) is None, 'medaglia d attacco: nessun regalo')
 check(g.pity_gift(TXT['k92'], M) is None, 'Trait: nessun regalo')
 check(g.pity_gift("Guarantees one of the following Medals: A.", M) is None, 'senza pity')
 
+# I-485: «When drawing a X ... 5 times» wins over the 1-3 dots of the slot (the server applies the first rule that matches),
+# and «a special [[X]]» names X
+_e = g.enhance_of("Guarantees two of the following Medals with its special attack strengthened 1 to 3 times: [[Vexen [+]]], [[HD Zexion]]. "
+                 "When drawing a Vexen [+], it comes with its special attack strengthened 5 times.",
+                 [{'kind': 'list', 'slot': 0, 'count': 2, 'star': 6, 'names': ['vexen [+]', 'hd zexion'], 'tierMin': None, 'tierMax': None}], [], [], [])
+check([(list(x['on']), x['dots']) for x in _e['preset']] == [(['names'], 5), (['slots'], [1, 3])], f"preset: il nome prima dello slot {_e['preset']}")
+_e = g.enhance_of("Has a small chance of drawing a special [[Tama]] with 1000 more base strength, or a special [[WORLD OF FF Sora]] with 1000 more "
+                 "base strength and defense.", [], [], [], [])
+check([x['on']['names'] for x in _e['boosted']] == [['tama'], ['world of ff sora']], f"boosted: «a special X» {_e['boosted']}")
+
 if errori:
     print(f'ERRORI ({len(errori)})')
     for e in errori:
