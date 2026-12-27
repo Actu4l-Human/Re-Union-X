@@ -72,6 +72,7 @@
 //   node server/make-events.js [master folder]
 'use strict';
 const timeWindows = require('./event-time-windows');
+const hscScore = require('./hsc-score');
 
 const fs = require('fs');
 const path = require('path');
@@ -2337,7 +2338,7 @@ function patch(masterDir, opts = {}) {
     return readJson(path.join(masterDir, `${table}.json`), dflt).filter((r) => !mine.has(r[keyOf[table]]));
   };
   const had = Object.fromEntries(['reward', ...Object.keys(BOARD_TABLES), ...Object.keys(HSC_TABLES)].map((t) => [t, fs.existsSync(path.join(masterDir, `${t}.json`))]));
-  const master = { stage: load('stage'), evStage: load('evStage'), reward: load('reward', []), enemy: readJson(path.join(masterDir, 'enemy.json')),
+  const master = { stage: load('stage'), evStage: load('evStage'), reward: load('reward', []), enemy: readJson(path.join(masterDir, 'enemy.json')).filter((e) => !hscScore.isScoreRow(e.enemyId)),
     medal: readJson(path.join(masterDir, 'medal.json'), null), material: readJson(path.join(masterDir, 'material.json'), null),
     ...Object.fromEntries([...Object.keys(BOARD_TABLES), ...Object.keys(HSC_TABLES)].map((t) => [t, load(t, [])])),
     // skill: the skill medal cells of the event boards (event-boards.js cellMatch, the Radiant Rewards Board of EV-1187)
@@ -2391,6 +2392,10 @@ function patch(masterDir, opts = {}) {
   // served: a name rule or a kindOverrides entry of event_config.json; nothing is written otherwise
   const noKind = require('./event-kinds').unkinded(require('./event-pages').eventEntriesOf(out.index));
   if (noKind.length) throw new Error(`events: ${noKind.map((e) => `${e.censusId} «${e.name}»`).join(', ')} has no KIND: add a name rule (event-kinds.js) or a kindOverrides entry (event_config.json)`);
+  // I-493: the rebuilt High Score Challenge maps get enemy rows with the points of their time (hsc-score.js)
+  const scored = hscScore.apply(out.genMaps, out.index.entries, master.enemy, { items: out.maps, full: config.hscImportedFull || {} });
+  if (scored.rows.length) console.log(`events: ${scored.rows.length} High Score enemy rows for ${scored.report.filter((r) => r.factor !== 1).length} rebuilt challenges`);
+  fs.writeFileSync(path.join(masterDir, 'enemy.json'), JSON.stringify([...master.enemy, ...scored.rows]));
   const added = { stage: out.stage, evStage: [...(out.catalogEvStage ? [out.catalogEvStage] : []), ...(out.avatarCatalogEvStage ? [out.avatarCatalogEvStage] : []), ...out.evStage], reward: out.reward,
     sphere: out.sphere, sphereArray: out.sphereArray, sphereMasu: out.sphereMasu, ...Object.fromEntries(Object.keys(HSC_TABLES).map((t) => [t, out[t]])) };
   const clashR = out.reward.find((r) => master.reward.some((m) => m.rewardId === r.rewardId));

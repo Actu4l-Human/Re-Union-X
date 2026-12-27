@@ -607,6 +607,7 @@
   "740930": "EV-0941 The Keyblade War, The Ultimate Test Pt. 4 (Union version of 740926): donor stage row 740926 worldId 13, thumbId 100 (= KG_0000_01_00); donor world table 13 = KG (bg_KG1): the original quest stood in world 13 on the KG room, roomWorlds KG 15 is our numbering; donor kept (user decision 3, 10-11-2026)"
  },
  "mapEnemySwapsNote": "User ruling 06-11: where the JP map file names another enemy than the WW quest (khuxwiki), the WW enemy. Keyed by map key (the stage row's stageBinId); from/to are enemy ids of our master (story rows); an optional `label` replaces wwEnemy (29-11: 740249, the target's April row read from footage). Read by make-events.js (quest enemies, label wwEnemy) and recon/tools/import_event_stages.py (patches the same ids in the copied map file).",
+ "hscImportedFull": { "4003801": 1554274, "4003814": 5037697, "4003816": 18553236, "4003817": 6921768, "4003820": 8172112 },
  "mapEnemySwaps": {
   "734970": [{ "from": 126, "to": 99, "names": "Gummi Hammer -> Morning Star (Dark-Winged Warrior - 7/12)" }],
   "725440": [{ "from": 32, "to": 23, "names": "Bag O' Coal -> Bag O' Jewels (Agrabah Mission #2)" }],
