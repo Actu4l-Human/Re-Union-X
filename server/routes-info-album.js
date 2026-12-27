@@ -659,6 +659,7 @@ const DIFFERENCES_BODY = [
   '## Purchases',
   'There are no purchases: Jewels and items come from quests, missions and presents.',
   // Present Box limit (user 23-11): server.js PRESENT_MAX, text 103500013 in make_layouts.py
+  'In the Story Quests (and in their Proud Mode) the rare enemies — **Munny Eggs**, **Growth Eggs**, **Prize Eggs** and the **Pretenders** — appear only sometimes, as in the original game: the community wiki says in which quests (423). How often was never published: here it is **half of the times** {rebuilt}, more with the **Rare Enemy Perk** of your avatar parts.',
   'The Present Box holds up to **500** presents and **500** Jewel presents, where the original held 200 {not original}: campaigns that start when your Story reaches them can send many presents at once. Presents are never deleted: not for being over the limit, and **they never expire**, where the original deleted them after 30 days {not original}. The expiry date shown on each present is only a placeholder far in the future.',
   'Spirit Training slots that were bought in the original game open in other ways {not original}:',
   'Slot 2 ("Purchase Weekly Jewels"): open while you have the **VIP benefit** of the Weekly Missions.',

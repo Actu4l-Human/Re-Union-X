@@ -1730,6 +1730,9 @@ try {
 function rewardRowById(rewardId) {
   return masterRows('reward').find((r) => r.rewardId === rewardId);
 }
+// I-516: the rare squads of the story quests (Eggs, Pretenders) that «can appear» (story_random_squads.json, make_story_random_squads.py),
+// removed by stageRandomEnemies like those of the events; Proud Mode plays the same maps (poiStageId), so it has them too
+for (const [id, uids] of Object.entries(require('./story_random_squads.json'))) if (STAGE_POI[id] && !STAGE_POI[id].random) STAGE_POI[id].random = uids;
 
 // dropItemTypeIds di un nemico: per ogni premio della riga il suo tipo se e' un materiale (5) o una medaglia (3, quest
 // Special), 0 altrove, senza gli 0 in coda (le righe della storia, tutte di tipo 5, danno [5] come prima).
