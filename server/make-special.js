@@ -136,12 +136,13 @@ function lookups(m) {
   // Spirit parts (03-11): «Spirit: Name» -> petPartsId of the master petParts row with that name (0 = no row)
   const petPartId = (name) => ((m.petParts || []).find((r) => r.name === String(name).trim()) || {}).petPartsId || 0;
   // map form of an enemy (as enemy_id of gen_story_maps.py): target 1xxxx, others 8xxxx, otherwise the smallest id
+  const baseEnemyId = (name) => named(name).map((e) => e.enemyId).sort((a, b) => a - b)[0] || 0;
   const mapEnemyId = (name, target) => {
     const ids = named(name).map((e) => e.enemyId).sort((a, b) => a - b);
     return ids.find((i) => (target ? i >= 10000 && i < 20000 : i >= 80000 && i < 90000)) || ids[0] || 0;
   };
   return {
-    enemyId, medalId, materialId, avatarPartId, petPartId, mapEnemyId, avatarParts: m.avatarParts || [],
+    enemyId, medalId, materialId, avatarPartId, petPartId, mapEnemyId, baseEnemyId, avatarParts: m.avatarParts || [],
     titleId: (name) => ((m.title || []).find((r) => r.title === name) || {}).titleId || 0,
     keybladeId: (name) => ((m.keyblade || []).find((k) => k.name === name && !k.lv) || {}).keybladeId || 0,
     skillId: (name) => ((m.skill || []).find((s) => s.name === name) || {}).skillId || 0,
@@ -918,6 +919,48 @@ const KM_MATERIALS = (() => {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'special_km_materials.json'), 'utf8')).quests || {}; } catch { return {}; }
 })();
 
+// I-505: rooms, teams and treasures of the quest's khuxwiki page (recon/tools/make_special_layouts.py)
+const LAYOUTS = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'special_layouts.json'), 'utf8')).quests || {}; } catch { return {}; }
+})();
+
+// The map entry of a quest with a layout, from its one-room entry: gen_story_maps.py builds «areas» as the event quests with several
+// rooms. The number of enemies with a drop stays the one of the one-room map (a team each in turn, the target always). Enemies by
+// their base row, the one the objectives name.
+function layoutEntry(map, layout, row, baseEnemyId) {
+  const objective = new Set(row.submissionId.filter((id, i) => row.submissionIdType[i] === 1 && id && id !== map.targetId));
+  const idOf = (name) => {
+    const id = baseEnemyId(name);
+    if (!id) throw new Error(`special: ${map.name}: no enemy «${name}»`);
+    return id;
+  };
+  let targetWith = [];
+  const areas = layout.areas.map((a) => {
+    const enemies = [], chance = [];
+    for (const g of a.groups) {
+      const members = g.members.flatMap(([name, n]) => Array.from({ length: n }, () => ({ name, enemyId: idOf(name), n: 1, reward: 1 })));
+      if (g.target) {
+        if (g.members[0][0] !== map.target) throw new Error(`special: ${map.name}: target «${g.members[0][0]}», «${map.target}» expected`);
+        targetWith = members.slice(1);
+        continue;
+      }
+      if (g.chance) chance.push(enemies.length);
+      enemies.push(members);
+    }
+    return { room: a.room, roomCodes: [a.code], enemies, chests: a.chests.length, ...(a.chests.length ? { chestCodes: a.chests } : {}), ...(chance.length ? { chance } : {}) };
+  });
+  const sure = areas.flatMap((a) => a.enemies.filter((g, i) => !(a.chance || []).includes(i)));
+  for (const id of objective) if (!sure.flat().some((e) => e.enemyId === id)) throw new Error(`special: ${map.name}: objective enemy ${id} not in the layout`);
+  const total = sure.flat().length + targetWith.length + 1;
+  row.submissionRequire.forEach((q, i) => {
+    if (q === 3 && i < row.validSubmission && row.submissionNum[i] > total) throw new Error(`special: ${map.name}: ${row.submissionNum[i]} enemies asked, ${total} in the layout`);
+  });
+  const rewards = map.enemies.flat().map((e) => e.reward), teams = [...sure, targetWith];
+  for (let k = 0; rewards.length && teams.some((g) => g[k]); k++) for (const g of teams) if (g[k] && rewards.length) g[k].reward = rewards.shift();
+  return { ...map, room: areas[0].room, roomCodes: areas[0].roomCodes, enemies: areas.flatMap((a) => a.enemies), rooms: areas.length, areas,
+    targetArea: areas.length - 1, targetWith, backExits: true, layoutSource: `khuxwiki «${layout.quest}»` };
+}
+
 // stage list for gen_story_maps.py (header comment): one map part per stage
 function mapsOf(index, stageRows, rewardRows, masterRows, L) {
   const enemyName = new Map((masterRows.enemy || []).map((e) => [e.enemyId, e.name]));
@@ -973,7 +1016,8 @@ function mapsOf(index, stageRows, rewardRows, masterRows, L) {
     const map = { stageId: s.stageId, world: s.worldId, name: s.quest, room: s.room, target: s.target, targetId: s.targetId,
       targetReward, level: s.wikiLv || 1, enemies: groups, treasures: [], rooms: 1,
       ...(mats ? { materials: mats.map((m) => ({ materialId: m.materialId, n: m.n })) } : {}) };
-    return map;
+    const layout = LAYOUTS[String(s.stageId)];
+    return layout ? layoutEntry(map, layout, row, L.baseEnemyId) : map;
   });
 }
 
@@ -1097,4 +1141,4 @@ if (require.main === module && process.argv[2] === '--donor-maps') {
   console.log(`special: ${list.length} original maps listed in ${out}`);
 } else if (require.main === module) patch(process.argv[2] || path.join(__dirname, 'master_data'));
 
-module.exports = { lookups, build, patch, readDonorStages, thumbForSpecial, defaultThumbOf, weeksOf, weeklyLabel, runsOf, skillPart, WEEKLY_EV_FIRST, STAGE_KIND, TRAINING_STAGE, CATALOG_EV, DUMMY_ENEMY_ID, DUMMY_HP, TRAINING_SHADOW_ID, TRAINING_TARGET_ID, CP_REWARD_ID, apOf, splitObjective };
+module.exports = { layoutEntry, lookups, build, patch, readDonorStages, thumbForSpecial, defaultThumbOf, weeksOf, weeklyLabel, runsOf, skillPart, WEEKLY_EV_FIRST, STAGE_KIND, TRAINING_STAGE, CATALOG_EV, DUMMY_ENEMY_ID, DUMMY_HP, TRAINING_SHADOW_ID, TRAINING_TARGET_ID, CP_REWARD_ID, apOf, splitObjective };

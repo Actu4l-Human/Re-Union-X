@@ -1492,7 +1492,9 @@ Tapping the **Game Catalog** banner (Events tab) starts a **training** quest: it
 
 The rooms are the original ones, but the **enemies on the maps are placed by this restoration** (rebuilt), except the **Adamantite Ore Challenge**, which is on its original maps, because the original quest files are lost: their number and positions differ from the original, and some enemies are added to carry the drops. For example, the original VIP! Mirror, Mirror had two enemies; here it has more. VIP! Skill of 2019 has its two original enemies.
 
-The chests and the materials listed for the original quests are **not included**, because their exact contents are not known, except the **Keyblade Materials** quests: since December 9, 2026 their maps have **material spots** with the totals of the community wiki, on positions placed by this restoration (rebuilt). The small picture on a quest card may show another room of the same world.
+Eleven quests, the **Evolve Medals: Power, Magic, Speed** and the **★ to 5★ Evolve Medals**, have the rooms, the enemy groups and the chests of their community wiki pages; the exact positions are placed by this restoration (rebuilt).
+
+The chests and the materials listed for the other original quests are **not included**, because their exact contents are not known, except the **Keyblade Materials** quests: since December 9, 2026 their maps have **material spots** with the totals of the community wiki, on positions placed by this restoration (rebuilt). The small picture on a quest card may show another room of the same world.
 
 ### Adamantite Ore Challenge — 45 original quests, one keyblade a day
 

@@ -943,7 +943,10 @@ if (fs.existsSync(path.join(MASTER, 'stage.json')) && fs.existsSync(SRC)) {
   // drops per quest (campaigns: a quest without drops in an entry with drops keeps row 1)
   const withDrops = new Set(all.index.entries.flatMap((e) => e.stages.filter((s) => s.dropRewardIds.length).map((s) => s.stageId)));
   check(all.maps.every((m) => m.targetReward > 0 && m.enemies.flat().every((x) => x.reward > 0)), 'real build: no Special map enemy on reward 0');
-  check(all.maps.filter((m) => withDrops.has(m.stageId)).every((m) => m.targetReward !== 1 && m.enemies.flat().every((x) => x.reward !== 1)), 'real build: no enemy on row 1 in a quest with drops');
+  check(all.maps.filter((m) => withDrops.has(m.stageId)).every((m) => m.targetReward !== 1 && (m.layoutSource || m.enemies.flat().every((x) => x.reward !== 1))), 'real build: no enemy on row 1 in a quest with drops');
+  // I-505: with the teams of the khuxwiki page only as many enemies carry a Medal as the one-room map had (10-30, target included)
+  const laid = all.maps.filter((m) => m.layoutSource), carriers = (m) => 1 + [...m.enemies.flat(), ...m.targetWith].filter((x) => x.reward !== 1).length;
+  check(laid.length === 11 && laid.every((m) => carriers(m) >= 10 && carriers(m) <= 30), `real build: Medals of the laid out quests ${laid.map((m) => `${m.stageId}:${carriers(m)}`)}`);
   check(all.stageRows.every((r) => r.stageId >= 970000 && r.stageId <= 979999) && new Set(all.stageRows.map((r) => r.stageId)).size === all.stageRows.length, 'real build: stage ids unique, in range');
   check(all.stageRows.every((r) => r.stageId < 980000 && ![95100, 95200].includes(r.stageId)), 'real build: no stage 95100 / 95200, all < 980000');
   // enemy level (bench 30-10: MOG at LV 1): every map entry carries the catalogue Lv of its quest (gen_story_maps.py
