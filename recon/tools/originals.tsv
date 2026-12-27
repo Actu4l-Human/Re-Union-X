@@ -26340,3 +26340,10 @@ audio/503000001.akb	jp
 
 # I-509 speech bubbles of the map NPCs: the last table of the original (142 NPCs; the served one is the 2016 table, 75)
 img/stage_npc/npc_rule.bin	jp
+
+# I-511 room pictures the JP extraction lost, from the WW 2018 container: the front railing of the sewer walkway (DB_0023, without it
+# the player is drawn over the railing), a lamp of HD_0005_02 and a front piece of SR_0013_02 (Quests 948, 949, 957-959)
+map/DB_0023_00_00/DB_0023_00_00_obj1.png	loc	relux/map/DB_0023_00_00/DB_0023_00_00_obj1.png
+map/DB_0023_00_00/DB_0023_00_00_obj2.png	loc	relux/map/DB_0023_00_00/DB_0023_00_00_obj2.png
+map/HD_0005_02_00/HD_0005_02_00_obj06.png	loc	relux/map/HD_0005_02_00/HD_0005_02_00_obj06.png
+map/SR_0013_02_00/SR_0013_02_00_N_obj00.png	loc	relux/map/SR_0013_02_00/SR_0013_02_00_N_obj00.png
