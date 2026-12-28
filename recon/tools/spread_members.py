@@ -35,13 +35,17 @@ START_KEEP = 200     # as gen_story_maps.py START_KEEP
 CHEST_KEEP = 60
 BOX_MARGIN = 40
 ANCHOR_SNAP = 60     # a first member on a blocked pixel: search from the nearest free one within this
+CLS_KEEP = 8         # rooms kept in memory: one takes 9 bytes per pixel, all of them took over 7 GB (28-12-2026)
 _cls = {}
 
 
 def cls_of(folder, dirs):
     """(free mask [y, x], clearance [y, x]) of the room's collision map, None when missing"""
     if folder in _cls:
+        _cls[folder] = _cls.pop(folder)      # the most recently used is the last one
         return _cls[folder]
+    while len(_cls) >= CLS_KEEP:
+        del _cls[next(iter(_cls))]
     out = None
     for d in dirs:
         p = os.path.join(d, 'map', folder, folder + '_cls.bin')
