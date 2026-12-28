@@ -440,6 +440,9 @@ foreach ($sp in @(@('rooms_gen', $NoRooms), @('enemy_gen', $NoEnemies), @('raise
 # crash); PRIMA di import_jp_coco, che li sostituisce col JP dove esistono tutte le texture
 python -I recon\tools\npc_placeholders.py "$sg\files" --served "$D\resource_data\names_v4.tsv" --served "$D\ipa431\names_addnl.tsv" --report "$sg\npc_placeholders.json"
 if ($LASTEXITCODE) { throw 'npc_placeholders fallito' }
+# I-510: the two rooms narrower than a wide phone screen (Quests 179 / 180) go on to the right; wins over rooms_gen
+python recon\tools\widen_rooms.py "$D\rooms_gen\files" "$sg\files"
+if ($LASTEXITCODE) { throw 'widen_rooms fallito' }
 python recon\tools\import_jp_coco.py --out "$sg\files" --report "$sg\jp_import" @jpOpt @seOpt
 if ($LASTEXITCODE) { throw 'import_jp_coco fallito' }
 # originali (2016, JP 4.3.1, IPA 4.4.0) al posto delle nostre ricostruzioni, dopo tutti i generatori (I-170,
