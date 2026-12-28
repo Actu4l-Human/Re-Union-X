@@ -37,6 +37,7 @@ const TIERS = [
   { rare: [7], lv: [0.90, 1.00], traits: [2, 3], sab: 4 },
 ];
 const tierOf = (wins) => Math.min(8, 1 + Math.floor((Number(wins) || 0) / 4));
+const levelOf = (tier) => Math.round(30 + (tier - 1) / 7 * 270); // LV 30 to 300; the best of the rankings are beyond tier 8
 
 const BUFF_KEY = /^(buf|debuf)/;
 // combat medals released on or before weekDate ('YYYY-MM-DD'); role support = the burst buffs / debuffs or heals
@@ -324,12 +325,13 @@ function generateFrom(snapshot, opponent, ctx) {
   // the look has its own rng (seeded only by the opponent): a tier change in the power clamp never changes the outfit
   const lookRng = mulberry32((Number(opponent.seed) || 0) * 13 + 5);
   const userAvatar = ctx.parts ? { ...snapshot.userAvatar, ...pickLook(lookRng, ctx.parts) } : snapshot.userAvatar;
+  const level = opponent.level ?? levelOf(tier), title = ctx.title({ seed: opponent.seed, level }, userAvatar);
   const out = {
-    element: { ...snapshot.element, supportUserId: opponent.vsUserId, userName: opponent.name, partyId: 0, isParty: 0,
-      level: Math.round(30 + (tier - 1) / 7 * 270), unionId: 1 + Math.floor(rng() * 5), userAvatar,
+    element: { ...snapshot.element, ...title, supportUserId: opponent.vsUserId, userName: opponent.name, partyId: 0, isParty: 0,
+      level, unionId: 1 + Math.floor(rng() * 5), userAvatar,
       keybladeId: rows[0] ? rows[0].keybladeId : snapshot.element.keybladeId, userMedal: first, userSkills: [] },
     keybladeIds: userKeyblades.map((k) => k.userKeybladeId), userKeyblades, userDecks, userMedals, userSkills: [],
-    userAvatar, attackAverage: pw.attack, defenceAverage: pw.defense,
+    userAvatar, title, attackAverage: pw.attack, defenceAverage: pw.defense,
   };
   if (snapshot.pet) {
     out.pet = copyPet(snapshot.pet);
@@ -339,5 +341,5 @@ function generateFrom(snapshot, opponent, ctx) {
   return out;
 }
 
-module.exports = { VS_BASE, MEDAL_BASE, NAMES, vsList, mirrorOpponent, mulberry32, TIERS, tierOf, buildMedalPool, slotFits,
+module.exports = { VS_BASE, MEDAL_BASE, NAMES, vsList, mirrorOpponent, mulberry32, TIERS, tierOf, levelOf, buildMedalPool, slotFits,
   buildDecks, KB_BASE, generate, powerOf, pickLook, pickPetLook };

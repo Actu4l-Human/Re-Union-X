@@ -78,6 +78,38 @@ const tests = {
       for (const d of o.userDecks) assert.ok(d.deckMedals.every((x) => x > 0), `tier ${tier} deck ${d.deckMedals}`);
     }
   },
+  // the cards, the battle and the rankings gave every opponent the title of the player, and the rankings their level too
+  opponents_have_titles_and_levels_of_their_own() {
+    const get = (p, body) => quiet(() => t.pvp().respond(p, body ? 'POST' : 'GET', body).body), real = Date.now;
+    const table = new Map(rows('title').map((r) => [r.titleId, r])), given = new Map(); // given: the word that comes with an outfit
+    for (const { rewardSelect, rewardId } of rows('sphereMasu')) rewardSelect.forEach((kind, i) => { if (kind === 23) given.set(rewardId[i], rewardId[rewardSelect.indexOf(7)]); });
+    const title = (x) => [x.titleLeftId, x.titleRightId, x.titlePlateId], own = { titleLeftId: 1003, titleRightId: 1004, titlePlateId: 1003 };
+    const met = [], meet = (x, avatar) => {
+      for (const id of title(x)) assert.ok(table.has(id) && !(table.get(id).require === 4 && table.get(id).value > x.level), `level ${x.level} with «${table.get(id)?.title}»`);
+      met.push({ title: title(x).join(), fits: given.get(avatar.bodyPartsId) === x.titlePlateId });
+    };
+    const [last] = rows('stage').filter((r) => r.stageKind === 1).sort((a, b) => b.id - a.id); // PvP opens late in the story
+    Object.assign(t.player, own, { stageScores: { [last.stageId]: 1 } });
+    Date.now = () => Date.UTC(2026, 9, 14, 9); // the opponents change with the week
+    try {
+      for (const { supportUser: card } of get('/pvp/vs_list').vsUsers) {
+        const { userData } = get('/pvp/start', { vsUserId: card.supportUserId }).pvp;
+        assert.deepStrictEqual(title(userData.userDetail), title(card), 'in the battle as on the card');
+        meet(card, card.userAvatar);
+      }
+      quiet(() => t.pvp().setBattles(5, 2));
+      const [top, [above, me, below], border] = ['pvp', 'pvp/own', 'pvp/border'].map((p) => Object.values(get(`/ranking/${p}`))[1].rankingDatas);
+      for (const x of [...top, above, below, ...border]) meet(x.userData.userDetail, x.userAvatar);
+      const level = (x) => x.userData.userDetail.level, levels = [...top, ...border].map(level);
+      assert.deepStrictEqual([title(me.userData.userDetail), level(me)], [title(own), t.luxRankFor(t.player.lux)], 'the player');
+      assert.deepStrictEqual(levels, [...levels].sort((a, b) => b - a), 'a better rank, a higher level');
+      assert.ok(levels[0] > levels[9] && levels[9] > levels[10], `levels ${levels}`);
+    } finally { Date.now = real; }
+    assert.ok(met.every((x) => x.title !== title(own).join()), 'nobody has the title of the player');
+    const words = met.flatMap((x) => x.title.split(',').slice(0, 2)), most = Math.max(...words.map((word) => words.filter((w) => w === word).length));
+    assert.ok(most < met.length / 3, `${most} of ${met.length} like the same word`);
+    assert.ok(met.filter((x) => x.fits).length > met.length / 2, 'most titles come with the outfit');
+  },
 };
 
 let failed = 0;

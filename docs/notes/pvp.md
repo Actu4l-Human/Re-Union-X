@@ -143,6 +143,11 @@ Plan `docs/superpowers/plans/2026-12-01-pvp-part4.md`, ledger `.superpowers/sdd/
   80 / 95 / 110 % (easier / even / harder); the three cards are **listed from the easiest to the hardest**.
 - **Look**: random gender; hair / face / skin / hair colour of that gender; bodies (Avatar Board `rewardSelect` 23) and
   accessories (`rewardSelect` 20) only from Avatar Board rewards; the body's `setCloth`, plus at most one more accessory.
+- **Title and level** (28-12; `title` of the context): the rule of the companions ([server](server.md), `bots.js` `title`), so one word mostly
+  comes with the outfit, and the other from a story quest up to the player's or from a level the opponent has reached. The card, the battle
+  and the ranking rows show it. The rows also show the level: it follows the rank there (`levelOf`: LV 30 for 100,000th, 348 for 100th, 560
+  for 1st), not the equipment, which stays in the power band in the rankings too. Before, the battle and the rows copied the player's
+  `userDetail`, so everybody had their title, and in the rankings their level. The rest of it is still the player's: no PvP screen shows it.
 - **Spirit**: the player's pet re-pointed (Part 3) with a **random outfit from the served `petParts`** (one series for ears /
   head / legs / body / tail, up to two accessories); the card's `userPetCoordinate` is the same object (user 01-12: every card
   showed the pink default).

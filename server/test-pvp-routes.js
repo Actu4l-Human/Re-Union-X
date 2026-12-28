@@ -92,7 +92,7 @@ function stubCtx() {
     darklight: [3, 3, 3], validConsist: 3 }));
   return (row, power) => ({ weekDate: '2018-07-03', keybladeRows: [ser(3000), ser(8000)],
     pool: opponents.buildMedalPool(medals, [{ burstId: 1, basePower: 1 }, { burstId: 2, bufAttack: 1 }], dates, '2018-07-03'),
-    traits: [1, 2, 3], playerPower: power, now: '2018-07-03 10:00:00', parts: null, petCoordinates: [],
+    traits: [1, 2, 3], playerPower: power, now: '2018-07-03 10:00:00', parts: null, petCoordinates: [], title: () => ({}),
     keybladeElement: (row, userKeybladeId, userDeckId, deckMedals, totalAttack, totalDefense) =>
       ({ userKeybladeId, keybladeId: row.keybladeId, userDeckId, deckMedals, totalAttack, totalDefense }) });
 }

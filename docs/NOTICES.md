@@ -491,7 +491,7 @@ You have **5 tries a day** (10 with the VIP benefit), as in the original.
 
 ### Opponents — generated, stronger as you win
 
-There are no other players: your **opponents are generated** (not original). They use the Keyblades of the week with random levels, sensible Medal builds of the week (or, when those cannot match you, Medals released up to your Story), random Avatar Board outfits and Spirit outfits, and names of our own. The three cards go from the easiest to the hardest, and they get stronger as you win during the week.
+There are no other players: your **opponents are generated** (not original). They use the Keyblades of the week with random levels, sensible Medal builds of the week (or, when those cannot match you, Medals released up to your Story), random Avatar Board outfits and Spirit outfits, titles that go with their outfit, and names of our own. The three cards go from the easiest to the hardest, and they get stronger as you win during the week.
 
 ### Points and prizes — 100 a win, prizes by wins
 

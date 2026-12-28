@@ -865,7 +865,8 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   A title has 25 letters at most (`LETTERS`): the game leaves out the last word of one that is wider than its field. On the emulator (27 December
   2026) that began at 27 letters («Kind-Hearted Committee Head»), and the 24 widest pairs with up to 25 letters were all shown in full.
   Two companions can have the same title: in 33 of 150 rosters on a new save, in 4 at Quest 310 and in none at the end of the story. Before, all
-  of them carried the player's title, and so do the PVP opponents still. The supporter list, raids and Union Cross rooms show no titles.
+  of them carried the player's title. The [PvP opponents](pvp.md) get theirs by the same rule. The supporter list, raids and Union Cross rooms
+  show no titles.
 - **The companions' messages** (`bots.js` `MESSAGES`) belong to their names, so they are the same in every save. The game shows them in the
   profile (`userData.user.comment`) and in the bubble at home (`comment` of the party list). A party that a companion leads says what its leader
   says, in the search and on the Party screen, where the client draws it as a bubble beside the leader's face. The message that the save keeps

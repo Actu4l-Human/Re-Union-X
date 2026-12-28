@@ -204,7 +204,7 @@ function routesPvp(deps) {
     savePlayer();
     const pvp = {
       keybladeIds: m.keybladeIds, guiltBurstLv: snap.guiltBurstLv, memberCount: m.keybladeIds.length,
-      userData: { ...snap.userData, user: { ...snap.userData.user, userName: o.name } },
+      userData: { ...snap.userData, user: { ...snap.userData.user, userName: o.name }, userDetail: { ...snap.userData.userDetail, ...m.title } },
       userKeyblades: m.userKeyblades, userDecks: m.userDecks, userAvatar: m.userAvatar, emblemIds: snap.emblemIds,
       userMedals: m.userMedals, userSkills: m.userSkills,
     };
@@ -283,7 +283,7 @@ function routesPvp(deps) {
   // which requires the userDecks array: without it every row failed and /ranking/pvp showed «200 ERROR :200» (bench 01-12)
   function rankingRow(snap, m, user, rank, point) {
     const row = {
-      userData: { user, userDetail: { ...(snap.userData.userDetail || {}), pvpClass: 1, isPet: m.pet ? 1 : 0 } },
+      userData: { user, userDetail: { ...(snap.userData.userDetail || {}), ...m.title, level: m.element.level, luxRank: m.element.level, pvpClass: 1, isPet: m.pet ? 1 : 0 } },
       userAvatar: m.userAvatar, userKeyblades: m.userKeyblades, userMedals: m.userMedals, userSkills: m.userSkills,
     };
     if (m.pet) row.pet = m.pet;
@@ -296,7 +296,7 @@ function routesPvp(deps) {
     let name = opponents.vsList(snap, { seed, count: 1 })[0].name;
     if (used.has(name)) name = opponents.NAMES.find((n) => !used.has(n)) || name;
     used.add(name);
-    const o = { vsUserId: RANK_USER_BASE + rank, name, tier: opponents.tierOf(wins), slot: 1, seed };
+    const o = { vsUserId: RANK_USER_BASE + rank, name, tier: opponents.tierOf(wins), level: opponents.levelOf(1 + wins / 4), slot: 1, seed };
     const m = build(o);
     const id = RANK_USER_BASE + rank;
     return { m, row: rankingRow(snap, m, { ...snap.userData.user, userId: id, nativeUserId: id, userName: name }, rank, pointsFor(wins)) };

@@ -131,9 +131,9 @@ const GENDER = { King: 1, Queen: 2 }; // the outfits bring the right ones, a sto
 
 const LETTERS = 25; // as many always fit on a plate; the game cuts off the last word of a title that is too wide
 
-/** the title of a companion: the word that comes with the outfit, or else the one they like best of those they have got on the way, on its plate,
- *  and the best one that fits beside it. words: [{ id, name, board: the parts that an avatar board gives, quest: or a story quest, level: or a
- *  level }] */
+/** the title of a companion or a PvP opponent: the word that comes with the outfit, or else the one they like best of those they have got on the
+ *  way, on its plate, and the best one that fits beside it. words: [{ id, name, board: the parts that an avatar board gives, quest: or a story
+ *  quest, level: or a level }] */
 function title(bot, { gender, bodyPartsId }, words) {
   const all = words.filter(({ name }) => !UNUSED.has(name) && (GENDER[name] ?? gender) === gender);
   const got = favourites(bot, all.filter(({ quest, level }) => quest <= bot.quest || level <= bot.level), ({ id }) => id).map(({ it }) => it);
@@ -292,4 +292,4 @@ const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux,
 const levelOf = (quest) => quest / QUESTS;
 
 module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, NAMES, UNIONS, UNION_COLOURS, SURFACES, PARTIES,
-  on, isBot, roster, medalLines, wardrobe, dress, build, element, strength, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };
+  on, isBot, roster, medalLines, wardrobe, dress, title, build, element, strength, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };

@@ -7044,9 +7044,12 @@ function pvpOpponentCtx(pvpRow, playerPower) {
   const subslotIx = kbEvo().subslotIndex();
   const subslotBest = Math.max(0, ...ownedKeyblades().map((k) => kbEvo().subslotSum(k, 0, subslotIx)));
   // user 01-12: the medals released up to the story content date, used only when the week's medals cannot reach the band
-  const lateDate = String(storyCtx().shopFrom).slice(0, 10);
+  const story = storyCtx(), lateDate = String(story.shopFrom).slice(0, 10);
+  let words; // for the titles, once somebody needs one
   return {
     weekDate, lateDate, keybladeRows, playerPower, now, parts,
+    // a title like the companions', of somebody who has come as far in the story as the player
+    title: (who, look) => bots.title({ ...who, quest: story.storyQuest }, look, words ??= titleWords(ownBoards())),
     pool: pvpOpponents.buildMedalPool(masterRows('medal'), masterRows('burst'), released, weekDate),
     poolLate: lateDate > weekDate ? pvpOpponents.buildMedalPool(masterRows('medal'), masterRows('burst'), released, lateDate) : [],
     traits: masterRows('shuffleskill').filter((r) => r.type === 1).map((r) => ({ shuffleSkillId: r.shuffleSkillId, type: 1 })),

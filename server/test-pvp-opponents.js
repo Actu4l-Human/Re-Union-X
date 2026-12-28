@@ -45,7 +45,7 @@ function genCtx({ playerPower = 200000, weekDate = '2018-01-01', rows = [series(
   const { medals, bursts, dates } = m || poolRows();
   return {
     weekDate, keybladeRows: rows, pool: opp.buildMedalPool(medals, bursts, dates, weekDate),
-    traits: [101, 102, 103, 104, 105], playerPower, now: '2018-01-02 10:00:00', parts: null, petCoordinates: [],
+    traits: [101, 102, 103, 104, 105], playerPower, now: '2018-01-02 10:00:00', parts: null, petCoordinates: [], title: () => ({}),
     keybladeElement: (row, userKeybladeId, userDeckId, deckMedals, totalAttack, totalDefense) =>
       ({ userKeybladeId, keybladeId: row.keybladeId, userDeckId, deckMedals, totalAttack, totalDefense }),
   };
