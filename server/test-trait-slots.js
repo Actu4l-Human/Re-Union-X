@@ -22,3 +22,14 @@ if (fs.existsSync(file) && table) {
   assert.deepStrictEqual([301590, 301593, 311595, 301526, 2301526, 3301526].map((id) => byId.get(id)), [5, 5, 5, 3, 3, 5]);
 }
 console.log('test-trait-slots: OK');
+
+// I-532: a Scrooge (a skill Medal, type 2) has no trait slot and no Special Trait slot in the 2021 table; battle Medals never go down
+{
+  const row = (o) => ({ name: 'Scrooge', rare: 5, attribute: 0, type: 2, maxAttack: 0, shuffleskillSlot: 1, spShuffleskillSlot: 1, ...o });
+  const ours = [row({}), row({ name: 'Kairi', type: 1 }), row({ name: 'Sir Kyroo', type: 10 })];
+  const donor = [row({ shuffleskillSlot: 0, spShuffleskillSlot: 0 }), row({ name: 'Kairi', type: 1, shuffleskillSlot: 0, spShuffleskillSlot: 0 }), row({ name: 'Sir Kyroo', type: 10 })];
+  const rep = t.applySlots(ours, donor);
+  require('assert').deepStrictEqual(ours.map((m) => [m.shuffleskillSlot, m.spShuffleskillSlot]), [[0, 0], [1, 1], [1, 1]]);
+  require('assert').strictEqual(rep.emptied, 1);
+  console.log('test-trait-slots: Scrooge without slots OK');
+}

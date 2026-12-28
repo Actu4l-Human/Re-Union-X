@@ -18,7 +18,7 @@ function readDonor(dir = DONOR_DIR) {
 function applySlots(medals, donor) {
   const byKey = new Map();
   for (const d of donor) { const k = keyOf(d); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(d); }
-  const rep = { raised: 0, fewer: [], unknown: 0 };
+  const rep = { raised: 0, emptied: 0, fewer: [], unknown: 0 };
   for (const m of medals) {
     if (!(m.shuffleskillSlot > 0)) continue;
     let rows = byKey.get(keyOf(m)) || [];
@@ -26,6 +26,8 @@ function applySlots(medals, donor) {
     if (values(rows).size > 1) rows = rows.filter((d) => d.maxAttack === m.maxAttack);
     if (values(rows).size !== 1) { rep.unknown++; continue; }
     const n = rows[0].shuffleskillSlot;
+    // I-532: a skill Medal (type 2, Scrooge) takes no trait and no Special Trait: one put there was lost with the Medal
+    if (m.type === 2 && !n) { m.shuffleskillSlot = 0; m.spShuffleskillSlot = rows[0].spShuffleskillSlot || 0; rep.emptied++; continue; }
     if (n > m.shuffleskillSlot) { m.shuffleskillSlot = n; rep.raised++; } else if (n < m.shuffleskillSlot) rep.fewer.push(m);
   }
   return rep;
@@ -35,8 +37,8 @@ function patch(masterDir) {
   const donor = readDonor(), file = path.join(masterDir, 'medal.json');
   if (!donor) { console.warn(`trait slots: ${DONOR_DIR} not readable, the slots stay deduced from the Tier`); return null; }
   const medals = JSON.parse(fs.readFileSync(file, 'utf8')), rep = applySlots(medals, donor);
-  if (rep.raised) fs.writeFileSync(file, JSON.stringify(medals));
-  console.log(`trait slots: ${rep.raised} Medals raised to the 2021 table, ${rep.fewer.length} with fewer there kept, ${rep.unknown} not in it`);
+  if (rep.raised || rep.emptied) fs.writeFileSync(file, JSON.stringify(medals));
+  console.log(`trait slots: ${rep.raised} Medals raised to the 2021 table, ${rep.emptied} skill Medals without slots, ${rep.fewer.length} with fewer there kept, ${rep.unknown} not in it`);
   return rep;
 }
 
