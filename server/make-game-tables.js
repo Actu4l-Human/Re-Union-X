@@ -1115,6 +1115,8 @@ if (fs.existsSync(gachaCatalog)) require('./make-boosted-medals').patch(OUT, gac
 if (fs.existsSync(gachaCatalog)) require('./make-nova-rows').patch(OUT, gachaCatalog);
 // I-524: trait slots of the 2021 worldwide table (after the boosted copies, before the trait groups)
 require('./trait-slots-2021').patch(OUT);
+// I-528: attach points of the Spirit parts, from the same table
+require('./pet-offsets-2021').patch(OUT);
 // Trait dalla fusione (I-084 A): shuffleSkillGroupId per nome (dopo le boosted) e ruota sugli 11 trait originali
 // (dopo make-pet-tables, che ha i Special Trait da cui si copiano le righe 14-17)
 require('./make-trait-groups').patch(OUT);
