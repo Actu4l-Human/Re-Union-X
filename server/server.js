@@ -3159,14 +3159,17 @@ function respondApRecover(res) {
 }
 
 // EXP di skill dopo la missione (I-146): `gained` = getPoint.exp del client, uguale per ogni medaglia dei 5
-// slot del deck del keyblade della missione (non il pet, non il supporto). Solo le skill salvate in
+// slot del deck del keyblade della missione e per quella nello slot dello Spirit (I-534: after /stage/clear the client compares
+// the skill levels of the 5 deckMedals, then of petBaseSlotMedal; not the support Medal). Solo le skill salvate in
 // player.medalSkills: le calcolate (Scrooge) sono gia' al massimo. Ritorna gli userSkillId saliti di livello.
 function grantDeckSkillExp(gained) {
   const ups = [];
   if (!Number.isFinite(gained) || gained <= 0) return ups;
   const rows = skillRowsById();
   const expRows = new Map(masterRows('skillExp').map((r) => [r.expId, r.value]));
-  for (const id of keybladeDeckIds(player.currentUserKeybladeId || USER_KEYBLADE_ID).slice(0, 5)) {
+  const kb = player.currentUserKeybladeId || USER_KEYBLADE_ID, deck = keybladeDeckIds(kb).slice(0, 5);
+  const spirit = petOn() ? petBaseSlotMedal(player, deckIdOf(kb, activeDeck(kb)), new Set(userMedalList().map((m) => m.userMedalId))) : 0;
+  for (const id of new Set(spirit ? [...deck, spirit] : deck)) {
     const s = player.medalSkills?.[id];
     const row = s && rows.get(s.skillId);
     const expRow = row && expRows.get(row.expType);

@@ -76,6 +76,7 @@ if (external) try {
     console.log('SKIP grantDeckSkillExp: master senza skillExp');
   } else {
     process.env.KHUX_MASTER_DIR = MASTER;
+    process.env.KHUX_PET = '1';
     process.env.KHUX_SAVE = path.join(os.tmpdir(), `khux-test-skillexp-${process.pid}.json`);
     const log = console.log;
     console.log = () => {};
@@ -106,6 +107,25 @@ if (external) try {
     p.currentUserKeybladeId = 7;
     assert.deepStrictEqual(grant(expToReach(erow, 2)), [5]);
     assert.strictEqual(p.medalSkills[101].level, 3, 'il deck del keyblade 1 non viene toccato');
+
+    // I-534: the Medal in the Spirit's slot of the same Keyblade gains it too (the client looks at its skill after every quest)
+    fresh();
+    p.medalSkills[106] = sk(6, 1100, 1, 0);
+    p.petBaseSlots = { 7: 106 };
+    p.sessionPet = 0;
+    assert.deepStrictEqual(grant(expToReach(erow, 2)), [5], 'no Spirit yet: its slot gains nothing');
+    fresh();
+    p.medalSkills[106] = sk(6, 1100, 1, 0);
+    p.sessionPet = 1;
+    assert.deepStrictEqual(grant(expToReach(erow, 2)), [5, 6], 'the Spirit slot Medal gains skill EXP');
+    p.petBaseSlots = { 7: 105 };
+    fresh();
+    assert.deepStrictEqual(grant(expToReach(erow, 2)), [5], 'a Medal is counted once');
+    assert.strictEqual(p.medalSkills[105].exp, expToReach(erow, 2), 'and paid once');
+    p.petBaseSlots = { 1: 106 };
+    fresh();
+    p.medalSkills[106] = sk(6, 1100, 1, 0);
+    assert.deepStrictEqual(grant(expToReach(erow, 2)), [5], 'the Spirit slot of another Keyblade gains nothing');
 
     // 7. I-445: the Special quests made to level up skills give 1,800 EXP per run at least, every other quest what the client says
     const { entries } = require('./game_data/special.json');
