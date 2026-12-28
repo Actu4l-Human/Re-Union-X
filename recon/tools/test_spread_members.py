@@ -32,4 +32,17 @@ with tempfile.TemporaryDirectory() as t:
     assert names[0] not in sm._cls and names[1] in sm._cls
     assert all((a == b).all() for a, b in zip(first, sm.cls_of(names[0], [t])))
     assert sm.cls_of('missing', [t]) is None and len(sm._cls) <= sm.CLS_KEEP
+# a start on a blocked pixel goes to the nearest point with START_CLEAR around it; a walkable one stays, also close to a wall
+from scipy import ndimage  # noqa: E402
+free = np.zeros((300, 300), bool)
+free[50:250, 50:250] = True
+edt = ndimage.distance_transform_edt(free)
+assert sm.free_start([51, 60], free, edt) == [51, 60]
+x, y = sm.free_start([260, 150], free, edt)
+assert free[y, x] and edt[y, x] >= sm.START_CLEAR and abs(x - 230) <= 1 and abs(y - 150) <= 1
+try:
+    sm.free_start([700, 700], free, edt)
+    raise SystemExit('a start far from the room must stop the build')
+except ValueError:
+    pass
 print('test_spread_members: OK')
