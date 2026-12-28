@@ -45,4 +45,19 @@ try:
     raise SystemExit('a start far from the room must stop the build')
 except ValueError:
     pass
+# a team with no member within WALL_MAX of walkable ground: its first member goes to the nearest point with START_CLEAR around it;
+# a team with one member near enough stays, and so does a lone enemy up to WALL_MAX inside the wall
+
+
+def team(*pts):
+    return {'rec': [0, len(pts), 128, 0] + [0] * 13, 'members': [[x, y, 137] for x, y in pts]}
+
+
+t = team((290, 150))
+assert sm.free_team(t, free, edt) == 1
+x, y = t['members'][0][:2]
+assert abs(x - 230) <= 1 and y == 150 and edt[y, x] >= sm.START_CLEAR and t['members'][0][2] == 137
+for pts in ([(265, 150)], [(290, 150), (200, 150)], [(290, 150), (265, 150)], [(100, 100)]):
+    t = team(*pts)
+    assert sm.free_team(t, free, edt) == 0 and [tuple(e[:2]) for e in t['members']] == pts
 print('test_spread_members: OK')
