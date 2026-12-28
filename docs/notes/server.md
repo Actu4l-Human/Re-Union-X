@@ -794,11 +794,13 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   on an average day, 100 by default). A choice is sent at once (`POST /web/options/<id>/<value>`) and kept in
   the save as `player.serverOptions`, so every save has its own. Three lists name the companions that come before anyone else: **Who joins**
   (`crew`, Union Cross rooms), **Who helps** (`helpers`, raids; the first one also hosts the raid boss of a companion) and **Who lends a
-  Medal** (`lenders`, the supporter list). The page of a list (`/web/options/<list>`) shows all 24 with the card of their outfit where an
-  avatar board has one, and for `lenders` the Medal each of them lends at present, with its level. It keeps as many as its number option can
-  ask for, in the order they were chosen (`POST /web/options/<list>/<index>/<0|1>`, `player.serverOptions.<list>`). `closestBots` puts them
-  first, then the player's party, then the companions of the day. `KHUX_BOTS` still wins: a surface the server was started without is not
-  shown. To add an option or a list, add a row to `SECTIONS` and read it in `server.js`, with `botCount(id)` or `chosenCompanions(id)`.
+  Medal** (`lenders`, the supporter list). The page of a list (`/web/options/<list>`) shows all 24 with a picture (`portrait`), and for
+  `lenders` the Medal each of them lends at present, with its level. The picture is the card of the outfit where an avatar board has one, else
+  the initial in the colour of the Union (`UNION_COLOURS`, after the emblems in the profiles; no two names start alike), as in
+  `/web/results`. A list keeps as many as its number option can ask for, in the order they were chosen (`POST
+  /web/options/<list>/<index>/<0|1>`, `player.serverOptions.<list>`). `closestBots` puts them first, then the player's party, then the
+  companions of the day. `KHUX_BOTS` still wins: a surface the server was started without is not shown. To add an option or a list, add a
+  row to `SECTIONS` and read it in `server.js`, with `botCount(id)` or `chosenCompanions(id)`.
 - **The level of a companion counts in battle** (`bots.js` `strength`): from the player's level on they do all they can, below it in
   proportion, so at half the level half of it. It never exceeds what the player chose or what the rule allows. It scales three things: the
   share of the player's damage in Union Cross (`power`, rounded up to a whole percent, so never nothing), the HP that raid helpers take
@@ -852,7 +854,7 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   and about twice in 2020. At Quest 979 the date stands still, so only a new level can bring other clothes. Gender, face, skin and hair colour
   never change. No set has more than five pieces, the most that the client accepts ([pvp](pvp.md)). Before, they wore any clothes with any hair,
   at Quest 310 one from September 2020. PVP opponents still get a random look. The web cards (`avatar_img`) cover only the limited boards, so the
-  pages of the lists show the neutral icon for 22 of 24 at Quest 310, and for 6 at the end of the story.
+  pages of the lists show only the initial of 21 to 24 of them at Quest 310, and of 3 to 13 at the end of the story (150 rosters each).
 - **The companions' titles** (`bots.js` `title`; `server.js` `titleWords`) follow from the seed, the outfit, the quest and the level, so the save
   keeps nothing of them. A title is two words and a plate (`titleLeftId`, `titleRightId`, `titlePlateId`), all three ids of the table `title`,
   or 0 for «None»; the client writes the words side by side and draws the plate of the third (`label`). One word is the one that the Avatar Board

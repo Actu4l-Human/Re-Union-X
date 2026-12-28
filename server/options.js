@@ -2,7 +2,7 @@
 // are and how they act. The choices live in the save (player.serverOptions), so an update of the app keeps them and a copied save
 // takes them along. A new option = a row of SECTIONS and its use in server.js.
 'use strict';
-const { ROSTER_SIZE } = require('./bots');
+const { ROSTER_SIZE, UNION_COLOURS } = require('./bots');
 const special = require('./special-pages');
 const parts = require('./catalog-pages');
 const { catalogHead, section, CARD_CSS, esc } = require('./detail-cards');
@@ -105,8 +105,8 @@ const CSS = special.CSS + CARD_CSS + BAR_CSS
   + '.crew{display:flex;flex-wrap:wrap;margin:0 -4px}'
   + '.mate{position:relative;box-sizing:border-box;flex:1 1 260px;display:flex;align-items:center;margin:4px;padding:6px 10px 6px 6px;border-radius:10px;background:#083048;cursor:pointer}'
   + '.mate input{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}'
-  + '.mate .pic{flex:none;width:54px;height:54px;margin-right:10px;border-radius:8px;background:#0d4260;overflow:hidden}.mate .pic img{display:block;width:54px;height:54px}'
-  + '.mate .pic .ic{width:34px;height:34px;margin:10px}'
+  + '.mate .pic{flex:none;width:54px;height:54px;margin-right:10px;border-radius:8px;background:#0d4260;overflow:hidden;color:#fff;font:bold 26px/54px sans-serif;text-align:center}'
+  + '.mate .pic img{display:block;width:54px;height:54px}'
   + '.mate .in{margin-left:6px;color:#7beaf7;font-weight:normal;font-size:14px}.mate em{display:block;color:#ffe9a8;font-style:normal}'
   + '.mate .ot{flex:1 1 0}.mate .no{flex:none;box-sizing:border-box;width:32px;height:32px;margin-left:8px;border:2px solid #5d8aa6;border-radius:8px;color:#fff;font:bold 17px/28px sans-serif;text-align:center}'
   + '.mate i{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:10px;pointer-events:none}'
@@ -144,15 +144,19 @@ function optionsPage(saved, namesOf, allowed) {
   return page('Options', `<p class="n">Saved with your game. No restart needed.</p>${cards || '<p class="n">This server was started without companions.</p>'}`, '/web/notices');
 }
 
-/** the page of a list; companions: [{ index, name, level, strength (bots.js), outfit, card (its picture, or null), party, medal: { name, kind,
- *  effect } }] */
+/** the picture of somebody in a list (.pic): the card of their outfit, or without one their initial in the colour of their Union */
+const portrait = (card, name, unionId) => (card ? `<span class="pic"><img src="${esc(card)}" alt="" loading="lazy"></span>`
+  : `<span class="pic" style="background:${UNION_COLOURS[unionId - 1]}" aria-hidden="true">${esc([...name][0])}</span>`);
+
+/** the page of a list; companions: [{ index, name, unionId, level, strength (bots.js), outfit, card (its picture, or null), party, medal:
+ *  { name, kind, effect } }] */
 function crewPage(list, saved, companions) {
   const crew = crewOf(saved, list.id), option = optionOf(list);
   const about = list.medal ? ({ medal }) => `<em>${esc(medal.name)}</em>${esc(`${medal.kind}. ${medal.effect}`)}`
     : ({ level, strength, outfit }) => `<em>LV\u00a0${level} \u00b7 ${Math.round(100 * strength)}%</em>${esc(outfit)}`;
   const rows = companions.map((c) => {
     const at = crew.indexOf(c.index);
-    return `<label class="mate"><input type="checkbox" name="${list.id}/${c.index}"${at < 0 ? '' : ' checked'}><span class="pic">${c.card ? `<img src="${esc(c.card)}" alt="" loading="lazy">` : special.icon('avatar')}</span>`
+    return `<label class="mate"><input type="checkbox" name="${list.id}/${c.index}"${at < 0 ? '' : ' checked'}>${portrait(c.card, c.name, c.unionId)}`
       + `<span class="ot"><b>${esc(c.name)}${c.party ? '<span class="in">in your party</span>' : ''}</b><small>${about(c)}</small></span><span class="no" id="no-${c.index}">${at < 0 ? '' : at + 1}</span><i></i></label>`;
   });
   return page(list.name, `<p class="n">Tap up to ${mostInWords(list)}. ${esc(list.text)}</p>`
@@ -161,4 +165,4 @@ function crewPage(list, saved, companions) {
     + `<div class="crew" data-when="${esc(option.when)}">${rows.join('')}</div>`, '/web/options');
 }
 
-module.exports = { OPTIONS, CREWS, valueOf, crewOf, choose, parse, crewFull, optionsPage, crewPage };
+module.exports = { OPTIONS, CREWS, valueOf, crewOf, choose, parse, crewFull, portrait, optionsPage, crewPage };

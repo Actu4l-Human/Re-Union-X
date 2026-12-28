@@ -8,6 +8,7 @@ const parts = require('./catalog-pages');
 const { catalogHead, section, CARD_CSS, esc } = require('./detail-cards');
 const { BAR_CSS } = require('./game-catalog-pages');
 const { ord } = require('./colosseum-pages');
+const { portrait } = require('./options');
 
 const TOP = 10; // as many as march
 
@@ -33,8 +34,8 @@ function summary({ players, unions }) {
 const CSS = special.CSS + CARD_CSS + BAR_CSS
   + '.wk{display:flex;align-items:center;margin:5px 0;padding:7px 14px 7px 4px;border-radius:10px;background:#083048;line-height:1.35}'
   + '.wk.me{box-shadow:inset 0 0 0 2px #7beaf7}.wk .no{flex:none;width:42px;color:#ffcd4a;font:bold 19px/1.2 sans-serif;text-align:center}'
-  + '.wk .pic{flex:none;width:48px;height:48px;margin-right:12px;border-radius:8px;background:#0d4260;overflow:hidden}.wk .pic img{display:block;width:48px;height:48px}'
-  + '.wk .pic .ic{width:30px;height:30px;margin:9px}'
+  + '.wk .pic{flex:none;width:48px;height:48px;margin-right:12px;border-radius:8px;background:#0d4260;overflow:hidden;color:#fff;font:bold 23px/48px sans-serif;text-align:center}'
+  + '.wk .pic img{display:block;width:48px;height:48px}'
   + '.wk .ot{flex:1 1 0;min-width:0}.wk .ot b{display:block;color:#fff;font-size:16px}.wk .ot small{color:#b9cfdc;font-size:14px}'
   + '.wk .in{margin-left:8px;color:#7beaf7;font-weight:normal;font-size:14px}.wk .lx{flex:none;margin-left:10px;color:#ffe9a8;font:bold 16px/1.2 sans-serif}';
 
@@ -49,8 +50,8 @@ function resultsPage({ players, unions }, { name, partyPlace, cardOf }) {
   const unionRows = unions.map((u, k) => row({ place: k + 1, mark: u.unionId === players[mine].unionId ? 'your Union' : '', name: u.name,
     about: `${u.players} players`, lux: u.lux, share: u.lux / most }));
   const playerRow = ({ who, unionId, lux }, k) => {
-    const card = cardOf(who), pic = card ? `<img src="${esc(card)}" alt="" loading="lazy">` : special.icon('avatar');
-    return row({ place: k + 1, mark: who ? '' : 'you', pic: `<span class="pic">${pic}</span>`, name: who ? who.name : name, about: UNIONS[unionId - 1], lux });
+    const called = who ? who.name : name;
+    return row({ place: k + 1, mark: who ? '' : 'you', pic: portrait(cardOf(who), called, unionId), name: called, about: UNIONS[unionId - 1], lux });
   };
   const playerRows = players.flatMap((p, k) => (k < TOP || k === mine ? playerRow(p, k) : []));
   return parts.PAGE_HEAD('Last week', CSS) + '<body class="hb">' + catalogHead({ title: 'Last week', ic: 'mog' })

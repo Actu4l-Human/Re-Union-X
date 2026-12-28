@@ -48,21 +48,24 @@ run('the_page_lists_unions_and_the_top_ten', () => {
   assert.deepStrictEqual(unions, ['1 Ursus 3 players 1,380', '2 Anguis 3 players 1,170', '3 Vulpes your Union 3 players 1,150', '4 Unicornis 2 players 900',
     '5 Leopardus 2 players 590']);
   assert.strictEqual(players.length, 10);
-  assert.deepStrictEqual(players.slice(4, 7), ['5 Companion 5 Leopardus 500', '6 Me you Vulpes 450', '7 Companion 6 Ursus 400']);
+  assert.deepStrictEqual(players.slice(4, 7), ['5 C Companion 5 Leopardus 500', '6 M Me you Vulpes 450', '7 C Companion 6 Ursus 400']);
 });
 
 run('outside_the_top_ten_you_come_last', () => {
   const [, players] = shown(75);
   assert.strictEqual(players.length, 11);
-  assert.deepStrictEqual(players.slice(9), ['10 Companion 10 Leopardus 90', '12 Me you Vulpes 75']);
+  assert.deepStrictEqual(players.slice(9), ['10 C Companion 10 Leopardus 90', '12 M Me you Vulpes 75']);
 });
 
 run('names_pictures_and_the_party', () => {
   const page = (more) => weekly.resultsPage(week(0), { name: 'Me', partyPlace: 0, cardOf: () => null, ...more });
-  assert.ok(page({ name: '<b>"Me"' }).includes('&lt;b&gt;&quot;Me&quot;'), 'a name is text');
+  const odd = page({ name: '<b>"Me"' });
+  assert.ok(odd.includes('&lt;b&gt;&quot;Me&quot;') && odd.includes('>&lt;</span>'), 'a name is text, and so is its first letter');
   const seen = [], html = page({ cardOf: (who) => { seen.push(who); return who === companions[1] ? '/web/avatar/img/v1/7.png' : null; } });
   assert.strictEqual(html.split('src="/web/avatar/img/v1/7.png"').length, 2);
   assert.ok(seen.includes(null), 'the player has a picture too');
+  const colour = (name) => html.split(`<b>${name}`)[0].match(/.*(#\w{6})/s)[1]; // of the picture before the name
+  assert.deepStrictEqual([colour('Companion 4'), colour('Companion 5')].map((c) => c === colour('Me')), [true, false], 'the colour of the Union, Vulpes');
   assert.ok(page({ partyPlace: 2 }).includes('Your party came 2nd of 3.'));
   assert.ok(!page({}).includes('Your party'), 'nothing about a party you did not have');
 });

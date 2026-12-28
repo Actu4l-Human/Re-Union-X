@@ -2780,9 +2780,9 @@ function companionChoices() {
   const mine = new Set(player.party?.members || []), outfits = new Map(masterRows('avatarParts').map((p) => [p.avatarPartsId, p.name]));
   const medals = new Map(masterRows('medal').map((r) => [r.medalId, r])), attacks = new Map(masterRows('burst').map((r) => [r.burstId, r]));
   const own = luxRankFor(player.lux || 0);
-  return botProfiles().map(({ index, name, level, userAvatar: { bodyPartsId }, userMedal }) => {
+  return botProfiles().map(({ index, name, unionId, level, userAvatar: { bodyPartsId }, userMedal }) => {
     const medal = medals.get(userMedal.medalId);
-    return { index, name, level, strength: bots.strength(level, own), outfit: outfits.get(bodyPartsId), card: outfitCard(bodyPartsId), party: mine.has(index),
+    return { index, name, unionId, level, strength: bots.strength(level, own), outfit: outfits.get(bodyPartsId), card: outfitCard(bodyPartsId), party: mine.has(index),
       medal: { name: `${medal.name}\u00a0${medal.rare}\u2605 LV\u00a0${userMedal.level}`, kind: medalKind(medal), effect: attacks.get(medal.burstId)?.description || '' } };
   });
 }

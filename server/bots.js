@@ -21,6 +21,7 @@ const MESSAGES = {
 };
 const NAMES = Object.keys(MESSAGES);
 const UNIONS = ['Ursus', 'Anguis', 'Unicornis', 'Vulpes', 'Leopardus']; // unionId 1-5
+const UNION_COLOURS = ['#2c7a83', '#5a5ea6', '#a8221b', '#c8447d', '#68682a']; // of their emblems, dark enough for white letters
 const SURFACES = ['support', 'ranking', 'profile', 'party', 'chat', 'raid', 'relief', 'cross'];
 
 function on(surface, env = process.env) {
@@ -290,5 +291,5 @@ const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux,
 /** the level that usually goes with a story quest */
 const levelOf = (quest) => quest / QUESTS;
 
-module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, NAMES, UNIONS, SURFACES, PARTIES,
+module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, NAMES, UNIONS, UNION_COLOURS, SURFACES, PARTIES,
   on, isBot, roster, medalLines, wardrobe, dress, build, element, strength, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };

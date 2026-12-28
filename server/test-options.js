@@ -11,6 +11,7 @@ process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
 process.env.KHUX_MASTER_DIR = path.resolve(process.argv[2] || process.env.KHUX_MASTER_DIR || path.join(__dirname, 'master_data'));
 process.env.KHUX_SAVE = path.join(dir, 'save.json');
 process.env.KHUX_PET = '1';
+process.env.KHUX_AVATAR_IMG = dir; // no outfit has a card, until a test adds one
 delete process.env.KHUX_BOTS;
 const { _test: t } = require('./server');
 const run = (name, fn) => { fn(); console.log(`ok ${name}`); };
@@ -203,6 +204,23 @@ run('the_pages_show_how_strong_each_companion_is', () => {
   }
   assert.ok(!web('GET', '/web/options/lenders').body.includes('their strength')); // there the Medal counts
   Object.assign(t.player, { lux, bots });
+});
+
+run('without_a_card_of_the_outfit_the_picture_is_the_initial_in_the_colour_of_the_union', () => {
+  const all = t.botProfiles(), letter = (pic) => pic.replace(/<[^>]+>/g, '');
+  const pics = (list) => { const page = web('GET', `/web/options/${list}`).body; return all.map(({ index }) => page.split(`name="${list}/${index}"`)[1].match(/<span class="pic".*?<\/span>/)[0]); };
+  for (const list of ['crew', 'helpers', 'lenders']) {
+    assert.deepStrictEqual(pics(list).map(letter), all.map((p) => p.name[0]), list);
+    const unions = new Map(pics(list).map((pic, k) => [pic.match(/#\w+/)[0], all[k].unionId]));
+    assert.deepStrictEqual([...unions.values()].sort(), [1, 2, 3, 4, 5], `${list}: one colour for each Union`);
+  }
+  const worn = new Map(all.map((p) => [p.userAvatar.bodyPartsId, p.name])); // the boards that give what somebody wears
+  const given = t.masterRows('sphereMasu').flatMap((r) => r.rewardId.flatMap((id, i) => (r.rewardSelect[i] === 23 && worn.has(id) ? { board: r.sphereBoardId, name: worn.get(id) } : [])));
+  const { board } = given[0], names = given.filter((g) => g.board === board).map((g) => g.name);
+  fs.writeFileSync(path.join(dir, 'cards.json'), JSON.stringify({ version: 3, ids: [board] }));
+  const now = pics('crew'), card = (pic) => pic.includes(`<img src="/web/avatar/img/v3/${board}.png"`);
+  assert.deepStrictEqual(all.map((p, k) => [p.name, card(now[k]), letter(now[k])]), all.map((p) => (names.includes(p.name) ? [p.name, true, ''] : [p.name, false, p.name[0]])));
+  fs.rmSync(path.join(dir, 'cards.json'));
 });
 
 run('at_most_five_companions_are_chosen', () => {
