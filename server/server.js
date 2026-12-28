@@ -2298,7 +2298,7 @@ function respondGachaDraw(res, body) {
     return send(res, 200, { ret: ret() });
   }
   const snap = inventorySnapshot(now);
-  const owned = new Set(userMedalList().map((m) => m.medalId)); // quello che vede il client
+  const owned = new Set(albumMedalList().map((m) => m.medalId)); // I-535: «NEW» = never had (the Album), not «not in the storage»
   let draw;
   const boosted = gachaBoostedIndex();
   const boostedOf = (id, str, def) => boosted.get(`${id}:${str}:${def}`);

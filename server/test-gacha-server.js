@@ -233,6 +233,26 @@ check(r.userMedalIds && p.freeStone === 0 && inMedals(r), 'Bonus Skill Deal: est
   check(JSON.stringify(r1.firstGetUserMedalIds) === JSON.stringify([cell]) && r2.firstGetUserMedalIds.length === 0, 'evolve: novita una volta, con l\'id della cella');
 }
 
+// I-535: «NEW» is for a Medal never had before: one that is in the Album but no longer in the storage (sold, used) is not new
+{
+  const rnd = Math.random;
+  const draw = (seen) => {
+    const undo = JSON.stringify(p);
+    Math.random = () => 0.5; // the same Medals in both draws
+    Object.assign(p, { freeStone: 300, medals: [], medalState: {}, albumSeen: {} });
+    if (seen) for (const id of seen) (p.albumSeen ||= {})[id] = 0;
+    const x = call(t.respondGachaDraw, { drawMedalTypeId: 10004, count: 3 });
+    Math.random = rnd;
+    const ids = x.userMedalIds.map((u) => x.userMedals.find((m) => m.userMedalId === u).medalId);
+    for (const k of Object.keys(p)) delete p[k];
+    Object.assign(p, JSON.parse(undo));
+    return { ids, first: x.firstGetUserMedalIds };
+  };
+  const a = draw(null), b = draw(a.ids);
+  check(a.first.length > 0 && JSON.stringify(a.ids) === JSON.stringify(b.ids), 'NEW: Medals never had');
+  check(b.first.length === 0, 'NEW: not on Medals sold or used before');
+}
+
 // biglietti: vecchio salvataggio con limitedDrawTicket2
 delete p.drawTickets;
 p.limitedDrawTicket2 = 4;
