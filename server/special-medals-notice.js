@@ -51,7 +51,7 @@ const GIFTS = [
   ['follower80k-2017', 'Fantasia Mickey B', 'present for 80,000 followers'],
   ['halloween-rt-2017', 'Fantasia Mickey B', 'present of the Halloween Screenshot Contest'],
   ['santasora-2019', 'Illustrated Santa Sora', 'present to all players for Christmas 2019'],
-  [{ start: '2017-06-10' }, 'Orchestra Sora', 'special login bonus of **June 10** and **June 24, 2017** of the Story calendar: log in when your Story is in those weeks'],
+  [{ start: '2017-06-10' }, 'Orchestra Sora', 'special login bonus of **June 10** and **June 24, 2017** of the Story calendar: log in when your Story reaches those weeks, or at any time later'],
   ['## Moogle Shop', 'on sale in certain Story weeks'],
   [{ start: '2019-12-01' }, 'Trait Medal #163', 'on sale from **December 1** to **16, 2019** of the Story calendar, for **SN+ - KH III Anna**'],
 ];
@@ -73,7 +73,8 @@ function build({ campaigns = require('./campaign-gifts').load(), story = storyRo
     body.push(`**${medal}**: ${text}. ${when[0].toUpperCase()}${when.slice(1)}.`);
   }
   body.push('## Good to know', 'VIP quests, event quests and raids of past weeks can be **kept** from their catalogues in **Quests**, so you can play them later.',
-    'Login bonuses and Moogle Shop sales follow the Story calendar: a save that starts **after** their dates (such as an Endgame save) does not get them.',
+    'Login bonuses of Story weeks already passed are given at your **next login**, also in a save that starts later in the Story (such as an Endgame save).',
+    'Moogle Shop sales follow the Story calendar: a save that starts **after** their dates does not find them.',
     'Jewels, titles, Gems and tickets of the campaigns are listed in the **Campaign Rewards** notice.');
   return { date: '12/28', tag: 'IMPORTANT', title: 'Medals with special conditions', body };
 }

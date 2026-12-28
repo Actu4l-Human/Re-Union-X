@@ -351,7 +351,7 @@ When a Story Quest covers several weeks of the calendar, the Shop week changes w
 
 **Illustrated Santa Sora**: present to all players for Christmas 2019. From Story Quest **896** (December 2019).
 
-**Orchestra Sora**: special login bonus of **June 10** and **June 24, 2017** of the Story calendar: log in when your Story is in those weeks. From Story Quest **616** (June 2017).
+**Orchestra Sora**: special login bonus of **June 10** and **June 24, 2017** of the Story calendar: log in when your Story reaches those weeks, or at any time later. From Story Quest **616** (June 2017).
 
 ### Moogle Shop — on sale in certain Story weeks
 
@@ -361,7 +361,9 @@ When a Story Quest covers several weeks of the calendar, the Shop week changes w
 
 VIP quests, event quests and raids of past weeks can be **kept** from their catalogues in **Quests**, so you can play them later.
 
-Login bonuses and Moogle Shop sales follow the Story calendar: a save that starts **after** their dates (such as an Endgame save) does not get them.
+Login bonuses of Story weeks already passed are given at your **next login**, also in a save that starts later in the Story (such as an Endgame save).
+
+Moogle Shop sales follow the Story calendar: a save that starts **after** their dates does not find them.
 
 Jewels, titles, Gems and tickets of the campaigns are listed in the **Campaign Rewards** notice.
 
@@ -1087,7 +1089,7 @@ The **special login bonuses** are back: the blue «Welcome!» screen after the d
 
 Their dates come from the official notices, the community wiki and a donated copy of the game data whose own dates were lost; where they disagree, the notice wins.
 
-The login bonus day still starts at 08:00 UTC (see **Login Bonus**). If your Story moves ahead by several days or weeks, the special login bonuses of the days you **passed since your last login** are not lost: they are all given, once each, at your next login, and the screen shows the first 5 of them (the others go straight to your **Presents**) (not original) (in the original game a day you missed was gone). The Newcomer Campaign is only given on its own days.
+The login bonus day still starts at 08:00 UTC (see **Login Bonus**). The special login bonuses of the Story days you **already passed** are never lost: all those you have not received yet are given, once each, at your next login. This is true for the days you skipped and for a save that **starts later in the Story**, such as an Endgame save. The screen shows the first 5 of them (the others go straight to your **Presents**) (not original) (in the original game a day you missed was gone). The Newcomer Campaign is only given on its own days.
 
 The **Total** login milestones stop at **Day 1,850**, as in the original game: the Day 1,900 to 3,200 milestones found in the donated data never existed in the original game (it closed after about 1,870 days) and are not served.
 
