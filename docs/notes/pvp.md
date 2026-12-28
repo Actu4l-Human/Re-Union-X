@@ -140,14 +140,15 @@ Plan `docs/superpowers/plans/2026-12-01-pvp-part4.md`, ledger `.superpowers/sdd/
   **when they cannot reach the band, the medals released up to the story date** (user 01-12: SN++ setups against a 2018-05 week
   capped every card at ~35.8k; the 2018-05 pool tops at 8,453 attack).
 - **Power band**: 70 %..120 % of the player's PvP setup power (the mirror's card average). A card the band has to move goes to
-  80 / 95 / 110 % (easier / even / harder); the three cards are **listed from the easiest to the hardest**.
+  80 / 95 / 110 % (easier / even / harder); the three cards are **listed from the easiest to the hardest**. The players in the rankings are
+  matched to nobody (`playerPower` null, 27-12), because nobody fights them: the tier of their rank alone decides.
 - **Look**: random gender; hair / face / skin / hair colour of that gender; bodies (Avatar Board `rewardSelect` 23) and
   accessories (`rewardSelect` 20) only from Avatar Board rewards; the body's `setCloth`, plus at most one more accessory.
-- **Title and level** (28-12; `title` of the context): the rule of the companions ([server](server.md), `bots.js` `title`), so one word mostly
+- **Title and level** (27-12; `title` of the context): the rule of the companions ([server](server.md), `bots.js` `title`), so one word mostly
   comes with the outfit, and the other from a story quest up to the player's or from a level the opponent has reached. The card, the battle
-  and the ranking rows show it. The rows also show the level: it follows the rank there (`levelOf`: LV 30 for 100,000th, 348 for 100th, 560
-  for 1st), not the equipment, which stays in the power band in the rankings too. Before, the battle and the rows copied the player's
-  `userDetail`, so everybody had their title, and in the rankings their level. The rest of it is still the player's: no PvP screen shows it.
+  and the ranking rows show it. The rows also show the level, which follows the rank there (`levelOf`: LV 30 for 100,000th, 348 for 100th,
+  560 for 1st). Before, the battle and the rows copied the player's `userDetail`, so everybody had their title, and in the rankings their
+  level. The rest of it is still the player's: no PvP screen shows it.
 - **Spirit**: the player's pet re-pointed (Part 3) with a **random outfit from the served `petParts`** (one series for ears /
   head / legs / body / tail, up to two accessories); the card's `userPetCoordinate` is the same object (user 01-12: every card
   showed the pink default).
@@ -203,6 +204,9 @@ Research (private): `tmp\pvp\part5\RESEARCH.md` (client shapes from the decompil
   above and below; «You did not participate» without battles). A row is the full PvP player record (FUN_00787d54); its `pvp`
   object is read by the /pvp/keyblade parser, which needs `pvp.userDecks` (without it «200 ERROR :200»). The term is the live
   week (`fakeWeek(sessionMs)`). The Parade (199) keeps 3 rows: 10 crashed once at login (libtcb.so, not captured).
+  The equipment follows the rank: in week 2018064 five 7★ Medals around LV 110 for the ranks to 100 (59,000 attack on average), 6★ for
+  1,000th (34,000), 5★ for 15,000th (22,000) and three 3★ or 4★ below LV 20 for the last (8,000 to 10,000). Ranks of the same tier differ
+  by chance only, so 50,000th can have less than 100,000th.
 - **Missions by period** (`pvp-rules.js` pvpMissionIds, rows from `make-pvp.js` missionRows): Daily 1 / 2 / 3 times = 30 Jewels
   each until 2020-10-12, then 1 time = 100 Jewels (N70277, id 2901); weekly Limited 15 / 30 times = Silver Ticket ×1 each from
   2018-09-18 (N44735 + the WW Limited tab), Blue Fairy [SA Bonus LV 8] / Platinum Ticket from 2019-03-12 (N51102, ids 4903 /

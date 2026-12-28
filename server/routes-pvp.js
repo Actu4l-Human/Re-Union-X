@@ -133,7 +133,8 @@ function routesPvp(deps) {
   // Part 4: the opponents are generated (pvp-opponents.js generate) from the server's context (deps.pvpOpponentCtx: medal pool,
   // the week's Keyblade series, traits, Avatar Board parts, pet outfits); the player's power is the mirror's card average.
   // Without the dep, or when it fails (logged), the Part 3 mirror is served: the panel never breaks.
-  // power: the player's power when the list was built (s.vs.power), so /pvp/start builds exactly the card (final review M3)
+  // power: the player's power when the list was built (s.vs.power), so /pvp/start builds exactly the card (final review M3); null: the
+  // equipment is not matched to the player's
   const playerPower = (snap) => opponents.mirrorOpponent(snap, { vsUserId: 0, name: '' }).attackAverage;
   function opponentBuilder(w, snap, power = playerPower(snap)) {
     const mirror = (o) => opponents.mirrorOpponent(snap, o);
@@ -296,7 +297,7 @@ function routesPvp(deps) {
     let name = opponents.vsList(snap, { seed, count: 1 })[0].name;
     if (used.has(name)) name = opponents.NAMES.find((n) => !used.has(n)) || name;
     used.add(name);
-    const o = { vsUserId: RANK_USER_BASE + rank, name, tier: opponents.tierOf(wins), level: opponents.levelOf(1 + wins / 4), slot: 1, seed };
+    const o = { vsUserId: RANK_USER_BASE + rank, name, tier: opponents.tierOf(wins), level: opponents.levelOf(1 + wins / 4), seed };
     const m = build(o);
     const id = RANK_USER_BASE + rank;
     return { m, row: rankingRow(snap, m, { ...snap.userData.user, userId: id, nativeUserId: id, userName: name }, rank, pointsFor(wins)) };
@@ -310,7 +311,7 @@ function routesPvp(deps) {
     if (rankMemo.has(key)) return rankMemo.get(key);
     const snap = snapshot();
     // one generator context per list (final review: it scans the gacha catalogue, parts and pools; once per row was slow)
-    const build = opponentBuilder(w, snap);
+    const build = opponentBuilder(w, snap, null); // nobody fights them, so they have what their rank takes
     const out = [], used = new Set();
     for (const rank of ranks) {
       try { out.push(generatedRow(build, snap, wi, rank, top, used)); } catch (e) { console.log(`[pvp] ranking row ${rank}: ${e.message}`); }

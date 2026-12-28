@@ -261,7 +261,8 @@ function scaleLevels(decks, f) {
 }
 
 // a generated player: the week's Keyblades at the tier's level, a sensible build, power inside 70 %..120 % of the player's
-// (ctx.playerPower; 0 = no clamp, tier 1). Same output shape as mirrorOpponent.
+// (ctx.playerPower; 0, a player without equipment: no clamp, tier 1; null, matched to nobody: the tier alone decides). Same output
+// shape as mirrorOpponent.
 function generate(snapshot, opponent, ctx) {
   const out = generateFrom(snapshot, opponent, ctx);
   // user 01-12: the week's medals first; when they cannot reach the band (setups with medals released after the week), the
@@ -273,7 +274,7 @@ function generate(snapshot, opponent, ctx) {
 
 function generateFrom(snapshot, opponent, ctx) {
   const P = Number(ctx.playerPower) || 0;
-  let tier = P > 0 ? Math.min(8, Math.max(1, opponent.tier || 1)) : 1;
+  let tier = P > 0 || ctx.playerPower === null ? Math.min(8, Math.max(1, opponent.tier || 1)) : 1;
   const lo = 0.7 * P, hi = 1.2 * P;
   let b = buildAtTier(opponent.seed, ctx, tier);
   // a card outside the band is moved to a target inside it: a list card (opponent.slot 0 / 1 / 2 = easier / even / harder) to

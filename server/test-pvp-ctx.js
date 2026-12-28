@@ -23,6 +23,18 @@ const rows = (n) => JSON.parse(fs.readFileSync(path.join(MASTER, n + '.json'), '
 
 const week = rows('pvp').find((r) => r.pvpId === 201805);
 const ctx = quiet(() => t.pvpOpponentCtx(week, 300000));
+/** a test that asks the PvP routes at the end of the story, because PvP opens late, and always in the same week: the opponents change with it */
+const inPvp = (fn) => () => {
+  const real = Date.now, [last] = rows('stage').filter((r) => r.stageKind === 1).sort((a, b) => b.id - a.id);
+  t.player.stageScores = { [last.stageId]: 1 };
+  Date.now = () => Date.UTC(2026, 9, 14, 9);
+  try { fn((p, body) => quiet(() => t.pvp().respond(p, body ? 'POST' : 'GET', body).body)); } finally { Date.now = real; }
+};
+/** the top ten, the player between two others, and one at each prize border */
+const rankings = (get) => {
+  quiet(() => t.pvp().setBattles(5, 2));
+  return ['pvp', 'pvp/own', 'pvp/border'].map((p) => Object.values(get(`/ranking/${p}`))[1].rankingDatas);
+};
 const tests = {
   pool_from_catalog() {
     assert.ok(ctx.pool.length > 100, `pool ${ctx.pool.length}`);
@@ -79,8 +91,7 @@ const tests = {
     }
   },
   // the cards, the battle and the rankings gave every opponent the title of the player, and the rankings their level too
-  opponents_have_titles_and_levels_of_their_own() {
-    const get = (p, body) => quiet(() => t.pvp().respond(p, body ? 'POST' : 'GET', body).body), real = Date.now;
+  opponents_have_titles_and_levels_of_their_own: inPvp((get) => {
     const table = new Map(rows('title').map((r) => [r.titleId, r])), given = new Map(); // given: the word that comes with an outfit
     for (const { rewardSelect, rewardId } of rows('sphereMasu')) rewardSelect.forEach((kind, i) => { if (kind === 23) given.set(rewardId[i], rewardId[rewardSelect.indexOf(7)]); });
     const title = (x) => [x.titleLeftId, x.titleRightId, x.titlePlateId], own = { titleLeftId: 1003, titleRightId: 1004, titlePlateId: 1003 };
@@ -88,28 +99,36 @@ const tests = {
       for (const id of title(x)) assert.ok(table.has(id) && !(table.get(id).require === 4 && table.get(id).value > x.level), `level ${x.level} with «${table.get(id)?.title}»`);
       met.push({ title: title(x).join(), fits: given.get(avatar.bodyPartsId) === x.titlePlateId });
     };
-    const [last] = rows('stage').filter((r) => r.stageKind === 1).sort((a, b) => b.id - a.id); // PvP opens late in the story
-    Object.assign(t.player, own, { stageScores: { [last.stageId]: 1 } });
-    Date.now = () => Date.UTC(2026, 9, 14, 9); // the opponents change with the week
-    try {
-      for (const { supportUser: card } of get('/pvp/vs_list').vsUsers) {
-        const { userData } = get('/pvp/start', { vsUserId: card.supportUserId }).pvp;
-        assert.deepStrictEqual(title(userData.userDetail), title(card), 'in the battle as on the card');
-        meet(card, card.userAvatar);
-      }
-      quiet(() => t.pvp().setBattles(5, 2));
-      const [top, [above, me, below], border] = ['pvp', 'pvp/own', 'pvp/border'].map((p) => Object.values(get(`/ranking/${p}`))[1].rankingDatas);
-      for (const x of [...top, above, below, ...border]) meet(x.userData.userDetail, x.userAvatar);
-      const level = (x) => x.userData.userDetail.level, levels = [...top, ...border].map(level);
-      assert.deepStrictEqual([title(me.userData.userDetail), level(me)], [title(own), t.luxRankFor(t.player.lux)], 'the player');
-      assert.deepStrictEqual(levels, [...levels].sort((a, b) => b - a), 'a better rank, a higher level');
-      assert.ok(levels[0] > levels[9] && levels[9] > levels[10], `levels ${levels}`);
-    } finally { Date.now = real; }
+    Object.assign(t.player, own);
+    for (const { supportUser: card } of get('/pvp/vs_list').vsUsers) {
+      const { userData } = get('/pvp/start', { vsUserId: card.supportUserId }).pvp;
+      assert.deepStrictEqual(title(userData.userDetail), title(card), 'in the battle as on the card');
+      meet(card, card.userAvatar);
+    }
+    const [top, [above, me, below], border] = rankings(get);
+    for (const x of [...top, above, below, ...border]) meet(x.userData.userDetail, x.userAvatar);
+    const level = (x) => x.userData.userDetail.level, levels = [...top, ...border].map(level);
+    assert.deepStrictEqual([title(me.userData.userDetail), level(me)], [title(own), t.luxRankFor(t.player.lux)], 'the player');
+    assert.deepStrictEqual(levels, [...levels].sort((a, b) => b - a), 'a better rank, a higher level');
+    assert.ok(levels[0] > levels[9] && levels[9] > levels[10], `levels ${levels}`);
     assert.ok(met.every((x) => x.title !== title(own).join()), 'nobody has the title of the player');
     const words = met.flatMap((x) => x.title.split(',').slice(0, 2)), most = Math.max(...words.map((word) => words.filter((w) => w === word).length));
     assert.ok(most < met.length / 3, `${most} of ${met.length} like the same word`);
     assert.ok(met.filter((x) => x.fits).length > met.length / 2, 'most titles come with the outfit');
-  },
+  }),
+  // it was matched to the player's, so for a beginner the best of 100,000 players had what beginners have
+  equipment_in_the_rankings_fits_the_rank: inPvp((get) => {
+    const medal = new Map(rows('medal').map((r) => [r.medalId, r])), cards = get('/pvp/vs_list').vsUsers, [top, [, me], border] = rankings(get);
+    const gear = (x) => x.userMedals.map((m) => ({ rare: medal.get(m.medalId).rare, grown: m.level / medal.get(m.medalId).maxLv })); // grown: 1 at the last level
+    const says = (x) => `${x.userPvpRanking.rank}: ${gear(x).map((m) => `${m.rare}* ${Math.round(100 * m.grown)}%`).join(', ')}`;
+    const attack = ({ userKeyblades: all }) => all.reduce((sum, k) => sum + k.totalAttack, 0) / all.length;
+    for (const x of top) assert.ok(gear(x).every((m) => m.rare === 7 && m.grown > 0.89), says(x));
+    const last = border[border.length - 1], middle = border[Math.floor(border.length / 2)];
+    assert.ok(gear(last).every((m) => m.rare <= 4 && m.grown < 0.32), says(last));
+    assert.ok(attack(top[0]) > 1.5 * attack(middle) && attack(middle) > 1.5 * attack(last), [top[0], middle, last].map(attack).join(' > '));
+    // the opponents to fight still match the player: a new one meets the weakest of the week, who have about twice as much
+    assert.ok(cards.every((c) => c.attackAverage < 3 * attack(me)), `cards ${cards.map((c) => c.attackAverage)} for a player with ${attack(me)}`);
+  }),
 };
 
 let failed = 0;
