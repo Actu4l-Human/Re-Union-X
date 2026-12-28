@@ -2314,7 +2314,7 @@ function respondGachaDraw(res, body) {
   // draw result overlay per medal (gacha.drawEffect: 2 rainbow ring, 1 starburst); the banner's top rarity (no rarity mix,
   // as the tutorial draw: 7, no starburst by rarity)
   const effects = [], topRare = Math.max(0, ...(banner.rarityMix || []).map(([r]) => r)) || 7;
-  let price;
+  let price, shownGift = null;
   try {
     const medalRows = new Map(masterRows('medal').map((m) => [m.medalId, m]));
     const packed = new Set([...medalRows.values()].filter((m) => m.validPack).map((m) => m.medalId));
@@ -2365,13 +2365,29 @@ function respondGachaDraw(res, body) {
           exp: skillExpRows.get(s.expType) ? medalSkill.expToReach(skillExpRows.get(s.expType), s.maxLv || 1) : 0, getDatetime: realNow() };
       }
     });
-    // pity con regalo (medaglia di supporto, catalogo v3 guarantee.pityGift): nel Present Box, nessuno slot sostituito
-    const gift = banner.guarantee?.pityGift;
-    if (draw.pityFired && Array.isArray(gift)) addPresent(gift[0], gift[1], gift[2] || 1, 'Guaranteed bonus: ' + banner.name);
-    // oggetti in omaggio dell'estrazione (Magic Mirror, gemme...): nel Present Box (spec 9.2)
-    for (const [type, itemId, n, skillId] of banner.bonus || []) {
+    // Gifts of the draw: the items of the banner (Magic Mirror, Gems...) and the support Medal of a guarantee that has just
+    // paid (guarantee.pityGift). I-537: as in the original the first one goes straight to the player and the window after the
+    // draw shows it; without room for a gift Medal, and for any other gift, the Present Box (spec 9.2)
+    const pityGift = banner.guarantee?.pityGift;
+    const gifts = (banner.bonus || []).map((g) => [g, 'Bonus: ']);
+    if (draw.pityFired && Array.isArray(pityGift)) gifts.push([pityGift, 'Guaranteed bonus: ']);
+    const windowGift = gacha.giftOf(banner);
+    for (const [[type, itemId, n, skillId], label] of gifts) {
+      const num = n || 1, isMedal = type === 3;
+      if (!shownGift && windowGift && windowGift.type === type && windowGift.id === itemId
+        && (isMedal ? !missingMedal(type, itemId) && medalCells() + num <= maxMedal() + MEDAL_OVER : type === 5)) {
+        grantItem(type, itemId, num, { skillId });
+        let ids = [];
+        if (isMedal) {
+          const fresh = player.medals.slice(-num).map((m) => m.userMedalId);
+          // a stack is one cell for the client, with the id of its first copy
+          ids = packed.has(itemId) ? [...new Set(stackedMedalList().filter((c) => c.copies.some((x) => fresh.includes(x))).map((c) => c.userMedalId))] : fresh;
+        }
+        shownGift = { type, num, userMedalIds: ids };
+        continue;
+      }
       const sk = skillId && skillRowsById().get(skillId)?.name;
-      addPresent(type, itemId, n, 'Bonus: ' + banner.name + (sk ? ` (${sk})` : ''), skillId);
+      addPresent(type, itemId, num, label + banner.name + (sk ? ` (${sk})` : ''), skillId);
     }
     // I-330: the Limited VIP Coins of the original deal, per draw, straight into the balance (userPoint.limitedVipPoint)
     const vipCoins = gacha.vipCoinsOf(banner);
@@ -2392,7 +2408,7 @@ function respondGachaDraw(res, body) {
     + `${boostedLog ? `, boosted ${boostedLog}` : ''}${draw.pityFired ? ', pity' : ''}`);
   // userPointData (livello del Nova: refresh mette in attesa le copie appena arrivate) prima di inventoryBlocks,
   // che porta guiltBurstFirst/MaxUserMedalIds (guiltBurst().lists())
-  send(res, 200, { ret: ret(), userData: { userPoint: userPointData(now) }, ...inventoryBlocks(now, snap), ...gacha.drawResultFields(userMedalIds, first, effects) });
+  send(res, 200, { ret: ret(), userData: { userPoint: userPointData(now) }, ...inventoryBlocks(now, snap), ...gacha.drawResultFields(userMedalIds, first, effects, shownGift) });
 }
 
 // Spirit Blind Box (pet draws, pet-draw.js, server/pet_draws.json; 03-11). On only with the Spirit (KHUX_PET) and

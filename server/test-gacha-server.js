@@ -104,6 +104,7 @@ const ids = (l) => l.gachaList.map((x) => x.drawMedalTypeId);
 const plate = (l, id) => l.gachaList.find((x) => x.drawMedalTypeId === id);
 const inMedals = (r) => r.userMedalIds.every((id) => r.userMedals.some((m) => m.userMedalId === id));
 // effectNumbers: one per medal, 0 / 1 / 2 (gacha.drawEffect, plan 2026-11-23 draw-rare-effects; was all 0 before resources 160)
+const noGift = '{"addType":1,"number":0,"userMedalIds":[]}';
 const neutral = (r) => r.effectNumbers.every((x) => [0, 1, 2].includes(x)) && r.effectNumbers.length === r.userMedalIds.length
   && JSON.stringify(r.gachaBonus) === '{"addType":1,"number":0,"userMedalIds":[]}' && r.userMedalIds.length <= 10;
 
@@ -203,7 +204,7 @@ delete process.env.KHUX_VIP;
 
 // abilita' e bonus
 p.freeStone = 300;
-const presents = (p.presents || []).length;
+const presents = (p.presents || []).length, gems = p.materials?.[48] || 0;
 r = call(t.respondGachaDraw, { drawMedalTypeId: 10004, count: 3 });
 check(r.userMedalIds && p.freeStone === 0 && inMedals(r), 'Bonus Skill Deal: estrazione');
 {
@@ -212,8 +213,9 @@ check(r.userMedalIds && p.freeStone === 0 && inMedals(r), 'Bonus Skill Deal: est
   check(sk && sk.level === 1 && p.medalSkills && p.medalSkills[first] && p.medalSkills[first].skillId === sk.skillId, 'skill: userSkills della prima medaglia, livello 1, in medalSkills');
   check(r.userMedals.find((m) => m.userMedalId === first).userSkills.includes(sk && sk.userSkillId), 'skill: id nella medaglia');
   check(r.userMedalIds.slice(1).every((id) => !p.medalSkills[id]), 'skill: solo la prima medaglia');
-  const bonus = p.presents.slice(presents);
-  check(bonus.length === 1 && bonus[0].resourceType === 5 && bonus[0].resourceId === 48 && bonus[0].number === 2 && /Bonus Skill Deal/.test(bonus[0].comment), 'bonus nei Presents');
+  // I-537: the gift goes straight to the player and the window after the draw shows it
+  check((p.presents || []).length === presents && p.materials[48] === gems + 2 && r.userMaterials.some((m) => m.materialId === 48), 'gift: 2 gems at once, nothing in the Presents');
+  check(JSON.stringify(r.gachaBonus) === '{"addType":5,"number":2,"userMedalIds":[]}', `gift: window ${JSON.stringify(r.gachaBonus)}`);
 }
 
 // evolve (Dual Meow Wow, impilabili): l'id restituito e' quello della cella
@@ -280,7 +282,7 @@ p.freeStone = 3000; p.gacha.count = {};
   fill(2998); // 2998/3000 + 10 = 3008: allowed, 10 stored, nothing in the Presents
   let n = (p.presents || []).length;
   r = call(t.respondGachaDraw, { drawMedalTypeId: 10002, count: 10 });
-  check(r.userMedalIds && r.userMedalIds.length === 10 && inMedals(r) && neutral(r) && p.freeStone === 0 && p.medals.length === 3008 && p.presents.length === n,
+  check(r.userMedalIds && r.userMedalIds.length === 10 && inMedals(r) && neutral(r) && p.freeStone === 0 && p.medals.length === 3008 && (p.presents || []).length === n,
     'box at 2998/3000: 10-draw allowed, 10 stored (3008/3000), none in the Presents');
   check(t.medalCells() === 3008 && t.maxMedal() === 3000, 'box: 3008 cells over a capacity of 3000');
   fill(3040); // 3040 + 10 = 3050: the limit, allowed
@@ -524,11 +526,26 @@ try {
   check(r.userMedalIds && r.userMedalIds.length === 1 && !p.medalSkills[r.userMedalIds[0]], 'maxSkill assente: nessuna skill, estrazione riuscita');
 
   // pityGift [3, 301684, 1] alla 3a estrazione: un regalo nel Present Box, nessuna medaglia in piu'
-  const gifts = () => p.presents.filter((x) => x.resourceType === 3 && x.resourceId === 301684 && x.number === 1).length;
+  // I-537: straight to the Medals, shown by the window after the draw
+  const gifts = () => p.medals.filter((x) => x.medalId === 301684).length, had = gifts(), box = () => p.presents.filter((x) => x.resourceId === 301684).length;
   const g1 = draw6(bGift), g2 = draw6(bGift);
-  check(g1.userMedalIds && g2.userMedalIds && gifts() === 0, `pityGift: niente prima della 3a (${gifts()})`);
+  check(g1.userMedalIds && g2.userMedalIds && gifts() === had && JSON.stringify(g2.gachaBonus) === noGift, `pityGift: niente prima della 3a (${gifts() - had})`);
   const g3 = draw6(bGift);
-  check(g3.userMedalIds && g3.userMedalIds.length === 1 && gifts() === 1, `pityGift: un regalo alla 3a, una medaglia (${gifts()}, ${g3.userMedalIds})`);
+  check(g3.userMedalIds && g3.userMedalIds.length === 1 && gifts() === had + 1 && box() === 0, `pityGift: un regalo alla 3a, una medaglia (${gifts() - had}, ${g3.userMedalIds})`);
+  check(g3.gachaBonus.addType === 3 && g3.gachaBonus.number === 1 && g3.gachaBonus.userMedalIds.length === 1
+    && (p.medals.find((m) => m.userMedalId === g3.gachaBonus.userMedalIds[0]) || {}).medalId === 301684
+    && g3.userMedals.some((m) => m.userMedalId === g3.gachaBonus.userMedalIds[0]), `pityGift: the window shows a Medal of the answer (${JSON.stringify(g3.gachaBonus)})`);
+  { // I-537: no room for the gift Medal (3000 + 50 reached by the draw itself): the Present Box, and no window
+    const keep = { medals: p.medals, state: p.medalState, presents: p.presents, count: JSON.stringify(p.gacha) };
+    p.medals = Array.from({ length: 3049 }, (_, i) => ({ userMedalId: 90000 + i, medalId: 11013, level: 1 })); p.medalState = {}; p.presents = [];
+    draw6(bGift); // 1st of the next three
+    p.medals = p.medals.slice(0, 3049); draw6(bGift);
+    p.medals = p.medals.slice(0, 3049);
+    const full = draw6(bGift);
+    check(full.userMedalIds?.length === 1 && box() === 1 && gifts() === 0 && JSON.stringify(full.gachaBonus) === noGift,
+      `pityGift with a full storage: in the Presents, no window (${box()}, ${gifts()}, ${JSON.stringify(full.gachaBonus)})`);
+    p.medals = keep.medals; p.medalState = keep.state; p.presents = keep.presents; p.gacha = JSON.parse(keep.count);
+  }
   const gp = plate(call(t.respondGachaList), bGift.drawMedalTypeId);
   check(gp.userWarrantDisplayOfTime === 3 && JSON.stringify(gp.warrantMedalIds) === '[301684]', `pityGift: piastra ${JSON.stringify(gp)}`);
 

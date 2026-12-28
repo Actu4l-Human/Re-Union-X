@@ -34,8 +34,9 @@ is no longer written). Tests: `node server/test-gacha-data.js`, `node server/tes
   otherwise a confirmation, then the request and the draw scene.
 - Request `{"drawMedalTypeId", "count"}` (count = lotCount); payType and price are taken by the server from its catalogue.
 - Response: `userData.userPoint`,
-  `userMedals`, `userSkills`, `userMaterials`, `gachaBonus` `{addType: 1, number: 0, userMedalIds: []}` (addType 0
-  opens the bonus popup with a missing layout), `firstGetUserMedalIds`, `userMedalIds` (every id must exist after the
+  `userMedals`, `userSkills`, `userMaterials`, `gachaBonus` `{addType: 1, number: 0, userMedalIds: []}` (no gift; any
+  other addType opens the window of the gift after the result, I-537: what it shows comes from the `drawMedalType` row (validAdd,
+  addType, addId, addNum, addSkill*), and with addType 3 from the first of `userMedalIds`, a Medal of the answer; none = no window), `firstGetUserMedalIds`, `userMedalIds` (every id must exist after the
   merge of `userMedals`), `effectNumbers` (one per medal, only 0: 1/2 look for missing LWFs),
   `guiltBurstFirstUserMedalIds`, `guiltBurstMaxUserMedalIds`. No jewels in the response: after the response the client
   requests `GET /user/stone`; OK in the result -> `GET /gacha/list` and back to the Shop.

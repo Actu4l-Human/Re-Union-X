@@ -79,14 +79,14 @@ check(n.NOTICES.some((x) => x.title === 'Differences in detail' && /maximum LV i
   const diff = n.NOTICES.find((x) => x.title === 'Differences in detail').body;
   const shop = n.NOTICES.find((x) => x.title === 'Shop').body;
   for (const s of ['Shop draw rates are reconstructed where the original game did not publish them (Medal rarities, guarantees and Skill rates are original): Draw Odds and each banner\'s Details say so.',
-    'Bonus items of a draw (Magic Mirror, Gems...) arrive in your Presents.',
+    'The bonus item of a draw (Magic Mirror, Gems...) is shown after the Medals and added to your items at once; a second gift of the same draw, or a bonus Medal your full Medal storage cannot take, waits in your Presents.',
     'All Free Deals share one draw a day, and VIP Free Deals need the VIP benefit (see the Free Deals and VIP Draws notices).',
     'Spooky Cookies, Holiday Draw Tickets and Moogle Points are one seasonal currency, as in the original: one balance, spent on the seasonal Deals of the Shop, which can be listed together. Each reward shows the original icon and name of its event.',
     'Some 2016-17 banners only drew Epic Medals; the game data no longer says which Medals were Epic, so these banners draw from their full sets.',
     'Blue Fairy Deal banners are in the Banner Catalog but cannot be drawn yet: Blue Fairies will come with a future update.',
     'Trait Medals are back: a deal that guaranteed a Trait Medal gives it (all 313 Trait Medals, matched to their Medals from the community wiki).',
     'Boosted Medals: the chance of a boosted version on deals that offered one is reconstructed (5% per eligible Medal). Guaranteed max-level Skills are given only for Skills that exist in this restoration.',
-    'Boosted stats on deals that did not state them are reconstructed (+1000 STR, +1000 DEF), and bonus support Medals earned through a guarantee arrive in your Presents.',
+    'Boosted stats on deals that did not state them are reconstructed (+1000 STR, +1000 DEF).',
     'Free deals that could be drawn only once (or once per day) keep that limit.',
     'The "Medal STR +N" and "Medal DEF +N" effects of Special Attacks and Supernovas are rebuilt from their descriptions, because the original values are lost.']) {
     check(diff.includes(s), `differenze: «${s.slice(0, 40)}...»`);

@@ -207,6 +207,17 @@ check(q.limitedDrawTicket1 === 2, 'biglietto Platinum scalato');
 // campi del risultato
 const r = g.drawResultFields([501, 502], [501]);
 check(JSON.stringify(r) === JSON.stringify({ gachaBonus: { addType: 1, number: 0, userMedalIds: [] }, firstGetUserMedalIds: [501], userMedalIds: [501, 502], effectNumbers: [0, 0] }), 'campi del risultato');
+// I-537: the gift of the window after the draw
+check(JSON.stringify(g.drawResultFields([501], [], [], { type: 3, num: 3, userMedalIds: [777] }).gachaBonus) === '{"addType":3,"number":3,"userMedalIds":[777]}', 'gachaBonus of a gift Medal');
+check(g.giftOf({ bonus: [] }) === null && g.giftOf({}) === null, 'giftOf: none');
+check(JSON.stringify(g.giftOf({ bonus: [[3, 90126, 1, 1114], [5, 48, 2]], guarantee: { pityGift: [3, 301684, 1] } })) === '{"type":3,"id":90126,"num":1,"skillId":1114}', 'giftOf: the first bonus');
+check(g.giftOf({ guarantee: { pityGift: [3, 301684, 1] } }).id === 301684, 'giftOf: the gift of the guarantee');
+{
+  const row = (gift) => require('./gacha-data').drawMedalTypeRow({ drawMedalTypeId: 1, name: 'x', payType: 1, price: 1, sortId: 1, bannerUrl: '', detailUrl: '', comment: '', gift });
+  const a = row({ type: 3, id: 90126, num: 1, skillId: 1114, skillLv: 20 }), b = row(null);
+  check([a.validAdd, a.addType, a.addId, a.addNum, a.addSkillType, a.addSkillId, a.addSkillLv].join() === '1,3,90126,1,3,1114,20', 'drawMedalType: gift with a skill');
+  check([b.validAdd, b.addType, b.addId, b.addNum, b.addSkillType].join() === '0,0,0,0,0' && Object.keys(a).join() === Object.keys(b).join(), 'drawMedalType: no gift');
+}
 // draw result overlays (plan 2026-11-23 draw-rare-effects; research tmp/gacha_re/rare_effect/report.txt): 2 = rainbow ring
 // (Draw_LimitRareMedal) on a 7-star that arrives with its guilt at the tier maximum; 1 = starburst (Draw_RareMedal), our
 // approximation (user 23-11): BOOSTED copies, and on banners whose top rarity is 6 or less every 5-star or better; else 0
@@ -452,7 +463,7 @@ try {
     check(dn.includes(t), `T7: notReproduced ${k}`);
   }
   const dGift = g.detailPage(g6({ guarantee: { pityNames: ['dual meow wow'], pityStar: 4, pityGift: [3, 301684, 1] } }), { ...ex6, pityNames: [], pityIds: [] }, medalNames, sctx);
-  check(dGift.includes('Dual Meow Wow') && dGift.includes('sent to your Present Box (original: included in the draw)') && !dGift.includes('not reproduced yet'), 'T7: pityGift nel Present Box');
+  check(dGift.includes('Dual Meow Wow') && dGift.includes('is given with the draw within') && !dGift.includes('not reproduced yet'), 'T7: pityGift con l\'estrazione (I-537)');
   const op6 = g.oddsPage([{ banner: g6(), ex: ex6, medalNames }]);
   check(op6.includes('Tier 4 or lower') && op6.includes('one of the listed Medals'), `T7: odds con kind (${op6.replace(/<[^>]+>/g, ' ').slice(0, 400)})`);
   // fix 1: escape, nomi del master, boosted garantita a Tier

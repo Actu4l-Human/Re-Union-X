@@ -459,10 +459,21 @@ function drawEffect({ rare, guiltMax, boosted, topRare }) {
   return 0;
 }
 
-// gachaBonus addType 1 = nessun bonus (con altri valori la scena apre MedalInfo_DrowBonus, assente);
+// I-537: the gift the window after the draw shows (MedalInfo_DrowBonus_ver131.json + Draw_Bonus.lwf, served since resources 357): the
+// first bonus of the banner, else the gift of its guarantee. One per banner: the client reads its type, id and number in the
+// drawMedalType row (validAdd, addType, addId, addNum, addSkill*). null = the banner has none
+function giftOf(banner) {
+  const row = (banner.bonus || [])[0] || banner.guarantee?.pityGift;
+  if (!Array.isArray(row) || !row[0] || !row[1]) return null;
+  return { type: row[0], id: row[1], num: row[2] || 1, skillId: row[3] || 0 };
+}
+
+// gachaBonus: addType 1 = no window; any other type opens it, type 3 (Medal) only with the ids of the Medals just given, which
+// the client looks up in its own list
 // effectNumbers: drawEffect of each medal (1/2 open Draw_RareMedal / Draw_LimitRareMedal, served since resources 160), 0 missing
-function drawResultFields(userMedalIds, firstIds, effects = []) {
-  return { gachaBonus: { addType: 1, number: 0, userMedalIds: [] }, firstGetUserMedalIds: firstIds, userMedalIds, effectNumbers: userMedalIds.map((_, i) => effects[i] || 0) };
+function drawResultFields(userMedalIds, firstIds, effects = [], gift = null) {
+  const gachaBonus = gift ? { addType: gift.type, number: gift.num, userMedalIds: gift.userMedalIds || [] } : { addType: 1, number: 0, userMedalIds: [] };
+  return { gachaBonus, firstGetUserMedalIds: firstIds, userMedalIds, effectNumbers: userMedalIds.map((_, i) => effects[i] || 0) };
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -624,7 +635,7 @@ const niceList = (a, nm = niceName) => (a || []).map(nm).join(', ');
 const pityText = (banner, ex, medalNames) => {
   const g = banner.guarantee;
   const who = hasSlotsOf(banner) && (g.pityNames || []).length ? `${niceList(g.pityNames, namer(ex, medalNames))}${g.pityStar ? ` (${g.pityStar}★)` : ''}` : 'Featured Medal';
-  if (hasSlotsOf(banner) && g.pityGift) return esc(`${who} is sent to your Present Box (original: included in the draw) within ${g.pity} draws.`);
+  if (hasSlotsOf(banner) && g.pityGift) return esc((banner.bonus || []).length ? `${who} is sent to your Present Box (original: included in the draw) within ${g.pity} draws.` : `${who} is given with the draw within ${g.pity} draws.`);
   // pityMode 'every' (B0584, B0770): il notice dice che il contatore non si azzera se il bersaglio esce da solo
   if (g.pityMode === 'every') return esc(`${who} guaranteed every ${g.pity} draws (original): the count does not restart when one of these Medals comes out earlier.${pityHasTargets(banner, ex) ? '' : ` ${NOT_REPRODUCED}`}`);
   return esc(`${who} guaranteed within ${g.pity} draws (original).${pityHasTargets(banner, ex) ? '' : ` ${NOT_REPRODUCED}`}`);
@@ -1093,5 +1104,5 @@ module.exports = { spanDays, vipCoinsOf,
   shopReturnWeeks, KIND_OPTS, niceRange, PAY_ICON, MEDAL_GALLERY_HREF,
   KEPT_STYLE, CATALOG_PLATE_STYLE, CATALOG_PAY_TYPE, PAY_ICON_KEYS, page, PIN_JS, esc,
   TUTORIAL_BANNER, tutorialOpen, tutorialRow, SHOP_MAX, WALLET, withTicketDraws, shopLeaveWeeks, TICKET_CURRENCIES, ticketCurrency, walletKey, addTickets, ticketsOf, walletName, balance, priceFor, drawable, ticketUnlockQuest, shopBanners, listedCurrency, catalogRow, catalogPlate,
-  dayLeft, drawsLeft, gachaListData, warrantFields, guardWarrant, warrantDedupe, warrantStripBytes, WARRANT_LIST_MAX, WARRANT_HARD_MAX, checkDraw, payDraw, drawState, drawEffect, drawResultFields, detailPage, oddsPage, catalogPage, gameYearOf, GAME_YEARS, hereYear, hereMark, hereRow, HERE_CSS, payGroupOf, isVip, medalSearch, stateOf, RESTORED_QUEST, isFreeLike, isFreeDaily, pinnable, pinnedBanner,
+  dayLeft, drawsLeft, gachaListData, warrantFields, guardWarrant, warrantDedupe, warrantStripBytes, WARRANT_LIST_MAX, WARRANT_HARD_MAX, checkDraw, payDraw, drawState, drawEffect, giftOf, drawResultFields, detailPage, oddsPage, catalogPage, gameYearOf, GAME_YEARS, hereYear, hereMark, hereRow, HERE_CSS, payGroupOf, isVip, medalSearch, stateOf, RESTORED_QUEST, isFreeLike, isFreeDaily, pinnable, pinnedBanner,
 };
