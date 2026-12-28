@@ -2680,7 +2680,18 @@ function botPoint(p, now) {
   const hp = levelHp(p.level);
   return { ...userPointData(now), lux: p.lux, totalLux: p.lux, baseHp: hp, hp, maxHp: hp, money: 0, spherePoint: 0, guiltBurstLv: 0 };
 }
-const botRank = (p) => 1 + botProfiles().filter((q) => q.lux > p.lux).length + ((player.lux || 0) >= p.lux ? 1 : 0);
+/** the place of the player or a companion on the Lux board, in the order of routes-party-ranking.js; 0: not on it */
+const luxPlace = (who) => 1 + [player, ...(botCount('ranking') ? botProfiles() : [])].sort((a, b) => (b.lux || 0) - (a.lux || 0)).indexOf(who);
+/** the rankings in the profile of a companion, or of the player without one. The page reads only the status and the rank of the Coliseum:
+ *  1 shows «---», 2 the rank, and 0 hides the PvP place below it as well */
+function profileRankings(p) {
+  const rank = colosseumRanks().get(p ? p.userId : 1) || 0;
+  return {
+    userRanking: { lux: (p || player).lux || 0, rank: luxPlace(p || player) },
+    userColosseumRanking: { colosseumStageId: 0, colosseumStatus: rank ? 2 : 1, rank, userColosseum: { userRank: 0, userStageCount: 0, userStageTotalCount: 0 } },
+    userPvpRanking: p ? NO_PVP_PLACE : pvpPlace(),
+  };
+}
 /** when an event or a season began for the companions: in the first week this save had it (player.bots.began, { key: week }). Their results
  *  stay like the player's, so they go on from there whenever it is on */
 function beganAt(key) {
@@ -3105,7 +3116,7 @@ function respondUserDetailUpdate(res, apiPath, body) {
 }
 
 function respondUserProfile(res, body) {
-  const now = serverTime();
+  const now = serverTime(), p = bots.on('profile') && botById(body?.userId), mate = p && isMate(p.userId);
   const userRecord = Object.fromEntries(USER_RECORD_KEYS.map((k) => [k, 0]));
   userRecord.login = 1;
   userRecord.getLux = player.lux || 0;
@@ -3122,7 +3133,7 @@ function respondUserProfile(res, body) {
     userAvatar: userAvatarData(),
     userKeyblade: userKeybladeData(favoriteKeyblade()), // il preferito
     userRecord,
-    userRanking: { lux: 0, rank: 0 },
+    ...profileRankings(p),
     party: {
       partyId: 0, unionId: player.unionId || 0, rank: 0, name: '', playStyle: 0, agreeType: 0, message: '',
       memberCount: 0, leaderUserId: 0, adminUserIds: [], leaderAppointDate: now, newcomerDate: now, chatId: 0,
@@ -3130,22 +3141,16 @@ function respondUserProfile(res, body) {
     },
     linkPlatformId: '',
     isLinkThumbnail: 0,
-    userColosseumRanking: {
-      colosseumStageId: 0, colosseumStatus: 0, rank: 0,
-      userColosseum: { userRank: 0, userStageCount: 0, userStageTotalCount: 0 },
-    },
     // 6° slot del keyblade preferito (server/pet.js; 0 con KHUX_PET spento)
     petBaseSlotMedal: !petOn() ? 0 : petBaseSlotMedal(player, deckIdOf(favoriteKeybladeId(), activeDeck(favoriteKeybladeId())),
       new Set(userMedalList().map((m) => m.userMedalId))),
-    userPvpRanking: { rank: 0, class: 0, point: 0 },
     followerNum: 0,
     isFollow: 0,
   };
-  const p = bots.on('profile') && botById(body?.userId), mate = p && isMate(p.userId);
   if (p) Object.assign(out, {
     userData: { user: botUser(p, now), userPoint: botPoint(p, now), userDetail: botDetail(p), lastActionDatetime: now },
     userMedals: p.deck.userMedals, userSkills: [], userAvatar: p.userAvatar, userKeyblade: p.deck.userKeyblade,
-    userRecord: { ...userRecord, getLux: p.lux }, userRanking: { lux: p.lux, rank: botRank(p) },
+    userRecord: { ...userRecord, getLux: p.lux },
     party: { ...out.party, unionId: p.unionId }, petBaseSlotMedal: 0,
   });
   const party = p && !mate ? botParties(now, [bots.partyOf(p.index, ownCrew())])[0]?.party : partyNow(partyDeps()).party;
@@ -4522,9 +4527,9 @@ function partyDeps() {
     rivalParties: (now) => (botCount('ranking') ? botParties(now, bots.PARTIES.filter((lead) => lead !== ownParty())) : []),
     botParties,
     recruit: botCount('party') ? recruitWorld() : null,
-    colosseumRank: () => coliseumRank(1),
+    colosseumRank: () => coliseumRank(1), pvpRank: () => pvpPlace().rank,
     botMembers: (indexes, now, partyId) => botCount('party') ? botProfiles().filter((p) => indexes.includes(p.index)).map((p) => ({
-      ...botElement(p, now, partyId), userKeyblade: p.userKeyblade, userRanking: { lux: p.weekLux, rank: botRank(p) }, // the home shows «Weekly Lux»
+      ...botElement(p, now, partyId), userKeyblade: p.userKeyblade, userRanking: { lux: p.weekLux, rank: luxPlace(p) }, // the home shows «Weekly Lux»
       lastStageId: p.quest, comment: bots.COMMENT, linkPlatformId: '', userColosseumRanking: coliseumRank(p.userId), userPvpRanking: 0,
       raidHelpNumber: player.raid?.helped?.[p.userId] || 0,
     })) : [],
@@ -7100,6 +7105,11 @@ function pvp() {
       return { start: clock.fakeString(clock.weekStartOf(w), off), end: clock.fakeString(clock.weekStartOf(w + 1) - 1000, off) };
     },
   });
+}
+const NO_PVP_PLACE = { rank: 0, class: 0, point: 0 };
+/** the player's place in the PvP week, for the profile and the bubble at home. An error here never breaks them */
+function pvpPlace() {
+  try { return pvp().ownPlace() || NO_PVP_PLACE; } catch (e) { console.log(`[pvp] place: ${e.message}`); return NO_PVP_PLACE; }
 }
 function keybladeSeries(keybladeId) {
   return masterRows('keyblade').find((r) => r.keybladeId === Number(keybladeId))?.category;

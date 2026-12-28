@@ -118,7 +118,8 @@ chain before action 251 or without a session; the errors stay `:251` for the who
   active Special/event quest challenges and boards, of the active Cross Boards): challenges = quest objectives.
 - Our server (I-037): `main` = objectives cleared (`clearMissions`) of the Standard quests 1-979 plus the Proud
   quests, over all their objectives (978 + 978 quests x 3 = 5,868; Quest 978 has none). Special, Events and Union
-  Cross do not exist yet: 0/1 («Progress: 0%», no «COMPLETE»). `colosseumRank` 0 and `rank` 0 («---»). Before
+  Cross do not exist yet: 0/1 («Progress: 0%», no «COMPLETE»). `colosseumRank` is the player's rank in the Coliseum season and `rank` the
+  one in the PvP week (since 27 December 2026, a fixed 0 before), the same as in [the profile](home_profilo.md#profilo). Before
   22-10 the reply was all zeros, so every category showed «COMPLETE». Test: `server/test-achievements.js`.
 
 <a id="master"></a>
@@ -836,6 +837,7 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   not: the game adds STR up itself, each Medal times the multiplier of its slot (`dlaccord`, `accord` or 1), and DEF without multipliers.
   The points beside it are `botPoint`: the HP of their level without a bonus from Avatar Boards, and 0 for Munny, Avatar Coins and the Nova level
   (`guiltBurstLv`), because their Medals have no Guilt. Until 27 December 2026 every companion showed those of the player.
+  The rankings below them are the places on the Lux and the Coliseum board, see [the profile](home_profilo.md#profilo).
   A line is named after its last Medal, because several can evolve into the same one: with the first one as the name, eight of 24 companions
   lent 101 Dalmatians, which has 99 puppies before it.
 - **The companions' outfits** (`bots.js` `wardrobe`, `dress`; `server.js` `ownBoards`) follow from the seed, the level and the story date, so

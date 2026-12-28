@@ -114,7 +114,7 @@ Behaviour read from the client:
 - **Ranking**: tier/round progress with `arrivalTime` as tie-break.
 - **Reward types**: 17 = Coliseum Coins, **32 = Cross Coins** (Union Cross currency); in the 2016 master 32 only appears
   with amount 0 as an end marker.
-- `Base_Colosseum_Rank` / `base_colosseum_rank` is just the Coliseum-rank widget of the profile page.
+- `Base_Colosseum_Rank` / `base_colosseum_rank` is just the Coliseum-rank widget of the profile page: [the profile](home_profilo.md#profilo).
 
 Screens and assets the client loads: served since resources 185 (Coliseum Part 1 Task 4, see «Bench probe 2026-11-25»).
 `AdventureTop2_Colosseum_Button/_Panel/_Target`, `Colosseum_MainPanel`, `BattleResultColosseumScene` and

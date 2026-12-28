@@ -833,7 +833,7 @@ const competing = (fn) => () => {
     at(3);
     Object.assign(t.player, { lux: 1000000, bots: { seed: 42 }, stageScores: { ...story, [t.masterRows('stage').find((r) => r.stageKind === 1 && r.id === 979).stageId]: 1 } }); // only past events can be kept
     fn(at);
-  } finally { Date.now = real; t.player.stageScores = story; for (const k of ['events', 'hsc', 'colosseum', 'party', 'serverOptions', 'weeklyLux']) delete t.player[k]; }
+  } finally { Date.now = real; t.player.stageScores = story; for (const k of ['events', 'hsc', 'colosseum', 'pvp', 'party', 'serverOptions', 'weeklyLux']) delete t.player[k]; }
 };
 const rows = (url) => call((res) => (t.route(url) === 'hscranking' ? t.hsc().respondRanking : t.colosseum().ranking)(res, url));
 const list = (url) => Object.values(rows(url)).find((x) => x.rankingDatas).rankingDatas;
@@ -938,5 +938,41 @@ run('where_everybody_gets_the_first_prize_your_place_is_among_the_companions', c
   const { rank } = mine(list('/ranking/highscore/own'));
   assert.ok(rank > 1, `number ${rank}`);
   assert.strictEqual(call((res) => t.hsc().respondRewardCheck(res, { type: 5 })).lastRankingResults[0].lastRank, rank, 'the results popup says the same');
+}));
+/** the rankings in a profile: Lux and place, the status and place in the Coliseum, and PvP */
+function shownPlaces(userId) {
+  const { userRanking, userColosseumRanking: { colosseumStatus, rank }, userPvpRanking } = call(t.respondUserProfile, { userId });
+  return { lux: userRanking, coliseum: [colosseumStatus, rank], pvp: userPvpRanking };
+}
+const NO_PVP = { rank: 0, class: 0, point: 0 };
+run('profiles_show_the_places_of_the_boards', competing(() => {
+  t.player.colosseum = { kept: 800 };
+  assert.deepStrictEqual(shownPlaces(1).coliseum, [1, 0], '1 draws «---» without a round cleared, and 0 would hide the PvP place as well');
+  t.colosseum().setProgress(800, 70);
+  for (const tie of [false, true]) {
+    const { lux } = t.player.bots;
+    if (tie) t.player.lux = lux[6] = lux[5]; // the player and two companions
+    const { rankingDatas } = request('/ranking/lux/own').luxRanking, rounds = new Map(list('/ranking/colosseum/own').map((row) => [idOf(row), row.rank]));
+    assert.strictEqual(rankingDatas.length, 25);
+    for (const row of rankingDatas) {
+      assert.deepStrictEqual(shownPlaces(idOf(row)), { lux: { lux: row.lux, rank: row.rank }, coliseum: [2, rounds.get(idOf(row))], pvp: NO_PVP }, row.userData.user.userName);
+    }
+  }
+  t.player.serverOptions = { ranking: 0 };
+  assert.deepStrictEqual(shownPlaces(1), { lux: { lux: t.player.lux, rank: 1 }, coliseum: [2, 10001], pvp: NO_PVP }, 'alone on the boards');
+  assert.deepStrictEqual(shownPlaces(200005), { lux: { lux: t.botById(200005).lux, rank: 0 }, coliseum: [1, 0], pvp: NO_PVP }, 'nobody else is on them');
+}));
+run('your_pvp_place_is_in_your_profile_your_bubble_and_in_quests', competing(() => {
+  const bubbles = () => request('/party/member/list').partyUserList.map((m) => m.userPvpRanking);
+  const tile = () => call(t.respondStageAchievements).stageAchievement.pvpRanking;
+  t.player.party = { host: 2, members: [2, 5] };
+  t.pvp().setWeek(t.pvp().weekState().open[0].pvpId);
+  assert.deepStrictEqual([shownPlaces(1).pvp, bubbles(), tile()], [NO_PVP, [0, 0, 0], { rankingStatus: 2, userPvpRanking: NO_PVP }], 'no battle this week');
+  t.pvp().setBattles(5, 2);
+  const { userPvpRanking } = mine(t.pvp().respond('/ranking/pvp/own', 'GET').body.pvpRankingOwn.rankingDatas);
+  assert.ok(userPvpRanking.rank > 1 && userPvpRanking.point > 0, JSON.stringify(userPvpRanking));
+  assert.deepStrictEqual([shownPlaces(1).pvp, bubbles()], [userPvpRanking, [userPvpRanking.rank, 0, 0]]);
+  assert.deepStrictEqual(tile(), { rankingStatus: 2, userPvpRanking }, 'the Coliseum tile');
+  assert.deepStrictEqual(shownPlaces(200005).pvp, NO_PVP, 'the companions do not fight there');
 }));
 console.log('test-bots-server: OK');

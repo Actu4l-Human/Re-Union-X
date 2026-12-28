@@ -319,23 +319,28 @@ function routesPvp(deps) {
     rankMemo.set(key, out);
     return out;
   }
+  /** the player's place in the live week; null without a battle in it, which is «You did not participate» on the board */
+  function ownPlace() {
+    const s = player.pvp, wi = clock.weekIndex(sessionMs()), w = s?.played?.[wi] > 0 && liveWeek(); // a look at a profile leaves the save as it is
+    return w ? { rank: rankIn(w.pvp.pvpId, s.wins[wi]), class: 1, point: s.points[wi] || 0 } : null;
+  }
   function rankingAnswer(p) {
     const w = liveWeek();
     const term = deps.fakeWeek ? deps.fakeWeek(sessionMs()) : season();
     const answer = (rows, status = 2) => ({ rankingDatas: rows, rankingStatus: status, rankingTermStart: term.start, rankingTermEnd: term.end });
     if (!w) return answer([]);
-    const s = state(), wi = clock.weekIndex(sessionMs());
     if (p === '/ranking/pvp') return answer(generatedRows('top', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).map((x) => x.row));
     if (p === '/ranking/pvp/border') {
       const ends = [...new Set(bracketsOf(w.pvp.pvpId).map((b) => b.endRank))].sort((a, b) => a - b);
       return answer(generatedRows('border', ends).map((x) => x.row));
     }
     // own: the player between the generated ranks just above and below; no battle this week = «You did not participate» (4)
-    if (!((s.played || {})[wi] > 0)) return answer([], 4);
-    const mine = rankIn(w.pvp.pvpId, s.wins[wi]);
+    const place = ownPlace();
+    if (!place) return answer([], 4);
+    const mine = place.rank;
     const snap = snapshot();
     const me = opponents.mirrorOpponent(snap, { vsUserId: 0, name: snap.userData.user.userName });
-    const meRow = rankingRow(snap, me, snap.userData.user, mine, s.points[wi] || 0);
+    const meRow = rankingRow(snap, me, snap.userData.user, mine, place.point);
     const near = generatedRows(`own${mine}`, [mine - 1, mine + 1].filter((r) => r >= 1 && r <= rules.NUM_PARTICIPANT));
     const above = near.filter((x) => x.row.userPvpRanking.rank < mine).map((x) => x.row);
     const below = near.filter((x) => x.row.userPvpRanking.rank > mine).map((x) => x.row);
@@ -505,10 +510,10 @@ function routesPvp(deps) {
   // (106140105), 3 = disabled with «Gathering ranking data...», else (with a Spirit) enabled. 2 = a week is live.
   function achievementsRanking(realMs = sessionMs()) {
     const w = liveWeek(realMs);
-    return { rankingStatus: w ? STATUS_LIVE : STATUS_NO_EVENT, userPvpRanking: { rank: 0, class: 0, point: 0 } };
+    return { rankingStatus: w ? STATUS_LIVE : STATUS_NO_EVENT, userPvpRanking: ownPlace() || { rank: 0, class: 0, point: 0 } }; // the tile in Quests shows the rank
   }
 
-  return { respond, liveWeek, pvpIdAt, servedRows, achievementsRanking, removals, removeMedal, settleWeeks, pendingResult, rewardCheck, weekState, setWeek, setBattles };
+  return { respond, liveWeek, pvpIdAt, servedRows, achievementsRanking, ownPlace, removals, removeMedal, settleWeeks, pendingResult, rewardCheck, weekState, setWeek, setBattles };
 }
 const PAST = ['2015-01-01 00:00:00', '2015-01-07 23:59:59'];
 const STATUS_LIVE = 2, STATUS_NO_EVENT = 5;

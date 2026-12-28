@@ -31,8 +31,9 @@ History: [../journal/fino-al-2026-10-11.md](../journal/fino-al-2026-10-11.md). T
   now the most advanced story quest (id 1-979 since 21-10) cleared (`lastStoryStageId`, «Quest 132»). Weekly Lux = `userRanking.lux`:
   previously the total Lux, now `player.weeklyLux` {period, lux} (week of the weekly missions, added at every
   /stage/clear). Raid Support = `raidHelpNumber`, in how many raids somebody helped (`player.raid.helped`): a companion once for every
-  boss of the player they strike at, the player once for every raid boss of a companion won. PVE/PVP «---»
-  (`userColosseumRanking`/`userPvpRanking` 0). What a companion shows as Quest Progress: [server](server.md) «The companions' own progress».
+  boss of the player they strike at, the player once for every raid boss of a companion won. PVE Ranking = `userColosseumRanking`, the rank
+  in the Coliseum season, and PVP Ranking = `userPvpRanking`, the player's rank in the PvP week. 0 draws «---», as for every companion in PVP.
+  What a companion shows as Quest Progress: [server](server.md) «The companions' own progress».
 - Tap on the plaza: whoever is not in a
   party (`userParty.isJoin` 0) sees Chirithy with the speech bubble `MyPage_ChirishiBaloon.json`
   (`Txt_Name`, text 101000022, «Join a party and make new friends!»), generated from
@@ -191,6 +192,10 @@ Dry run (14-10): package at 81.6% of the reserve, index = installed: a `-Quick` 
   `FaceBook_PhotoPanel`/`FaceBook_Photo`), page 1 = `AvatarInfo_Txt_ver340` (original, 6 textures
   drawn in `make_textures.py`), page 2 = `AvatarInfo_Txt2`,
   `TresCommu_CommunicationUser/Other` empty.
+- **Rankings on page 1** (`server.js` `profileRankings`): «Weekly Solo Ranking» is `userRanking` {lux, rank}, the player's Lux and place on the
+  Lux board; rank 0 draws «---». Of `userColosseumRanking` the page reads only `colosseumStatus` and `rank`: status 2 draws the rank at PVE,
+  1 draws «---», and 0 hides PVE and PVP together. PVP is `userPvpRanking.rank`, 0 = «---». So the server sends status 1 or 2, never 0. Until
+  27 December 2026 the player's own page showed 0 Lux and no place, and nobody's showed the Coliseum. Tried on the emulator.
 - Server: default title Budding Newbie (with `titleLeft/Right/PlateId` 0 crash),
   starting keyblade `isFavorite` 1 (without it, crash), `img/union/Union_%02d` and
   `Union_L_*`.

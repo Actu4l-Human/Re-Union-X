@@ -299,7 +299,7 @@ function respondPartyRanking(deps, res, kind, p, body) {
     const partyUserList = pt ? [{
       ...deps.selfElement(now, partyId),
       userKeyblade: deps.keyblade(), userRanking: { lux: deps.weeklyLux(), rank: 1 }, lastStageId: deps.lastStoryQuest(),
-      comment: player.comment || '', linkPlatformId: '', userColosseumRanking: deps.colosseumRank?.() || 0, userPvpRanking: 0, raidHelpNumber: player.raid?.helped?.[1] || 0,
+      comment: player.comment || '', linkPlatformId: '', userColosseumRanking: deps.colosseumRank?.() || 0, userPvpRanking: deps.pvpRank?.() || 0, raidHelpNumber: player.raid?.helped?.[1] || 0,
     }, ...members] : [];
     return send(res, 200, withParty({ partyUserList }));
   }
