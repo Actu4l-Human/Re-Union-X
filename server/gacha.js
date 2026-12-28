@@ -221,6 +221,21 @@ function shopLeaveWeeks(catalog, { storyQuest, week, rot: rot0, sizes, show, sea
   return out;
 }
 
+// I-536: the week each banner absent from the Shop now is listed in the rest of the period's rotation, with the same choice as the
+// Shop list (a banner the full Shop would leave out gets none). Same options as shopLeaveWeeks. -> Map drawMedalTypeId -> week index
+function shopReturnWeeks(catalog, { storyQuest, week, rot: rot0, sizes, show, seasonal = [], seasonalAt = null, pinned = null }) {
+  const w0 = gd.shopWindow(catalog, storyQuest, week, rot0), rot = rot0 && rot0.day === w0.day ? rot0 : { day: w0.day, week };
+  const at = (w) => {
+    const x = gd.shopWindow(catalog, storyQuest, w, rot), sea = w > week && seasonalAt ? seasonalAt(clock.weekStartOf(w)) : seasonal;
+    return shopBanners(catalog.banners, { storyQuest, storyDay: x.from, shopFrom: x.from, shopTo: x.to, sizes, show, seasonal: sea, pinned }).map((b) => b.drawMedalTypeId);
+  };
+  const now = new Set(at(week)), out = new Map();
+  for (let j = 1; j < w0.n; j++) for (const id of at(week + j)) if (!now.has(id) && !out.has(id)) out.set(id, week + j);
+  return out;
+}
+// «Jan 4»: the real Monday (08:00 UTC) a week of the Shop begins
+const mondayText = (week) => { const d = new Date(clock.weekStartOf(week)); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`; };
+
 // Piastra «Banner Catalog» (spec 4.1): paid Jewels (CATALOG_PAY_TYPE 3, payStone always 0) price 1; the list greys the button (catalogPlate);
 // a /gacha/draw for it is refused (no banner 9001 in the catalogue, payType 3 not in DRAWABLE_PAY); Details opens
 // the catalogue (detailUrl del master).
@@ -530,6 +545,8 @@ function stateOf(b, ctx) {
   if (!ctx.sizes.has(b.lotCount)) return { key: 'size', text: 'This draw size is not available yet' };
   if (ctx.pinnedRowId === b.rowId && pinnable(b, ctx)) return { key: 'pinned', text: '📌 Kept in the Shop' };
   if (ctx.shown?.has(b.drawMedalTypeId)) return { key: 'now', text: 'In the Shop now' };
+  const back = ctx.returnWeeks?.get(b.drawMedalTypeId);
+  if (back !== undefined) return { key: 'later', text: `In the Shop from ${mondayText(back)}` };
   return { key: 'later', text: `Not in the Shop now${pinnable(b, ctx) ? ' — can be kept in the Shop' : ''}` };
 }
 
@@ -719,7 +736,9 @@ function laterWhy(banner, w, ctx) {
       const k = (w.k + d) % w.n;
       const from = new Date(Date.parse(w.day + 'T00:00:00Z') + 7 * k * 86400000).toISOString().slice(0, 10);
       const to = new Date(Math.min(Date.parse(from) + 6 * 86400000, Date.parse(w.periodEnd))).toISOString().slice(0, 10);
-      if (banner.start <= to && end >= from) verdict = `It comes to the Shop <b>${d === 1 ? 'next Monday' : `in ${d} weeks (on a Monday)`}</b>, when the Shop shows ${niceDay(from)} - ${niceDay(to)}.`;
+      // returnWeeks (I-536): the weeks where the Shop has room for it; without it (tests) the dates alone
+      const back = ctx?.returnWeeks?.get(banner.drawMedalTypeId), on = back === undefined ? '' : `, ${mondayText(back)}`;
+      if (ctx?.returnWeeks ? back === clock.weekIndex(ctx.realMs) + d : banner.start <= to && end >= from) verdict = `It comes to the Shop <b>${d === 1 ? `next Monday${on}` : `in ${d} weeks (on a Monday${on})`}</b>, when the Shop shows ${niceDay(from)} - ${niceDay(to)}.`;
     }
     verdict ||= 'It is in your period, but the Shop is full in its weeks.';
   }
@@ -1071,7 +1090,7 @@ function vipCoinsOf(banner) {
   return d ? Number(d.coins) || 0 : 0;
 }
 module.exports = { spanDays, vipCoinsOf,
-  KIND_OPTS, niceRange, PAY_ICON, MEDAL_GALLERY_HREF,
+  shopReturnWeeks, KIND_OPTS, niceRange, PAY_ICON, MEDAL_GALLERY_HREF,
   KEPT_STYLE, CATALOG_PLATE_STYLE, CATALOG_PAY_TYPE, PAY_ICON_KEYS, page, PIN_JS, esc,
   TUTORIAL_BANNER, tutorialOpen, tutorialRow, SHOP_MAX, WALLET, withTicketDraws, shopLeaveWeeks, TICKET_CURRENCIES, ticketCurrency, walletKey, addTickets, ticketsOf, walletName, balance, priceFor, drawable, ticketUnlockQuest, shopBanners, listedCurrency, catalogRow, catalogPlate,
   dayLeft, drawsLeft, gachaListData, warrantFields, guardWarrant, warrantDedupe, warrantStripBytes, WARRANT_LIST_MAX, WARRANT_HARD_MAX, checkDraw, payDraw, drawState, drawEffect, drawResultFields, detailPage, oddsPage, catalogPage, gameYearOf, GAME_YEARS, hereYear, hereMark, hereRow, HERE_CSS, payGroupOf, isVip, medalSearch, stateOf, RESTORED_QUEST, isFreeLike, isFreeDaily, pinnable, pinnedBanner,

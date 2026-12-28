@@ -245,6 +245,11 @@ check(st(sb({ catalogOnly: 'INCOMPLETE' })).text === 'Original details missing �
 check(st(sb({ lotCount: 5 })).text === 'This draw size is not available yet', 'stato dimensione');
 const notNow = sb({});
 check(JSON.stringify(g.stateOf(notNow, sctx)) === '{"key":"later","text":"Not in the Shop now"}', 'stato fuori periodo');
+{ // I-536: with the week it comes to the Shop, the list says the Monday (UTC); the Details page says the same day
+  const W = require('./clock').weekIndex(Date.parse('2027-01-04T09:00:00Z')), rw = { ...sctx, returnWeeks: new Map([[notNow.drawMedalTypeId, W]]) };
+  check(JSON.stringify(g.stateOf(notNow, rw)) === '{"key":"later","text":"In the Shop from Jan 4"}', 'state: the day it comes to the Shop');
+  check(g.stateOf(inShop, { ...rw, shown: new Set([inShop.drawMedalTypeId]) }).text === 'In the Shop now', 'state: in the Shop now, no day');
+}
 // banner del lancio (unlockQuest 0, Task 8b): mai «Unlocks after Story Quest 0», anche a inizio storia
 check(JSON.stringify(g.stateOf(sb({ unlockQuest: 0 }), { ...sctx, storyQuest: 0 })) === '{"key":"later","text":"Not in the Shop now"}', 'stato unlockQuest 0');
 check(g.shopBanners([sb({ unlockQuest: 0, start: '2016-04-07', end: '2016-04-30' })], { ...sctx, storyQuest: 0, storyDay: '2016-04-07' }).length === 1, 'unlockQuest 0: in lista dalla quest 0');
@@ -498,6 +503,21 @@ try {
     }
   }
   check(seen > 0, 'shopLeaveWeeks: almeno un conto alla rovescia');
+  // I-536: the week each banner of the period comes (back) to the Shop: absent now and in every week before, listed in that one
+  let back = 0, full = 0;
+  for (const q of [100, 201, 260, 400, 560, 700, 900]) {
+    const week = 2900, w0 = gd.shopWindow(cat, q, week, null), rot = { day: w0.day, week };
+    const at = (w) => { const x = gd.shopWindow(cat, q, w, rot); return g.shopBanners(cat.banners, { storyQuest: q, storyDay: x.from, shopFrom: x.from, shopTo: x.to, sizes, show }).map((b) => b.drawMedalTypeId); };
+    const m = g.shopReturnWeeks(cat, { storyQuest: q, week, rot, sizes, show });
+    for (const b of cat.banners) {
+      const id = b.drawMedalTypeId, w = m.get(id);
+      let first; for (let j = 1; j < w0.n && first === undefined; j++) if (at(week + j).includes(id)) first = week + j;
+      if (at(week).includes(id)) check(w === undefined, `shopReturnWeeks ${q}: ${id} is in the Shop now`);
+      else check(w === first, `shopReturnWeeks ${q}: ${id} ${w} != ${first}`);
+      if (w !== undefined) back++;
+    }
+  }
+  check(back > 0, 'shopReturnWeeks: some banner comes back');
   check(g.shopLeaveWeeks(cat, { storyQuest: 200, week: 1000, rot: { day: gd.storyDay(cat, 200), week: 1000 }, sizes, show }).size === 0, 'shopLeaveWeeks: banner presenti in tutte le settimane senza conto');
 } catch (err) { errors.push(`shopLeaveWeeks: eccezione ${err.stack}`); }
 
@@ -1112,7 +1132,7 @@ try {
   check(pc728(7) > 99 && page(b728, e728).includes('not proven'), `I-421 B0728: slot generali 7★ ${pc728(7).toFixed(1)} e nota`);
   for (const rid of ['B0521', 'B0522']) {
     const b = cat.banners.find((x) => x.rowId === rid), ex = gd.expandPool(b, cat, b.start);
-    const pc = dist(b, ex, 2000);
+    const pc = dist(b, ex, 20000); // 2,000 draws missed the 3 % margin by chance now and then
     check(Math.abs(pc(5) - 50) < 3 && Math.abs(pc(6) - 40) < 3 && Math.abs(pc(7) - 10) < 2 && page(b, ex).includes('which one was opened'),
       `I-421 ${rid}: ${pc(5).toFixed(1)}/${pc(6).toFixed(1)}/${pc(7).toFixed(1)} e nota`);
   }

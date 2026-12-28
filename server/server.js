@@ -752,12 +752,13 @@ const weeklySeriesOf = (row) => (VIP_COIN_WEEKLY.has(row.id) ? VIP_COIN_WEEKLY.g
 const weeklyActive = (row, realMs) => clock.weekIndex(realMs) % 2 === weeklySeriesOf(row);
 
 // Settimana reale in cui ogni banner dello Shop esce con la rotazione (stessa scelta di /gacha/list alla data realMs)
-function shopLeave(realMs) {
+const shopLeave = (realMs) => gacha.shopLeaveWeeks(gachaCatalog(), rotationOpts(realMs));
+function rotationOpts(realMs) {
   const g = player.gacha || {};
   const storyQuest = stageNumber(lastStoryStageId()), week = clock.weekIndex(realMs);
   const w = gachaData.shopWindow(gachaCatalog(), storyQuest, week, g.rot);
-  return gacha.shopLeaveWeeks(gachaCatalog(), { storyQuest, week,
-    rot: g.rot, sizes: GACHA_SIZES, show: GACHA_SHOW, ...seasonCtx(realMs), seasonalAt: (ms) => seasonCtx(ms).seasonal, pinned: pinnedNow(storyQuest, w) });
+  return { storyQuest, week,
+    rot: g.rot, sizes: GACHA_SIZES, show: GACHA_SHOW, ...seasonCtx(realMs), seasonalAt: (ms) => seasonCtx(ms).seasonal, pinned: pinnedNow(storyQuest, w) };
 }
 // Tranche della storia del giocatore (indice della data in catalog.story): entra nella revisione del master, cosi'
 // il client riscarica drawMedalType (conti alla rovescia dello Shop) al login dopo un cambio di tranche
@@ -2501,6 +2502,8 @@ function respondGachaWeb(res, url) {
   }
   const banners = gachaCatalog().banners, story = storyCtx(), shop = gachaShopList(story);
   const ctx = { ...story, sizes: GACHA_SIZES, show: GACHA_SHOW, shown: new Set(shop.map((b) => b.drawMedalTypeId)) };
+  // I-536: the day each banner of the period comes to the Shop, for the state in the list and the Details
+  if (/^\/web\/gacha\/(catalog$|detail\/)/i.test(p)) { ctx.realMs = realNow(); ctx.returnWeeks = gacha.shopReturnWeeks(gachaCatalog(), rotationOpts(ctx.realMs)); }
   if (/^\/web\/gacha\/catalog$/i.test(p)) {
     const cat = gacha.catalogPage(banners, { ...ctx, spirit: PET_DRAW });
     if (!PET_DRAW) return html(cat);
