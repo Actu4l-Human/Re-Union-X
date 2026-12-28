@@ -8,9 +8,15 @@
 // MARGIN times its goal, the highest of the top point prize and of the top rank border: a run that skips some squads still reaches it.
 // A quest worth less gets rows of its own: a copy of each enemy's row with `score` multiplied by one factor, HP, attack and everything
 // else the same. Prizes and borders stay the original ones; a quest worth more stays as it is.
+//
+// I-523: the base rows mix two scales. The commoner enemies have the points of mid 2016, a tenth of the later original ones (Shadow LV 25
+// 853, footage of FFRK Warrior of Light 8529; Large Body, Search Ghost, Invisible ... the same); the stronger and newer ones, 25,000 points
+// at LV 1 or more, are on the original scale already (Guard Armor Omega: the same in the original event rows). A quest listed in `original`
+// gets the exact points of the first ones, and only the second ones take the factor its goal still needs.
 'use strict';
 
 const MARGIN = 1.2;
+const ORIGINAL_SCALE = 25000; // points at LV 1 from which a base row is on the original scale
 const bonusOf = (e) => 1 + [...((e.hsc && e.hsc.bonusMedals) || [])].map((x) => x.rate).sort((a, b) => b - a).slice(0, 5).reduce((t, r) => t + r, 0) / 10000;
 const goalOf = (e) => Math.max(0, ...['milestones', 'thresholds'].flatMap((k) => ((e.hsc && e.hsc[k]) || []).map((m) => m.score || 0)));
 const ID_BASE = 1300000000, ID_END = 1399999999; // 13 SSS EEEEE: last 3 digits of the quest, last 5 of the base enemy id (as the original month rows)
@@ -60,6 +66,8 @@ function bestPath(map, rowOf) {
 // need it and returns {rows: new enemy rows, report}. Idempotent: rows and ids of an earlier run are taken back first.
 // imported {items (event_maps.json), full {stageId: points of the best path of the copied original map}}: the copy of an original
 // map gets the new ids through enemySwaps (recon/tools/import_event_stages.py)
+// imported.original {stageId: {known, strong, rows}}: points of that path from the enemies with known points (original ones) and from the
+// others (base ones); rows {base id: original event row whose points replace the base ones}
 function apply(maps, entries, enemies, imported = { items: [], full: {} }) {
   const byId = new Map(enemies.filter((e) => !isScoreRow(e.enemyId)).map((e) => [e.enemyId, e]));
   const rowOf = (id) => { const r = byId.get(id); if (!r) throw new Error(`hsc-score: no enemy row ${id}`); return r; };
@@ -68,13 +76,13 @@ function apply(maps, entries, enemies, imported = { items: [], full: {} }) {
     if (e.hsc && (e.hsc.milestones || []).length) for (const q of e.quests || []) top.set(q.stageId, goalOf(e) * MARGIN / bonusOf(e));
   }
   const rows = new Map(), from = new Map(), report = [];
-  const copyRow = (stageId, id, factor) => {
+  const copyRow = (stageId, id, factor, scoreOf = (src) => src.score.map((s) => s * factor)) => {
     const src = rowOf(id);
     let nid = cloneId(stageId, id);
     // two rows with the same last digits (the monthly rows 1906011508, 1906111508): the second one takes a free number from 99999 down
     if ((from.get(nid) ?? id) !== id) for (nid = cloneId(stageId, 99999); (from.get(nid) ?? id) !== id; nid--);
     from.set(nid, id);
-    if (!rows.has(nid)) rows.set(nid, { ...JSON.parse(JSON.stringify(src)), enemyId: nid, score: src.score.map((s) => Math.min(2000000000, Math.max(0, Math.round(s * factor)))) });
+    if (!rows.has(nid)) rows.set(nid, { ...JSON.parse(JSON.stringify(src)), enemyId: nid, score: scoreOf(src).map((s) => Math.min(2000000000, Math.max(0, Math.round(s)))) });
     return nid;
   };
   for (const map of maps) {
@@ -95,9 +103,14 @@ function apply(maps, entries, enemies, imported = { items: [], full: {} }) {
   for (const [k, full] of Object.entries(imported.full || {})) {
     const stageId = Number(k), item = imported.items.find((x) => x.stageId === stageId), need = top.get(stageId);
     if (!item || !need) continue;
-    if (full >= need) { report.push({ stageId, full, need, factor: 1 }); continue; }
-    const factor = need / full, seen = new Map();
-    const own = (id) => { if (!seen.has(id)) seen.set(id, copyRow(stageId, id, factor)); return seen.get(id); };
+    const o = (imported.original || {})[stageId];
+    if (!o && full >= need) { report.push({ stageId, full, need, factor: 1 }); continue; }
+    const factor = o ? Math.max(1, (need - o.known) / o.strong) : need / full, seen = new Map();
+    const points = o && ((id) => (src) => {
+      const own = o.rows && o.rows[id] && rowOf(o.rows[id]).score;
+      return src.score.map((s, i) => (own ? own[Math.min(i, own.length - 1)] : s * (src.score[0] < ORIGINAL_SCALE ? 10 : factor)));
+    });
+    const own = (id) => { if (!seen.has(id)) seen.set(id, copyRow(stageId, id, factor, points && points(id))); return seen.get(id); };
     for (const m of item.enemies) m.enemyId = own(m.enemyId);
     item.targets = item.targets.map(own);
     item.enemySwaps = [...(item.enemySwaps || []), ...[...seen].map(([from, to]) => ({ from, to }))];
@@ -106,4 +119,4 @@ function apply(maps, entries, enemies, imported = { items: [], full: {} }) {
   return { rows: [...rows.values()], report };
 }
 
-module.exports = { apply, bestPath, scoreAt, cloneId, baseIdOf, isScoreRow, bonusOf, goalOf, MARGIN };
+module.exports = { apply, bestPath, scoreAt, cloneId, baseIdOf, isScoreRow, bonusOf, goalOf, MARGIN, ORIGINAL_SCALE };

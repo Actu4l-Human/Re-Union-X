@@ -55,6 +55,21 @@ const twoOut = h.apply([], [entry(4003816, 2750)], [...enemies, row(10114, [1, 1
 assert.deepStrictEqual(two[0].enemySwaps, [{ from: 170910114, to: 1381610114 }, { from: 10114, to: 1381699999 }], 'two rows with the same last digits');
 assert.deepStrictEqual([two[0].targets, twoOut.rows.map((r) => r.score[0])], [[1381699999], [1000, 2]]);
 
+// I-523: a challenge whose original points are known: the enemies of the old scale ten times their base row (or their own original
+// row), exactly; only the strong ones, already on the original scale, take the factor the goal needs
+{
+  const es = [row(1, [500, 1000, 0]), row(2, [4000, 8000, 0]), row(3, [150000, 300000, 0]), row(180100002, [40000, 75000, 0])];
+  const run = (goal) => {
+    const its = [{ stageId: 4003821, enemies: [m(1, 1), m(2, 1), m(3, 1)], targets: [1] }];
+    const r = h.apply([], [entry(4003821, goal)], es, { items: its, full: { 4003821: 154500 }, original: { 4003821: { known: 45000, strong: 150000, rows: { 2: 180100002 } } } });
+    return { its, r };
+  };
+  const { r, its } = run(330000); // needs 240,000 = 45,000 + 150,000 x 1.3
+  assert.deepStrictEqual(r.rows.map((x) => x.score), [[5000, 10000, 0], [40000, 75000, 0], [195000, 390000, 0]]);
+  assert.deepStrictEqual(its[0].targets, [1382100001]);
+  assert.deepStrictEqual(run(1000).r.rows.map((x) => x.score[0]), [5000, 40000, 150000], 'a low goal never lowers the original points');
+}
+
 // the served data: every High Score quest (generated, or the copy of an original map) reaches its top prize and its top rank border
 // with its five best bonus medals, and squads to spare
 const data = (p) => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, p), 'utf8')); } catch { return null; } };
@@ -69,14 +84,20 @@ if (gen && ev && en && maps2) {
     if (map) worth = h.bestPath(map, (id) => rows.get(id));
     else {
       assert.ok(full[q.stageId] > 0, `${e.censusId} quest ${q.stageId}: no points of the original map (event_config.json hscImportedFull)`);
-      const swap = (item.enemySwaps || []).find((x) => h.isScoreRow(x.to) && rows.get(x.from).score.some((v) => v > 1000));
+      const known = data('event_config.json').hscOriginalPoints[q.stageId];
+      const strongRow = (x) => !known || (rows.get(x.from).score[0] >= h.ORIGINAL_SCALE && !known.rows[x.from]);
+      const swap = (item.enemySwaps || []).find((x) => h.isScoreRow(x.to) && strongRow(x) && rows.get(x.from).score.some((v) => v > 1000));
       const k = swap ? rows.get(swap.from).score.findIndex((v) => v > 1000) : 0;
-      worth = full[q.stageId] * (swap ? rows.get(swap.to).score[k] / rows.get(swap.from).score[k] : 1);
+      const factor = swap ? rows.get(swap.to).score[k] / rows.get(swap.from).score[k] : 1;
+      worth = known ? known.known + known.strong * factor : full[q.stageId] * factor;
     }
     const share = worth * h.bonusOf(e) / h.goalOf(e);
     assert.ok(share >= h.MARGIN * 0.995, `${e.censusId} quest ${q.stageId}: a full clear with the bonus medals is worth ${share.toFixed(2)} of the top prize`);
     n++;
   }
   assert.ok(n >= 70, `${n} challenges`);
+  // I-523: FFRK Warrior of Light, original footage: Shadow LV 25, SCORE 8529
+  const wol = (id) => h.scoreAt(rows.get(h.cloneId(4003821, id)), 25) | 0;
+  assert.deepStrictEqual([1, 7, 10, 138, 1020, 1021].map(wol), [8529, 42647, 64705, 127941, 64705, 127941]);
 }
 console.log('test-hsc-score: OK');
