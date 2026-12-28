@@ -167,7 +167,7 @@ function build(bot, ctx, userAvatar) {
   const keyblade = (medals) => ctx.keybladeElement(row, BOT_KB_BASE + bot.index, 0, medals.map((m) => m.userMedalId), attack, defense);
   return { index: bot.index, userId: bot.userId, name: bot.name, seed: bot.seed, lux: bot.lux, weekLux: bot.weekLux, level: bot.level, quest: bot.quest,
     unionId: bot.unionId, title: title(bot, userAvatar, ctx.words), keybladeId: row.keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade: keyblade([]),
-    deck: { userMedals, userKeyblade: keyblade(userMedals) } }; // «View Equipment» of the High Score and the Coliseum board
+    deck: { userMedals, userKeyblade: keyblade(userMedals) } }; // the profile, and «View Equipment» of the High Score and the Coliseum board
 }
 
 function element(profile, base, partyId = 0) {

@@ -831,6 +831,11 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   lends a weaker Medal, and mostly keeps the same one: checked for all 24 from level 1 to 320 on five dates of the story, where they changed it
   0 to 1.6 times on average. A deck is the best Medals that fit the slots, and the lent one is always in it. The Keyblade is one of the player's
   series with an upgrade for every three levels: a tester at level 76 has four of theirs at +25. Union Cross rooms use none of this.
+  The profile and «View Equipment» of the High Score and Coliseum boards get the whole deck (`deck`), the Medals along with the Keyblade that has
+  their ids in `deckMedals`. The profile showed empty slots and 0 for STR and DEF while its `deckMedals` was empty, although `totalAttack` was
+  not: the game adds STR up itself, each Medal times the multiplier of its slot (`dlaccord`, `accord` or 1), and DEF without multipliers.
+  The points beside it are `botPoint`: the HP of their level without a bonus from Avatar Boards, and 0 for Munny, Avatar Coins and the Nova level
+  (`guiltBurstLv`), because their Medals have no Guilt. Until 27 December 2026 every companion showed those of the player.
   A line is named after its last Medal, because several can evolve into the same one: with the first one as the name, eight of 24 companions
   lent 101 Dalmatians, which has 99 puppies before it.
 - **The companions' outfits** (`bots.js` `wardrobe`, `dress`; `server.js` `ownBoards`) follow from the seed, the level and the story date, so

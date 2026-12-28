@@ -217,8 +217,6 @@ run('selected_profile', () => {
   assert.strictEqual(out.userData.user.userName, p.name);
   assert.strictEqual(out.userData.user.userId, p.userId);
   assert.strictEqual(out.userData.userDetail.unionId, p.unionId);
-  assert.deepStrictEqual(out.userMedals, [p.userMedal]);
-  assert.strictEqual(out.userKeyblade.userKeybladeId, p.userKeyblade.userKeybladeId);
   assert.deepStrictEqual(out.userRanking, { rank: 1, lux: 6000000 });
   assert.strictEqual(out.userRecord.getLux, 6000000);
   assert.strictEqual(out.userData.userPoint.lux, 6000000);
@@ -226,6 +224,29 @@ run('selected_profile', () => {
   for (const id of [undefined, 1, 200025]) assert.strictEqual(profile(id).userData.user.userId, 1);
   process.env.KHUX_BOTS = '0';
   try { assert.strictEqual(profile(p.userId).userData.user.userId, 1); } finally { delete process.env.KHUX_BOTS; }
+});
+run('a_profile_shows_the_whole_equipment', () => {
+  const slots = new Map(t.masterRows('keyblade').map((r) => [r.keybladeId, r.validConsist]));
+  for (const p of t.botProfiles()) {
+    const { userMedals, userKeyblade, petBaseSlotMedal } = call(t.respondUserProfile, { userId: p.userId });
+    const equipped = userKeyblade.deckMedals.map((id) => userMedals.find((m) => m.userMedalId === id));
+    assert.strictEqual(userKeyblade.keybladeId, p.keybladeId);
+    assert.strictEqual(equipped.filter(Boolean).length, slots.get(p.keybladeId), `${p.name}: a Medal in every slot, and the client gets them all`);
+    assert.ok(equipped.some((m) => m.medalId === p.userMedal.medalId), `${p.name}: with the Medal they lend`);
+    assert.strictEqual(petBaseSlotMedal, 0, `${p.name} has no Spirit`);
+  }
+});
+run('a_profile_shows_no_points_of_the_player', () => {
+  const { money, spherePoint, sphereBonus, guiltBurst } = t.player, hpOf = new Map(t.masterRows('player').map((r) => [r.lv, r.hp]));
+  const shown = (userId) => {
+    const { money: munny, spherePoint: coins, guiltBurstLv: nova, baseHp, hp, maxHp, lux, totalLux } = call(t.respondUserProfile, { userId }).userData.userPoint;
+    return { munny, coins, nova, hp: [baseHp, hp, maxHp], lux: [lux, totalLux] };
+  };
+  Object.assign(t.player, { money: 111, spherePoint: 222, sphereBonus: { hp: 333, ap: 0, cost: 0 }, guiltBurst: { first: [1, 2], max: [] } });
+  const own = hpOf.get(t.luxRankFor(t.player.lux)) + 333;
+  assert.deepStrictEqual(shown(1), { munny: 111, coins: 222, nova: 2, hp: [own, own, own], lux: [t.player.lux, t.player.lux] });
+  for (const p of t.botProfiles()) assert.deepStrictEqual(shown(p.userId), { munny: 0, coins: 0, nova: 0, hp: Array(3).fill(hpOf.get(p.level)), lux: [p.lux, p.lux] }, p.name);
+  Object.assign(t.player, { money, spherePoint, sphereBonus, guiltBurst });
 });
 run('party_integration', () => {
   const { partyList } = request('/party/search/active');

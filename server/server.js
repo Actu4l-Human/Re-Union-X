@@ -2675,6 +2675,11 @@ const botById = (userId) => (bots.isBot(userId) ? botProfiles().find((p) => p.us
 const botElement = (p, now, partyId = 0) => bots.element(p, selfPlayerElement(now, sharedMedalData(now)), partyId);
 const botUser = (p, now) => ({ ...userObject(now), userId: p.userId, nativeUserId: p.userId, userName: p.name, gender: p.userAvatar.gender, comment: bots.COMMENT });
 const botDetail = (p, partyId = 0) => ({ ...userDetailData(), ...p.title, level: p.level, luxRank: p.level, unionId: p.unionId, partyId, playTimezones: [], playFrequently: bots.playStyle(p), isPet: 0 });
+/** the points in the profile of a companion. They have no Munny and no Avatar Coins, and no Nova level, because their Medals have no Guilt */
+function botPoint(p, now) {
+  const hp = levelHp(p.level);
+  return { ...userPointData(now), lux: p.lux, totalLux: p.lux, baseHp: hp, hp, maxHp: hp, money: 0, spherePoint: 0, guiltBurstLv: 0 };
+}
 const botRank = (p) => 1 + botProfiles().filter((q) => q.lux > p.lux).length + ((player.lux || 0) >= p.lux ? 1 : 0);
 /** when an event or a season began for the companions: in the first week this save had it (player.bots.began, { key: week }). Their results
  *  stay like the player's, so they go on from there whenever it is on */
@@ -3138,8 +3143,8 @@ function respondUserProfile(res, body) {
   };
   const p = bots.on('profile') && botById(body?.userId), mate = p && isMate(p.userId);
   if (p) Object.assign(out, {
-    userData: { user: botUser(p, now), userPoint: { ...out.userData.userPoint, lux: p.lux }, userDetail: botDetail(p), lastActionDatetime: now },
-    userMedals: [p.userMedal], userSkills: [], userAvatar: p.userAvatar, userKeyblade: p.userKeyblade,
+    userData: { user: botUser(p, now), userPoint: botPoint(p, now), userDetail: botDetail(p), lastActionDatetime: now },
+    userMedals: p.deck.userMedals, userSkills: [], userAvatar: p.userAvatar, userKeyblade: p.deck.userKeyblade,
     userRecord: { ...userRecord, getLux: p.lux }, userRanking: { lux: p.lux, rank: botRank(p) },
     party: { ...out.party, unionId: p.unionId }, petBaseSlotMedal: 0,
   });
