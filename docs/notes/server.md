@@ -1038,7 +1038,14 @@ limit. Without one the other two parties end up with nobody but their leaders, a
   `joinDate`, `message`) is a window of its own, so the server tells each of them once, and three at a time.
 - A request or an invitation has `userId`, `partyId`, `message`, `status`, two dates and its number (`partyApplicantId` or `partyOfferId`).
   `status` is 0 open, 1 accepted, 2 declined. The client looks up the person in `partyUserList` and the party in `partyList`.
-- `agreeType`, «Approval» in the party settings, is 1 Decline, 2 Manual and 3 Auto.
+- `agreeType`, «Approval» in the party settings, is 1 Decline, 2 Manual and 3 Auto. `playStyle` is 1 Casual, 2 Core and 3 Hardcore, as in a
+  profile. The client shows «Any» for every other number. A party of companions has the style of its leader and is on Auto, because a request
+  of the player is accepted at once (`botParties`; a party that the player has joined is read from there, too, not from the save).
+- `GET /party/search/active` (87) sends the four filters `playStyle`, `rank`, `agreeType` and `memberCount`, and 0 is «Any». `rank` is 1 Diamond,
+  2 Platinum, 3 Gold, 4 Silver and 5 Bronze. The **Members** filter sends 1 for 1 to 10, 2 for 11 to 20, and 3 for 21 to 29.
+  The Approval picker offers Auto and Manual, but not Decline. No matches produce an empty list.
+- Opening a party from search or Rankings sends its `partyId`. `/party/member/list` returns that party and its members. `/party` returns
+  its leader, and `/party/detail` returns its place on the weekly board. An unavailable party does not fall back to the player's party.
 - `GET /party/invite/search` (98) sends `level`: 0 for everybody, 1 for LV 1 to 50, 2 for 51 to 100, and so on up to 7 for everything above 300.
   The server ignores the other filter, `earnLuxRank`. The ID search uses `GET /user/profile`.
 - A member's window offers «Change Leaders», «Promote» and «Remove» only when `userDetail.unionId` is the leader's own, because a party had one

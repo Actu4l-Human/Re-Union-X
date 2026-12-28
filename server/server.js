@@ -4437,7 +4437,7 @@ function botParties(now, leads = bots.PARTIES.slice(1)) {
     const members = all.filter((p) => bots.partyOf(p.index, ownCrew()) === lead).map((p) => p.index);
     const partyId = bots.BOT_PARTY_BASE + lead;
     return { leaderIndex: lead, members, lux: bots.partyLux(player.bots, lead, ownCrew()), partyLeader: botElement(leader, now, partyId),
-      party: { partyId, unionId: leader.unionId, rank: 3, name: `${leader.name}'s Party`, playStyle: 0, agreeType: 0,
+      party: { partyId, unionId: leader.unionId, rank: 3, name: `${leader.name}'s Party`, playStyle: bots.playStyle(leader), agreeType: recruit.AUTO,
         message: leader.message, memberCount: members.length, leaderUserId: leader.userId, adminUserIds: [], leaderAppointDate: now, newcomerDate: now,
         chatId: 1, chatEndpointUrl: chatRoutes.CHAT_URL({ publicUrl: PUBLIC_URL }) } };
   }).filter(Boolean);

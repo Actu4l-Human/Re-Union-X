@@ -20,7 +20,7 @@ function world(withBots = true) {
     recruit: { player, now: Date.UTC(2026, 10, 30, 9), day: 9000, wants: () => false, tell() {}, greet() {} },
     botMembers: (indexes, _, partyId) => indexes.map((i) => ({ supportUserId: 200000 + i, partyId, userRanking: { lux: 10 * i }, comment: 'Welcome' })),
     rivalParties: () => [2, 3].map((i) => ({ party: { partyId: 300000 + i }, lux: 400 * i })),
-    botParties: () => [2, 3].map((i) => ({ leaderIndex: i, members: [i, i + 3],
+    botParties: (_, leads = [2, 3]) => leads.map((i) => ({ leaderIndex: i, members: [i, i + 3],
       party: { partyId: 300000 + i, name: `Group ${i}`, message: 'Welcome', leaderUserId: 200000 + i },
       partyLeader: { supportUserId: 200000 + i } })),
   });
@@ -52,17 +52,22 @@ run('party_board', () => {
     assert.deepStrictEqual([board.rankingStatus, board.lastRank], [2, board.rankingDatas.length > 1 ? 2 : 0], 'no rivals, no place');
     return board.rankingDatas.map((row) => [row.rank, row.party.partyId, row.lux]);
   };
+  const places = ({ call }) => [1, 300002, 300003].map((partyId) => call('/party/detail', { partyId }).rank); // «Party Ranking» in the window of each
   const w = world();
   assert.deepStrictEqual(shown(w), [[1, 300003, 1200], [2, 300002, 800]], 'without a party');
+  assert.deepStrictEqual(places(w), [0, 2, 1]);
   w.call('/party/create');
   w.player.week = 800; // and the 10, 40 and 70 of the first three companions
   for (const path of Object.keys(PARTY_KEYS)) assert.deepStrictEqual(shown(w, path), [[1, 300003, 1200], [2, 1, 920], [3, 300002, 800]]);
+  assert.deepStrictEqual([places(w), w.call('/party/detail').rank], [[2, 3, 1], 2], 'without a number it is the party of the player');
   w.player.week = 1080;
   assert.deepStrictEqual(shown(w), [[1, 1, 1200], [2, 300003, 1200], [3, 300002, 800]], 'a tie is yours');
+  assert.deepStrictEqual(places(w), [1, 3, 2]);
   const alone = world(false);
   assert.deepStrictEqual(shown(alone), []);
   alone.call('/party/create');
   assert.deepStrictEqual(shown(alone), [[1, 1, 0]]);
+  assert.deepStrictEqual(places(alone), [1, 0, 0]);
 });
 const apply = '/party/application/160310';
 run('own_party_has_members', () => {
@@ -131,6 +136,19 @@ run('search_and_join', () => {
   assert.strictEqual(solo.partyLeader.supportUserId, 1);
   assert.strictEqual(solo.userParty.isLeader, 1);
   assert.strictEqual(call('/party/update', { name: 'Solo' }).party.name, 'Solo');
+});
+run('the_filters_of_the_search', () => {
+  const { call, deps } = world();
+  const group = (partyId, playStyle, rank, agreeType, memberCount) => ({ party: { partyId, playStyle, rank, agreeType, memberCount }, partyLeader: {} });
+  deps.botParties = () => [group(1, 1, 3, 3, 1), group(2, 3, 3, 2, 10), group(3, 3, 5, 3, 11), group(4, 2, 1, 3, 29)];
+  const found = (filter) => call('/party/search/active', filter).partyList.map((row) => row.party.partyId);
+  assert.deepStrictEqual(found({ playStyle: 0, rank: 0, agreeType: 0, memberCount: 0 }), [1, 2, 3, 4], '0 is Any');
+  assert.deepStrictEqual(found({ playStyle: 3 }), [2, 3]);
+  assert.deepStrictEqual(found({ rank: 3 }), [1, 2]);
+  assert.deepStrictEqual(found({ agreeType: 3 }), [1, 3, 4]);
+  assert.deepStrictEqual([1, 2, 3].map((memberCount) => found({ memberCount })), [[1, 2], [3], [4]], '1 to 10, 11 to 20 and 21 to 29');
+  assert.deepStrictEqual(found({ playStyle: 3, rank: 5, agreeType: 3, memberCount: 2 }), [3], 'all of them together');
+  assert.deepStrictEqual(found({ playStyle: 1, rank: 5 }), []);
 });
 run('existing_party_keeps_weekly_progress', () => {
   const { call, deps, player, presents } = world();

@@ -23,7 +23,7 @@
 // schema verificato (api_responses_ww431.json). Qui:
 // - 82 POST /party/login: userParty; party/partyLeader si leggono solo
 // se userParty.partyId != 0, isAbsenceLeader int.
-// - 87 GET /party/search/active: partyList[]; vuoto = nessun party da proporre.
+// - 87 GET /party/search/active {playStyle, rank, agreeType, memberCount} (fits): partyList[]; vuoto = nessun party da proporre.
 // Il crash di Party/Party Search (dopo /party/login) non e' nelle risposte: il client
 // carica il layout PartyTopScene_ver131.json, assente da ogni risorsa WW:
 // layout originali JP in recon/tools/jp_coco_layouts.txt.
@@ -36,10 +36,10 @@
 // - party: chatId 1 e chatEndpointUrl = servizio di chat di routes-chat.js (I-210; prima 0 e vuoto, chat non servita).
 // - 86 con getDetail: ogni elemento = elemento giocatore + (userKeyblade,
 //   userRanking, lastStageId, comment, linkPlatformId, userColosseumRanking/userPvpRanking int, raidHelpNumber).
-// - 84 GET /party/detail: {rank uint}.
+// - 84 GET /party/detail: {rank uint}, «Party Ranking» in the window of a party.
 // - 80 POST /party/update e 85 POST /party/leave: solo userParty.
 
-const { BOT_BASE, BOT_PARTY_BASE } = require('./bots');
+const { BOT_BASE, BOT_PARTY_BASE, PARTIES } = require('./bots');
 const recruit = require('./party-recruit');
 
 const LUX_KEYS = {
@@ -93,21 +93,28 @@ const FIRST_PARTY_JEWELS = 100;
 
 /** The party of the player as the client takes it: userParty, party (undefined without one) and partyId, the elements of its companions (members)
  *  and which of them leads it (host, undefined when the player does) */
-function partyNow({ player, botMembers, outTime, serverTime, chatUrl }) {
+function partyNow({ player, botMembers, botParties, outTime, serverTime, chatUrl }) {
   const now = serverTime(), pt = player.party, flagFirstReward = player.partyFirstRewardDone ? 1 : 0;
   if (!pt) return { partyId: 0, members: [], userParty: { userId: 1, partyId: 0, isJoin: 0, isLeader: 0, isAdmin: 0, flagFirstReward, joinDate: now } };
   const members = Array.isArray(pt.members) && botMembers ? botMembers(pt.members, now, pt.host ? BOT_PARTY_BASE + pt.host : PARTY_ID) : [];
   const host = pt.host && members.find((m) => m.supportUserId === BOT_BASE + pt.host);
   const partyId = host ? BOT_PARTY_BASE + pt.host : PARTY_ID, since = outTime(pt.createDate);
+  const party = host ? botParties(now, [pt.host])[0].party : {
+    partyId, unionId: player.unionId || 0, rank: 1, name: pt.name, playStyle: pt.playStyle, agreeType: pt.agreeType, message: pt.message, leaderUserId: 1,
+    adminUserIds: (pt.admins || []).map((index) => BOT_BASE + index), chatId: 1, chatEndpointUrl: chatUrl || '',
+  };
   return {
     partyId, members, host,
     userParty: { userId: 1, partyId, isJoin: 1, isLeader: host ? 0 : 1, isAdmin: 0, flagFirstReward, joinDate: since },
-    party: {
-      partyId, unionId: host ? host.unionId : player.unionId || 0, rank: host ? 3 : 1, name: pt.name, playStyle: pt.playStyle,
-      agreeType: pt.agreeType, message: host ? host.comment : pt.message, memberCount: 1 + members.length, leaderUserId: host ? host.supportUserId : 1,
-      adminUserIds: (pt.admins || []).map((index) => BOT_BASE + index), leaderAppointDate: since, newcomerDate: since, chatId: 1, chatEndpointUrl: chatUrl || '',
-    },
+    party: { ...party, memberCount: 1 + members.length, leaderAppointDate: since, newcomerDate: since },
   };
+}
+
+/** the party of companions with this number, one of deps.botParties; undefined for any other number */
+function botParty({ player, botParties }, now, partyId) {
+  const lead = partyId - BOT_PARTY_BASE;
+  if (!PARTIES.includes(lead) || (lead === PARTIES[0] && recruit.leads(player))) return;
+  return botParties?.(now, [lead])[0];
 }
 
 /** the reward of the player's first party ever: 1 when it is paid now */
@@ -133,6 +140,10 @@ function leaveParty(deps) {
   deps.onPartyChange?.(); // I-365: leaving drops the Weekly party total
   deps.savePlayer();
 }
+
+/** whether a party fits the filters of the search. 0 is «Any», and «Members» is 1 for 1 to 10, 2 for 11 to 20 and 3 for 21 to 29 */
+const fits = ({ playStyle, rank, agreeType, memberCount }, filter) =>
+  Object.entries({ playStyle, rank, agreeType, memberCount: Math.ceil(memberCount / 10) }).every(([key, is]) => [0, is].includes(Number(filter[key]) || 0));
 
 const NEWS = 3; // new members that the game announces at a time: each gets a window of its own
 const LEVELS = 50; // the steps of the level filter: 1 is up to LV 50, 7 everything above LV 300
@@ -245,7 +256,8 @@ function respondPartyRanking(deps, res, kind, p, body) {
   if (kind === 'partyemptylist') return send(res, 200, { ret: ret(), partyApplicants: [], partyList: [] }); // 89: a request of the player is answered at once
   const now = serverTime();
   if (kind === 'partysearch') {
-    const partyList = player.party || !deps.botParties ? [] : deps.botParties(now).map(({ party, partyLeader }) => ({ party, partyLeader }));
+    const found = player.party || !deps.botParties ? [] : deps.botParties(now).filter(({ party }) => fits(party, body || {}));
+    const partyList = found.map(({ party, partyLeader }) => ({ party, partyLeader }));
     return send(res, 200, { ret: ret(), partyList });
   }
   let firstReward = 0;
@@ -293,9 +305,24 @@ function respondPartyRanking(deps, res, kind, p, body) {
       leaderUserId: 0, adminUserIds: [], leaderAppointDate: now, newcomerDate: now, chatId: 0, chatEndpointUrl: '',
     }, failedStatus: accepted ? 0 : 1, partyApplicant, firstReward });
   }
-  if (kind === 'party' || kind === 'partyupdate' || kind === 'partyleave') return send(res, 200, withParty({}));
-  if (kind === 'partydetail') return send(res, 200, { ret: ret(), rank: 0 });
-  if (kind === 'partymembers') {
+  if (kind === 'partyupdate' || kind === 'partyleave') return send(res, 200, withParty({}));
+  const leader = () => host || deps.selfElement(now, partyId);
+  // the parties by the Lux their members gained this week: the sum of the «Weekly Lux» in their bubbles
+  const board = () => {
+    const own = party ? [{ party, lux: members.reduce((sum, m) => sum + m.userRanking.lux, deps.weeklyLux()) }] : [];
+    return [...own, ...(deps.rivalParties?.(now) || [])].sort((a, b) => b.lux - a.lux).map((row, i) => ({ party: row.party, lux: row.lux, rank: i + 1 }));
+  };
+  if (kind === 'party' || kind === 'partymembers' || kind === 'partydetail') {
+    const id = Number(body?.partyId ?? 0), asked = id === 0 ? partyId : id;
+    if (kind === 'partydetail') return send(res, 200, { ret: ret(), rank: board().find((row) => row.party.partyId === asked)?.rank || 0 });
+    if (asked !== partyId) {
+      const other = botParty(deps, now, asked);
+      return send(res, 200, {
+        ret: ret(), userParty, party: other?.party,
+        ...(kind === 'party' ? { partyLeader: other?.partyLeader } : { partyUserList: other ? deps.botMembers(other.members, now, asked) : [] }),
+      });
+    }
+    if (kind === 'party') return send(res, 200, withParty(pt ? { partyLeader: leader() } : {}));
     const partyUserList = pt ? [{
       ...deps.selfElement(now, partyId),
       userKeyblade: deps.keyblade(), userRanking: { lux: deps.weeklyLux(), rank: deps.luxRank?.() || 1 }, lastStageId: deps.lastStoryQuest(),
@@ -305,7 +332,7 @@ function respondPartyRanking(deps, res, kind, p, body) {
   }
   if (kind === 'partylogin') {
     return send(res, 200, pt
-      ? withParty({ isAbsenceLeader: 0, partyLeader: host || deps.selfElement(now, partyId) })
+      ? withParty({ isAbsenceLeader: 0, partyLeader: leader() })
       : { ret: ret(), userParty, isAbsenceLeader: 0 });
   }
   const t = term(deps, /monthly/.test(p));
@@ -321,11 +348,8 @@ function respondPartyRanking(deps, res, kind, p, body) {
     // «Last Week»: the player's place, 0 = none yet; alone on the board it is 1
     return send(res, 200, { ret: ret(), [LUX_KEYS[p]]: { ...base, rankingDatas: rows, lastRank: deps.lastLuxRank ? deps.lastLuxRank() : 1 } });
   }
-  // the parties by the Lux their members gained this week: the sum of the «Weekly Lux» in their bubbles
-  const own = party ? [{ party, lux: members.reduce((sum, m) => sum + m.userRanking.lux, deps.weeklyLux()) }] : [];
-  const rivals = deps.rivalParties?.(now) || [];
-  const rankingDatas = [...own, ...rivals].sort((a, b) => b.lux - a.lux).map((row, i) => ({ party: row.party, lux: row.lux, rank: i + 1 }));
-  return send(res, 200, { ret: ret(), [PARTY_KEYS[p]]: { ...base, rankingDatas, lastRank: rivals.length ? deps.lastPartyRank() : 0 } });
+  const rankingDatas = board();
+  return send(res, 200, { ret: ret(), [PARTY_KEYS[p]]: { ...base, rankingDatas, lastRank: rankingDatas.some((row) => row.party !== party) ? deps.lastPartyRank() : 0 } });
 }
 
 module.exports = { routePartyRanking, respondPartyRanking, partyNow, LUX_KEYS, PARTY_KEYS, PARTY_RANKING };

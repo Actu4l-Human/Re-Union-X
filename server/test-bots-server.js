@@ -265,6 +265,26 @@ run('party_integration', () => {
   assert.strictEqual(request('/party/create', { name: 'Mine' }).party.memberCount, 4);
   assert.strictEqual(t.player.chat.messages.at(-1).userId, 200001);
 });
+run('a_party_plays_like_its_leader_and_lets_everybody_in', () => {
+  const { party, bots: had } = t.player, AUTO = 3, detail = (userId) => call(t.respondUserProfile, { userId });
+  Object.assign(t.player, { party: undefined, bots: { seed: 42 } }); // one leader is Hardcore, the other one Core
+  const { partyList } = request('/party/search/active'), styles = partyList.map((row) => row.party.playStyle);
+  assert.deepStrictEqual(styles, [200002, 200003].map((userId) => detail(userId).userData.userDetail.playFrequently), 'as in the profile of the leader');
+  assert.notStrictEqual(styles[0], styles[1]);
+  assert.deepStrictEqual(partyList.map((row) => row.party.agreeType), [AUTO, AUTO], 'a request is accepted at once');
+  assert.deepStrictEqual(styles.map((playStyle) => request('/party/search/active', { playStyle }).partyList), partyList.map((row) => [row]));
+  const before = { name: 'Old', message: '', playStyle: 0, agreeType: 0, createDate: 5 }; // what the save of a member keeps
+  t.player.party = { ...before, host: 3, members: [3, 6, 9] };
+  const seen = ({ name, message, playStyle, agreeType, rank, unionId, leaderUserId }) => ({ name, message, playStyle, agreeType, rank, unionId, leaderUserId });
+  for (const joined of [request('/party/login'), request('/party/member/list'), detail(200003), detail(1)]) {
+    assert.deepStrictEqual(seen(joined.party), seen(partyList[1].party), 'the same party from the inside');
+    assert.strictEqual(joined.party.memberCount, 4);
+  }
+  t.player.party = { ...before, playStyle: 1, agreeType: 2, members: [1, 4] };
+  const own = request('/party/login').party;
+  assert.deepStrictEqual([own.name, own.playStyle, own.agreeType, own.leaderUserId], ['Old', 1, 2, 1], 'the player decides for a party of their own');
+  Object.assign(t.player, { party, bots: had });
+});
 run('everybody_says_something_of_their_own', () => {
   const { party, bots: { seed } } = t.player, own = new Map(require('./bots').roster(seed).map((b) => [b.userId, b.message]));
   assert.strictEqual(new Set(own.values()).size, 24);
@@ -363,6 +383,32 @@ run('companions_move_on_in_the_story', () => {
     t.player.bots = { seed: 42 };
     assert.deepStrictEqual(new Set(quests()), new Set([979]), 'the story ends at Quest 979');
   } finally { Date.now = real; t.player.party = had; }
+});
+run('the_window_of_every_party', () => {
+  const { party: had, lux, bots: crew } = t.player, real = Date.now;
+  try {
+    Date.now = () => Date.UTC(2026, 9, 9, 9);
+    Object.assign(t.player, { lux: 1000000, bots: { seed: 42 } });
+    for (const [party, own] of [[undefined, 0], [{ host: 3, members: [3, 6, 9] }, 300003], [{ name: 'Mine', createDate: 5, members: [1, 4, 8] }, 1]]) {
+      t.player.party = party;
+      const rows = request('/ranking/party').partyRanking.rankingDatas;
+      assert.strictEqual(rows.length, 3);
+      for (const { party: shown, rank } of rows) {
+        const { partyId, leaderUserId, memberCount, name } = shown;
+        const [top, list, detail] = ['/party', '/party/member/list', '/party/detail'].map((path) => request(path, { partyId }));
+        assert.deepStrictEqual([top.party, list.party, detail.rank], [shown, shown, rank], name);
+        assert.strictEqual(top.partyLeader.supportUserId, leaderUserId);
+        const ids = list.partyUserList.map((m) => m.supportUserId);
+        assert.deepStrictEqual([ids.length, ids.includes(leaderUserId), ids.includes(1)], [memberCount, true, partyId === own], name);
+        assert.ok(list.partyUserList.every((m) => m.partyId === partyId));
+      }
+      for (const partyId of [300099, ...(own === 1 ? [300001] : [])]) {
+        const top = request('/party', { partyId }), list = request('/party/member/list', { partyId });
+        assert.deepStrictEqual([top.party, top.partyLeader, list.party, list.partyUserList], [undefined, undefined, undefined, []]);
+        assert.strictEqual(request('/party/detail', { partyId }).rank, 0);
+      }
+    }
+  } finally { Date.now = real; Object.assign(t.player, { party: had, lux, bots: crew }); }
 });
 run('parties_compete_by_the_lux_of_the_week', () => {
   const board = () => request('/ranking/party').partyRanking.rankingDatas, ids = () => board().map((row) => row.party.partyId).sort();

@@ -113,4 +113,4 @@ function offerTo({ player, now }) {
   return offer && !offer.closed && !leads(player) && offer.lead !== party?.host && !apart(now, offer.at, OPEN) ? offer : null;
 }
 
-module.exports = { words, leads, full, free, join, sendAway, settle, newDay, offerTo };
+module.exports = { AUTO, words, leads, full, free, join, sendAway, settle, newDay, offerTo };

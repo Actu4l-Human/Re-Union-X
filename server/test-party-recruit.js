@@ -22,7 +22,7 @@ function world({ party, wants = () => true } = {}) {
     send: (_, code, body) => (code === 200 ? body : { code, text: body.ret.error }), savePlayer: () => { saved.times += 1; },
     addPresent: (...args) => presents.push(args), selfElement: (_, partyId) => ({ supportUserId: 1, partyId }), keyblade: () => ({}), weeklyLux: () => 0, lastStoryQuest: () => 1,
     botMembers: (indexes, _, partyId) => indexes.map((i) => ({ supportUserId: id(i), userName: `C${i}`, level: 15 * i, partyId, userRanking: { lux: 0 } })),
-    botParties: () => [2, 3].map((lead) => ({ leaderIndex: lead, members: [lead, lead + 3], partyLeader: { supportUserId: id(lead) },
+    botParties: (_, leads = [2, 3]) => leads.map((lead) => ({ leaderIndex: lead, members: [lead, lead + 3], partyLeader: { supportUserId: id(lead) },
       party: { partyId: 300000 + lead, name: `Group ${lead}`, message: '', leaderUserId: id(lead) } })),
   });
   const call = (path, body = {}) => respondPartyRanking(deps(), {}, routePartyRanking(path), path, body);

@@ -239,7 +239,7 @@ function deeds(bot, from, to = from) {
 /** whether they have time for their Lux Boost along with the player's, and whether they use it before the player does (they have time then, too) */
 const joinsBoost = (bot, day) => does(bot, day, 'boost', 0.5);
 const startsBoost = (bot, day) => does(bot, day, 'boost', 0.05);
-/** «Play Style» in a profile: 1 Casual, 2 Core, 3 Hardcore */
+/** «Play Style» in a profile, and of the party that somebody leads: 1 Casual, 2 Core, 3 Hardcore */
 const playStyle = (bot) => 1 + Math.floor(3 * (habit(bot) - 0.5));
 
 /** Lets the days of the game up to `today` pass for the companions of `state` (player.bots): seed, day (the last one counted), lux (of each, in
