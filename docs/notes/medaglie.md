@@ -36,7 +36,7 @@ October). Taps in [banco.md](banco.md#tocchi).
 - Shuffleskill/trait: `shuffleskillSlot` and `spShuffleskillSlot` do not exist in the
   old format. `make-game-tables.js` (`traitSlots`, khuxwiki «Trait Slots»): tier 1-3 -> 1,
   4-5 -> 2, 6-10 -> 3, SN/Supernova and Prime 7★ -> 5, Prime 6★ -> 3, support 0; 1 special slot for
-  all attack medals. Wiki exceptions (some 6★) not applied. Roboloid's «7★»
+  all attack medals. Since I-524 the 2021 worldwide medal table raises them (`trait-slots-2021.js`). Roboloid's «7★»
   without prefix (561, e.g. Wakka) have a suspicious rarity: not used for the slots.
 - `userMedal` element: `userMedalId` uint64, `medalId`, `number`, `level`, `exp`,
   `attack/defense/burstUpperNumber`, `lock`, `upperCost`, `guiltFactor`, `userSkills` <= 2,
