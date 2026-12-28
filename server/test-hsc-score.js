@@ -55,19 +55,27 @@ const twoOut = h.apply([], [entry(4003816, 2750)], [...enemies, row(10114, [1, 1
 assert.deepStrictEqual(two[0].enemySwaps, [{ from: 170910114, to: 1381610114 }, { from: 10114, to: 1381699999 }], 'two rows with the same last digits');
 assert.deepStrictEqual([two[0].targets, twoOut.rows.map((r) => r.score[0])], [[1381699999], [1000, 2]]);
 
-// I-523: a challenge whose original points are known: the enemies of the old scale ten times their base row (or their own original
-// row), exactly; only the strong ones, already on the original scale, take the factor the goal needs
+// I-523 / I-525: a challenge whose original points are known: the enemies of the old scale take the points of the 2021 table, exactly;
+// only the others (strong ones, event rows) take the factor the goal needs. The same for a generated map
 {
-  const es = [row(1, [500, 1000, 0]), row(2, [4000, 8000, 0]), row(3, [150000, 300000, 0]), row(180100002, [40000, 75000, 0])];
-  const run = (goal) => {
-    const its = [{ stageId: 4003821, enemies: [m(1, 1), m(2, 1), m(3, 1)], targets: [1] }];
-    const r = h.apply([], [entry(4003821, goal)], es, { items: its, full: { 4003821: 154500 }, original: { 4003821: { known: 45000, strong: 150000, rows: { 2: 180100002 } } } });
+  const es = [row(1, [500, 1000, 0]), row(2, [4000, 8000, 0]), row(3, [150000, 300000, 0]), row(4, [5000, 10000, 0]), row(180100002, [5000, 10000, 0])];
+  const table = new Map([row(1, [5000, 10000, 0]), row(2, [40000, 75000, 0]), row(3, [150000, 300000, 0]), row(4, [5000, 10000, 0])].map((r) => [r.enemyId, r]));
+  const ids = [1, 2, 3, 4, 180100002];
+  const original = { 4003821: { known: 50000, strong: 155000 } };
+  const run = (goal, more = {}) => {
+    const its = [{ stageId: 4003821, enemies: ids.map((id) => m(id, 1)), targets: [1] }];
+    const r = h.apply([], [entry(4003821, goal)], es, { items: its, full: { 4003821: 160000 }, original, table, ...more });
     return { its, r };
   };
-  const { r, its } = run(330000); // needs 240,000 = 45,000 + 150,000 x 1.3
-  assert.deepStrictEqual(r.rows.map((x) => x.score), [[5000, 10000, 0], [40000, 75000, 0], [195000, 390000, 0]]);
+  const { r, its } = run(330000); // needs 240,000 = 50,000 + 155,000 x 1.2258
+  const f = 190000 / 155000;
+  assert.deepStrictEqual(r.rows.map((x) => x.score[0]), [5000, 40000, Math.round(150000 * f), 5000, Math.round(5000 * f)]);
   assert.deepStrictEqual(its[0].targets, [1382100001]);
-  assert.deepStrictEqual(run(1000).r.rows.map((x) => x.score[0]), [5000, 40000, 150000], 'a low goal never lowers the original points');
+  assert.deepStrictEqual(run(1000).r.rows.map((x) => x.score[0]), [5000, 40000, 150000, 5000, 5000], 'a low goal never lowers the original points');
+  assert.deepStrictEqual(new Set(run(330000, { table: null }).r.rows.map((x, i) => (x.score[0] / es[i].score[0]).toFixed(2))), new Set(['1.50']), 'without the table one factor for all, as before');
+  const g = { stageId: 4003821, level: 1, targetId: 1, enemies: [], areas: [{ enemies: [[1, 2, 3, 4].map((id) => m(id, 1))] }] };
+  const gen = h.apply([g], [entry(4003821, 330000)], es, { items: [], full: {}, original: { 4003821: {} }, table });
+  assert.deepStrictEqual(gen.rows.map((x) => x.score[0]).sort((a, b) => a - b), [5000, 5000, 40000, 185000]);
 }
 
 // the served data: every High Score quest (generated, or the copy of an original map) reaches its top prize and its top rank border
@@ -75,6 +83,7 @@ assert.deepStrictEqual([two[0].targets, twoOut.rows.map((r) => r.score[0])], [[1
 const data = (p) => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, p), 'utf8')); } catch { return null; } };
 const gen = data('game_data/event_gen_maps.json'), ev = data('game_data/events.json'), en = data('master_data/enemy.json'), maps2 = data('game_data/event_maps.json');
 if (gen && ev && en && maps2) {
+  const donor = require('./enemy-counters-2021').readDonor(), table = donor && donor.enemies;
   const full = data('event_config.json').hscImportedFull;
   const rows = new Map(en.map((e) => [e.enemyId, e])), byStage = new Map(gen.map((g) => [g.stageId, g])), items2 = new Map(maps2.map((x) => [x.stageId, x]));
   let n = 0;
@@ -84,8 +93,8 @@ if (gen && ev && en && maps2) {
     if (map) worth = h.bestPath(map, (id) => rows.get(id));
     else {
       assert.ok(full[q.stageId] > 0, `${e.censusId} quest ${q.stageId}: no points of the original map (event_config.json hscImportedFull)`);
-      const known = data('event_config.json').hscOriginalPoints[q.stageId];
-      const strongRow = (x) => !known || (rows.get(x.from).score[0] >= h.ORIGINAL_SCALE && !known.rows[x.from]);
+      const known = table && data('event_config.json').hscOriginalPoints[q.stageId];
+      const strongRow = (x) => !known || !h.isKnown(x.from, rows.get(x.from), table);
       const swap = (item.enemySwaps || []).find((x) => h.isScoreRow(x.to) && strongRow(x) && rows.get(x.from).score.some((v) => v > 1000));
       const k = swap ? rows.get(swap.from).score.findIndex((v) => v > 1000) : 0;
       const factor = swap ? rows.get(swap.to).score[k] / rows.get(swap.from).score[k] : 1;
@@ -99,5 +108,20 @@ if (gen && ev && en && maps2) {
   // I-523: FFRK Warrior of Light, original footage: Shadow LV 25, SCORE 8529
   const wol = (id) => h.scoreAt(rows.get(h.cloneId(4003821, id)), 25) | 0;
   assert.deepStrictEqual([1, 7, 10, 138, 1020, 1021].map(wol), [8529, 42647, 64705, 127941, 64705, 127941]);
+  // I-525: every enemy of the old scale in these challenges has exactly its points of the 2021 table
+  if (table) for (const id of Object.keys(data('event_config.json').hscOriginalPoints)) {
+    const item = items2.get(Number(id)), own = en.filter((e) => e.enemyId >= h.cloneId(Number(id), 0) && e.enemyId <= h.cloneId(Number(id), 99999));
+    assert.ok(own.length, `quest ${id} has no rows of its own`);
+    // the copy of an original map says where each row comes from (an event row can end with the digits of a base one)
+    const source = new Map(((item && item.enemySwaps) || []).map((x) => [x.to, x.from]));
+    let exact = 0;
+    for (const e of own) {
+      const from = source.get(e.enemyId) ?? h.baseIdOf(e.enemyId), src = rows.get(from);
+      if (!h.isKnown(from, src, table)) continue;
+      assert.deepStrictEqual(e.score.slice(0, 5), table.get(from).score.slice(0, 5), `quest ${id}: ${e.name}`);
+      exact++;
+    }
+    assert.ok(exact, `quest ${id}: no enemy with original points`);
+  }
 }
 console.log('test-hsc-score: OK');
