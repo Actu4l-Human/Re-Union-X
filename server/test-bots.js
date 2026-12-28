@@ -18,7 +18,7 @@ function context(top = 7) {
   return {
     keybladeRows: [1, 2].map((category) => Array.from({ length: 120 }, (_, lv) => ({ keybladeId: 1000 * category + lv, category, lv, validConsist: SLOTS(lv) }))),
     lines: Array.from({ length: LINES }, (_, k) => ({ id: k + 1, ...Object.fromEntries([3, 4, 5, 6, 7].filter((r) => r <= top).map((r) => [r, medalOf(k + 1, r)])) })),
-    traits: [101, 102, { shuffleSkillId: 103, type: 2 }], parts: null, now: '2018-01-02 10:00:00', expAt: (medalId, level) => medalId + level,
+    traits: [101, 102, { shuffleSkillId: 103, type: 2 }], parts: null, words: [], now: '2018-01-02 10:00:00', expAt: (medalId, level) => medalId + level,
     keybladeElement: (row, userKeybladeId, userDeckId, deckMedals, totalAttack, totalDefense) =>
       ({ userKeybladeId, keybladeId: row.keybladeId, userDeckId, deckMedals, totalAttack, totalDefense }),
   };
@@ -190,6 +190,28 @@ run('new_clothes_now_and_then_on_the_same_person', () => {
   for (const list of [...year, looks(-200), looks(0, 1), looks(0, 300)]) assert.deepStrictEqual(list.map(person), year[0].map(person));
 });
 
+run('a_title_of_what_they_wear_and_have_done', () => {
+  const words = [{ id: 1, name: 'Crimson', board: [12001, 17001] }, { id: 2, name: 'Nick', board: [12002] }, { id: 3, name: 'Child of', board: [12003] }, { id: 5, name: 'Upcoming Master', board: [12005] },
+    { id: 11, name: 'Curious', quest: 21 }, { id: 12, name: 'Captain', quest: 47 }, { id: 13, name: 'King', quest: 81 }, { id: 14, name: 'Queen', quest: 81 }, { id: 15, name: 'Hero', level: 150 },
+    { id: 16, name: 'Underworld', quest: 310 }, { id: 17, name: 'Sprinting', quest: 400 }];
+  const name = new Map([[0, 'None'], ...words.map((word) => [word.id, word.name])]), players = { titleLeftId: 7, titleRightId: 7, titlePlateId: 7 };
+  /** the titles of 24 companions with the same clothes and progress, each with its plate */
+  const titles = (bodyPartsId, { level = 10, quest = 47, gender = 1 } = {}) => [...new Set(bots.roster(42).map((bot) => {
+    const e = bots.element(bots.build({ ...bot, level, quest }, { ...context(), words }, { gender, bodyPartsId }), players);
+    return `${name.get(e.titleLeftId)} ${name.get(e.titleRightId)} (${name.get(e.titlePlateId)})`;
+  }))].sort();
+  assert.deepStrictEqual(titles(12001), ['Crimson Captain (Crimson)'], 'the word of the outfit, with its plate, and one from the story');
+  assert.deepStrictEqual(titles(12002), ['Curious Nick (Nick)'], 'a word for somebody goes second');
+  for (const other of [12003, 12004]) assert.deepStrictEqual(titles(other), ['Curious Captain (Captain)', 'Curious Captain (Curious)'], 'half a title, or none, comes with the outfit');
+  assert.deepStrictEqual(titles(12001, { quest: 46 }), ['Crimson None (Crimson)'], 'Quest 47 gives «Captain»');
+  assert.deepStrictEqual(titles(12001, { quest: 81 }), ['Crimson Captain (Crimson)', 'Crimson King (Crimson)']);
+  assert.deepStrictEqual(titles(12001, { quest: 81, gender: 2 }), ['Crimson Captain (Crimson)', 'Crimson Queen (Crimson)']);
+  assert.deepStrictEqual(titles(12001, { level: 149 }), ['Crimson Captain (Crimson)']);
+  assert.deepStrictEqual(titles(12001, { level: 150 }), ['Crimson Captain (Crimson)', 'Crimson Hero (Crimson)']);
+  assert.deepStrictEqual(titles(12002, { quest: 400 }), ['Curious Nick (Nick)', 'Sprinting Nick (Nick)', 'Underworld Nick (Nick)']);
+  assert.deepStrictEqual(titles(12005, { quest: 400 }), ['Curious Upcoming Master (Upcoming Master)', 'Sprinting Upcoming Master (Upcoming Master)'], 'the game cuts off a title of more than 25 letters');
+});
+
 run('a_full_deck_for_the_boards', () => {
   for (const bot of bots.roster(42)) for (const level of [5, 22, 76, 159, 400]) {
     const p = bots.build({ ...bot, level }, context(), avatar), { userMedals, userKeyblade } = p.deck, ids = userMedals.map((m) => m.userMedalId);
@@ -230,12 +252,12 @@ run('nothing_to_carry', () => {
 
 run('element_identity', () => {
   const bot = bots.roster(42)[0], p = bots.build({ ...bot, level: 50 }, context(), avatar);
-  const e = bots.element(p, { titleLeftId: 7, supportUserId: 1 }, 1);
+  const e = bots.element(p, { addKizunaPoint: 7, supportUserId: 1 }, 1);
   assert.strictEqual(e.supportUserId, bot.userId);
   assert.strictEqual(e.userName, bot.name);
   assert.strictEqual(e.partyId, 1);
   assert.strictEqual(e.isParty, 1);
-  assert.strictEqual(e.titleLeftId, 7);
+  assert.strictEqual(e.addKizunaPoint, 7);
   assert.deepStrictEqual(bots.raidUser({ ...p, level: 84 }), { userId: bot.userId, name: bot.name, level: 84, userAvatar: avatar });
 });
 

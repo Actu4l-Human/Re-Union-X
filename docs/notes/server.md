@@ -846,6 +846,17 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   never change. No set has more than five pieces, the most that the client accepts ([pvp](pvp.md)). Before, they wore any clothes with any hair,
   at Quest 310 one from September 2020. PVP opponents still get a random look. The web cards (`avatar_img`) cover only the limited boards, so the
   pages of the lists show the neutral icon for 22 of 24 at Quest 310, and for 6 at the end of the story.
+- **The companions' titles** (`bots.js` `title`; `server.js` `titleWords`) follow from the seed, the outfit, the quest and the level, so the save
+  keeps nothing of them. A title is two words and a plate (`titleLeftId`, `titleRightId`, `titlePlateId`), all three ids of the table `title`,
+  or 0 for «None»; the client writes the words side by side and draws the plate of the third (`label`). One word is the one that the Avatar Board
+  of the outfit gives, and its plate comes with it. The other one is what they like best of the words that a player of their quest and level has
+  got: from story quests (`clearGetTitle`, 53 words from Quest 5 to 472) and for reaching a level (75 and up: a strong companion is no «Rookie»).
+  Without a word from the outfit both come from there. The table does not say which word goes first, so `SECOND` lists by hand the 126 that stand for
+  somebody or something, and any other goes first. Half titles such as «Child of» and «Hag» are not used, «King» and «Queen» only for their gender.
+  A title has 25 letters at most (`LETTERS`): the game leaves out the last word of one that is wider than its field. On the emulator (27 December
+  2026) that began at 27 letters («Kind-Hearted Committee Head»), and the 24 widest pairs with up to 25 letters were all shown in full.
+  Two companions can have the same title: in 33 of 150 rosters on a new save, in 4 at Quest 310 and in none at the end of the story. Before, all
+  of them carried the player's title, and so do the PVP opponents still. The supporter list, raids and Union Cross rooms show no titles.
 - **What the companions do for the player's party** (`bots.js` `deeds`, `joinsBoost`, `startsBoost`): it comes from their seed and the day, so
   the save keeps only the results, and it grows with their habit. The Weekly Missions were party totals. The goals here are about a tenth
   of the original ones (`make-weekly-series.js`), so a tenth of the Lux of each member counts, and a member defeats a Raid Boss on 7% of

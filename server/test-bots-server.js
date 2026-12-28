@@ -109,6 +109,33 @@ const call = (fn, body) => {
 };
 const { respondPartyRanking } = require('./routes-party-ranking');
 const request = (path, body) => call((res) => respondPartyRanking(t.partyDeps(), res, t.route(path), path, body));
+run('titles_fit_the_outfit_the_story_and_the_level', () => {
+  const table = new Map(t.masterRows('title').map((r) => [r.titleId, r])), quests = new Map(t.masterRows('stage').filter((r) => r.stageKind === 1).map((r) => [r.clearGetTitle, r.id]));
+  const outfits = new Map(); // and the word that its board gives
+  for (const { rewardSelect, rewardId } of t.masterRows('sphereMasu')) rewardSelect.forEach((kind, i) => { if (kind === 23) outfits.set(rewardId[i], rewardId[rewardSelect.indexOf(7)]); });
+  const title = ({ titleLeftId, titleRightId, titlePlateId }) => ({ titleLeftId, titleRightId, titlePlateId }), own = { titleLeftId: 1003, titleRightId: 1004, titlePlateId: 1003 };
+  const { stageScores, bots: state, lux } = t.player, before = title(t.player), from = { outfit: 0, story: 0, level: 0 };
+  for (const [quest, had] of [[1, 0], [310, 200000], [600, 1000000], [979, 1000000000]]) { // and the Lux of the player
+    Object.assign(t.player, { lux: had, bots: { seed: 30 }, stageScores: storyAt(quest), ...own }); // three of them would get a title that is too long
+    const board = new Map(request('/ranking/lux').luxRanking.rankingDatas.map((row) => [row.userData.user.userId, title(row.userData.userDetail)]));
+    assert.deepStrictEqual(board.get(1), own);
+    for (const p of t.botProfiles()) {
+      const theirs = title(t.botElement(p, t.serverTime())), words = [theirs.titleLeftId, theirs.titleRightId].map((id) => table.get(id)), outfit = table.get(outfits.get(p.userAvatar.bodyPartsId));
+      const who = `${p.name}, level ${p.level}, Quest ${p.quest}, with the outfit of «${outfit?.title}»: ${words.map((r) => r?.title).join(' ')}`;
+      for (const r of words) {
+        const kind = r && r === outfit ? 'outfit' : quests.get(r?.titleId) <= p.quest ? 'story' : r?.require === 4 && r.value >= 75 && r.value <= p.level ? 'level' : ''; // «Reached LV 10», «Rookie», suits nobody for long
+        assert.ok(kind, who);
+        from[kind]++;
+      }
+      assert.ok(words.map((r) => r.title).join(' ').length <= 25, `the game cuts off ${who}`);
+      assert.ok(words.some((r) => r.titleId === theirs.titlePlateId), who);
+      if (outfit && !/\b(of|or)$|^of\b|^(Extremely|Let's Build|A Snowman|Both of Us)$/i.test(outfit.title)) assert.strictEqual(theirs.titlePlateId, outfit.titleId, who);
+      assert.deepStrictEqual(board.get(p.userId), theirs, who);
+    }
+  }
+  Object.assign(t.player, { stageScores, bots: state, lux, ...before });
+  assert.ok(Object.values(from).every((n) => n > 5), `where the words come from: ${JSON.stringify(from)}`);
+});
 run('on_by_default', () => {
   const list = t.supportBots();
   assert.ok(list.length >= 1 && list.length <= 5);

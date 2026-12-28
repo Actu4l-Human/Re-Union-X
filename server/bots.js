@@ -106,8 +106,35 @@ function dress(list, ctx, ownAvatar) {
 /** what a companion likes, the best first; always the same for them, until a new season */
 const favourites = (bot, list, idOf, season = 0) => list.map((it) => ({ it, liking: chance(bot.seed + season, idOf(it)) })).sort((a, b) => b.liking - a.liking);
 
-/** ctx: pvpOpponentCtx of the server with lines (medalLines) and expAt(medalId, level), the EXP a Medal has when it reaches a level; userAvatar:
- *  what dress gives this companion */
+// A title is two words and a plate. The game's table does not say where a word goes: one for somebody or something goes second, any other goes
+// first, as in «Crimson Captain» and «Curious Witch»
+const SECOND = new Set(('Doctor|Magician|Captain|Rival|King|Foreteller|Moogle|Seer|Hades|Queen|Beauty|Vanquisher|Legion|Leader|Veteran|Ace|Hero|Master'
+  + '|Boy|Girl|Superstar|Best Friend|Witch|Machine|Mechanic|Robot|Papa|Mama|No. XIII|Uncle|Aunty|Bunny|Santa|Nick|Judy|Sire|Maid|Dude|Child|Number 13'
+  + '|Nobody|Nightmare|Party Animal|Beast|King of the Sea|Mermaid|Gentleman|Lady|Munnyonaire|Leading Lady|Present|Lone Wolf|Homebody|Terra|Ventus|Fairy'
+  + '|Husband|Wife|Partner|Boyfriend|Girlfriend|Version|Memories|Charm|Researcher|Smasher|Nurse|Souvenir|Clothes Horse|Seven Wonders|Munny Pouch'
+  + '|Ship Captain|Sea Captain|Dreamer of Cats|Werewolf|Shapeshifter|Messenger|Head Honcho|Prez|Fawn|Bunny Rabbit|Student|Waterboy|Dragon|Conqueror'
+  + '|Swordsman|Gladiator|Brawler|Dessert|Cowboy|Sheep Herder|Genius|Bandit|Scarer|Curiosity|Newcomer|Outsider|Scaredy-Cat|Movie Star|Upcoming Master'
+  + '|Boy Genius|Guitarist|Skeleton|Companion|Casual Dude|Casual Chick|Reindeer|Santa Claus|Chocolatier|Sweetie|Cutie|Monsters|Easter Egg|Paragon'
+  + '|Today\'s Hero|Committee Head|Rai|Fuu|Trio|Peace Bearer|Popstar|Cupid|Magic Mirror|Toy Soldier|Toy Wizard|Sweet Princess').split('|'));
+const UNUSED = new Set('Child of|Day of|Spirit of|Heir of|Formerly of|of Hearts|Trick Or|Extremely|Let\'s Build|A Snowman|Both of Us|Hag'.split('|')); // half a title, or rude
+const GENDER = { King: 1, Queen: 2 }; // the outfits bring the right ones, a story quest gives these two to everybody
+
+const LETTERS = 25; // as many always fit on a plate; the game cuts off the last word of a title that is too wide
+
+/** the title of a companion: the word that comes with the outfit, or else the one they like best of those they have got on the way, on its plate,
+ *  and the best one that fits beside it. words: [{ id, name, board: the parts that an avatar board gives, quest: or a story quest, level: or a
+ *  level }] */
+function title(bot, { gender, bodyPartsId }, words) {
+  const all = words.filter(({ name }) => !UNUSED.has(name) && (GENDER[name] ?? gender) === gender);
+  const got = favourites(bot, all.filter(({ quest, level }) => quest <= bot.quest || level <= bot.level), ({ id }) => id).map(({ it }) => it);
+  const best = [...all.filter(({ board }) => board?.includes(bodyPartsId)), ...got], [main] = best, goesSecond = (word) => SECOND.has(word?.name);
+  const other = best.find((word) => goesSecond(word) !== goesSecond(main) && main.name.length + 1 + word.name.length <= LETTERS);
+  const [first, second] = goesSecond(main) ? [other, main] : [main, other];
+  return { titleLeftId: first?.id ?? 0, titleRightId: second?.id ?? 0, titlePlateId: main?.id ?? 0 }; // 0: the game's «None»
+}
+
+/** ctx: pvpOpponentCtx of the server with lines (medalLines), words (title) and expAt(medalId, level), the EXP a Medal has when it reaches a level;
+ *  userAvatar: what dress gives this companion */
 function build(bot, ctx, userAvatar) {
   // the more they like a line of Medals, the more levels it has got, from 70% to all of them
   const own = favourites(bot, ctx.lines, (line) => line.id)
@@ -139,12 +166,12 @@ function build(bot, ctx, userAvatar) {
   }
   const keyblade = (medals) => ctx.keybladeElement(row, BOT_KB_BASE + bot.index, 0, medals.map((m) => m.userMedalId), attack, defense);
   return { index: bot.index, userId: bot.userId, name: bot.name, seed: bot.seed, lux: bot.lux, weekLux: bot.weekLux, level: bot.level, quest: bot.quest,
-    unionId: bot.unionId, keybladeId: row.keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade: keyblade([]),
+    unionId: bot.unionId, title: title(bot, userAvatar, ctx.words), keybladeId: row.keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade: keyblade([]),
     deck: { userMedals, userKeyblade: keyblade(userMedals) } }; // «View Equipment» of the High Score and the Coliseum board
 }
 
 function element(profile, base, partyId = 0) {
-  return { ...base, supportUserId: profile.userId, userName: profile.name, level: profile.level, unionId: profile.unionId,
+  return { ...base, ...profile.title, supportUserId: profile.userId, userName: profile.name, level: profile.level, unionId: profile.unionId,
     keybladeId: profile.keybladeId, partyId, isParty: partyId ? 1 : 0, userMedal: profile.userMedal, userSkills: [], userAvatar: profile.userAvatar };
 }
 

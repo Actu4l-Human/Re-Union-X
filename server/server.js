@@ -2663,8 +2663,8 @@ function botProfiles() {
   const key = [state.seed, state.day, state.lux, date, ids].join('|');
   if (botMemo && botMemo.key === key) return botMemo.list;
   const medals = new Map(masterRows('medal').map((r) => [r.medalId, r])), opponents = pvpOpponentCtx({ startTime: date, holdKeyblade: ids, validHoldKeyblade: ids.length }, 0);
-  const ctx = { ...opponents, lines: bots.medalLines(opponents.pool, masterRows('medal')),
-    wardrobe: bots.wardrobe(masterRows('avatarParts'), ownBoards()), date: storyCtx().periodStart, // not the week shown: those repeat until the story goes on
+  const boards = ownBoards(), ctx = { ...opponents, lines: bots.medalLines(opponents.pool, masterRows('medal')), words: titleWords(boards),
+    wardrobe: bots.wardrobe(masterRows('avatarParts'), boards), date: storyCtx().periodStart, // not the week shown: those repeat until the story goes on
     expAt: (medalId, level) => (level > 1 ? medalExpToPass(medals.get(medalId), level - 1) : 0) };
   const need = luxLevels(), list = bots.roster(state.seed).map((b, k) => ({ ...b, ...botProgress(b, state.lux[k], need), weekLux: state.lux[k] - state.from[k] }));
   const avatars = bots.dress(list, ctx, userAvatarData());
@@ -2674,7 +2674,7 @@ function botProfiles() {
 const botById = (userId) => (bots.isBot(userId) ? botProfiles().find((p) => p.userId === Number(userId)) : undefined);
 const botElement = (p, now, partyId = 0) => bots.element(p, selfPlayerElement(now, sharedMedalData(now)), partyId);
 const botUser = (p, now) => ({ ...userObject(now), userId: p.userId, nativeUserId: p.userId, userName: p.name, gender: p.userAvatar.gender, comment: bots.COMMENT });
-const botDetail = (p, partyId = 0) => ({ ...userDetailData(), level: p.level, luxRank: p.level, unionId: p.unionId, partyId, playTimezones: [], playFrequently: bots.playStyle(p), isPet: 0 });
+const botDetail = (p, partyId = 0) => ({ ...userDetailData(), ...p.title, level: p.level, luxRank: p.level, unionId: p.unionId, partyId, playTimezones: [], playFrequently: bots.playStyle(p), isPet: 0 });
 const botRank = (p) => 1 + botProfiles().filter((q) => q.lux > p.lux).length + ((player.lux || 0) >= p.lux ? 1 : 0);
 /** when an event or a season began for the companions: in the first week this save had it (player.bots.began, { key: week }). Their results
  *  stay like the player's, so they go on from there whenever it is on */
@@ -3761,9 +3761,16 @@ function ownBoards() {
   const index = avatarBoardIndex(), rewards = new Map(masterRows('sphereMasu').map((r) => [r.masuId, r]));
   const boards = masterRows('sphere').filter((b) => rewards.has(b.masuId) && (index[b.sphereBoardId] || opensByLevel(b))).map((b) => {
     const { rewardSelect, rewardId } = rewards.get(b.masuId), sale = index[b.sphereBoardId];
-    return { ids: rewardId.filter((_, i) => [19, 20, 23].includes(rewardSelect[i])), level: sale ? sale.level : b.openParam, from: sale?.window?.[0] };
+    return { ids: rewardId.filter((_, i) => [19, 20, 23].includes(rewardSelect[i])), title: rewardId[rewardSelect.indexOf(7)], level: sale ? sale.level : b.openParam, from: sale?.window?.[0] };
   });
   return [...AVATAR_DEFAULT_IDS.map((id) => ({ ids: [id], level: 1 })), ...boards];
+}
+/** the words for the companions' titles (bots.title), with what gives each of them; boards: ownBoards */
+function titleWords(boards) {
+  const rows = masterRows('title'), names = new Map(rows.map((r) => [r.titleId, r.title]));
+  return [...boards.map(({ title, ids }) => ({ id: title, board: ids })), ...masterRows('stage').map((r) => ({ id: r.clearGetTitle, quest: r.id })),
+    ...rows.filter((r) => r.require === 4 && r.value >= 75).map((r) => ({ id: r.titleId, level: r.value })), // «Reached LV N»: «Rookie» and the like suit nobody for long
+  ].filter(({ id }) => names.get(id)).map((word) => ({ ...word, name: names.get(word.id) }));
 }
 // userSphereBoardId: one sequence for the standard, Raid (type 5), Event (type 4), Coliseum (type 3, per season) and Cross boards
 // (type 9) (an avatar board's state also holds the userSphereBoardId of its KEPT twin, twinId: Task 6c)
