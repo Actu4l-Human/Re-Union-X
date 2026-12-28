@@ -2664,10 +2664,11 @@ function botProfiles() {
   if (botMemo && botMemo.key === key) return botMemo.list;
   const medals = new Map(masterRows('medal').map((r) => [r.medalId, r])), opponents = pvpOpponentCtx({ startTime: date, holdKeyblade: ids, validHoldKeyblade: ids.length }, 0);
   const ctx = { ...opponents, lines: bots.medalLines(opponents.pool, masterRows('medal')),
+    wardrobe: bots.wardrobe(masterRows('avatarParts'), ownBoards()), date: storyCtx().periodStart, // not the week shown: those repeat until the story goes on
     expAt: (medalId, level) => (level > 1 ? medalExpToPass(medals.get(medalId), level - 1) : 0) };
-  const avatar = userAvatarData();
-  const need = luxLevels(), progress = (b, k) => ({ ...botProgress(b, state.lux[k], need), weekLux: state.lux[k] - state.from[k] });
-  botMemo = { key, list: bots.roster(state.seed).map((b, k) => bots.build({ ...b, ...progress(b, k) }, ctx, avatar)).filter(Boolean) };
+  const need = luxLevels(), list = bots.roster(state.seed).map((b, k) => ({ ...b, ...botProgress(b, state.lux[k], need), weekLux: state.lux[k] - state.from[k] }));
+  const avatars = bots.dress(list, ctx, userAvatarData());
+  botMemo = { key, list: list.map((b, k) => bots.build(b, ctx, avatars[k])).filter(Boolean) };
   return botMemo.list;
 }
 const botById = (userId) => (bots.isBot(userId) ? botProfiles().find((p) => p.userId === Number(userId)) : undefined);
@@ -3742,16 +3743,27 @@ function sphereNodes(board) {
   return [...nodes].sort((a, b) => a - b);
 }
 
-// Only type 1 boards open with the level: Raid Boards (type 5) are handed out by the raid they belong to.
+// Only type 1 boards open with the level: Raid Boards (type 5) are handed out by the raid they belong to. The limited and level avatar boards
+// (avatar-boards.js) and their KEPT twins (Task 6c) are listed by their own rules
+const opensByLevel = (b) => b.type === 1 && !b.price && !avatarBoards().isAvatarBoard(b.sphereBoardId);
 function sphereBoards() {
   player.sphere = player.sphere || {};
-  const level = luxRankFor(player.lux), ab = avatarBoards();
+  const level = luxRankFor(player.lux);
   for (const b of masterRows('sphere')) {
-    // the limited and level avatar boards (avatar-boards.js) and their KEPT twins (Task 6c) are listed by their own rules
-    if (b.type !== 1 || b.price || b.openParam > level || player.sphere[b.sphereBoardId] || ab.isAvatarBoard(b.sphereBoardId)) continue;
+    if (b.openParam > level || player.sphere[b.sphereBoardId] || !opensByLevel(b)) continue;
     player.sphere[b.sphereBoardId] = { id: nextUserSphereId(), unlock: [], getDatetime: realNow() };
   }
   return player.sphere;
+}
+/** the avatar boards a player can get by themselves, with what everybody has from the start (bots.wardrobe): opened by the level or on sale. Those
+ *  that a raid, an event, the Coliseum or Union Cross hands out are not among them */
+function ownBoards() {
+  const index = avatarBoardIndex(), rewards = new Map(masterRows('sphereMasu').map((r) => [r.masuId, r]));
+  const boards = masterRows('sphere').filter((b) => rewards.has(b.masuId) && (index[b.sphereBoardId] || opensByLevel(b))).map((b) => {
+    const { rewardSelect, rewardId } = rewards.get(b.masuId), sale = index[b.sphereBoardId];
+    return { ids: rewardId.filter((_, i) => [19, 20, 23].includes(rewardSelect[i])), level: sale ? sale.level : b.openParam, from: sale?.window?.[0] };
+  });
+  return [...AVATAR_DEFAULT_IDS.map((id) => ({ ids: [id], level: 1 })), ...boards];
 }
 // userSphereBoardId: one sequence for the standard, Raid (type 5), Event (type 4), Coliseum (type 3, per season) and Cross boards
 // (type 9) (an avatar board's state also holds the userSphereBoardId of its KEPT twin, twinId: Task 6c)

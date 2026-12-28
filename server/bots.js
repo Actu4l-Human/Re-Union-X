@@ -67,14 +67,53 @@ function raise(line, levels) {
   return line[rare] && { ...line[rare], level: Math.min(level, LAST_LEVEL[rare]), over: Math.max(0, level - LAST_LEVEL[rare]) };
 }
 
-/** ctx: pvpOpponentCtx of the server with lines (medalLines) and expAt(medalId, level), the EXP a Medal has when it reaches a level */
-function build(bot, ctx, ownAvatar) {
-  // everybody has favourites: the more they like a line, the more levels it has got, from 70% to all of them
-  const favourites = (list, idOf) => list.map((it) => ({ it, liking: chance(bot.seed, idOf(it)) })).sort((a, b) => b.liking - a.liking);
-  const own = favourites(ctx.lines, (line) => line.id)
+// What a companion wears is the whole set of one avatar board: the clothes with all their pieces and, in every other set, the hair that belongs
+// to them. It is a set that a player of their level could have got by the time the story has come to, and that nobody else wears. New favourites
+// come after every SEASON weeks of the story, for each of them in a week of their own. Gender, face, skin and hair colour never change
+const SEASON = 26;
+
+/** what there is to wear, by gender: { sets: [{ body, hair }], hairs: [{ id }] }, each with the level or the day that opens it. rows: the game's
+ *  table avatarParts; boards: [{ ids: the parts that an avatar board gives, level: a level that opens it, from: or the day of its first sale }] */
+function wardrobe(rows, boards) {
+  const parts = new Map(rows.filter((r) => r.status === 1).map((r) => [r.avatarPartsId, r])), all = { 1: { sets: [], hairs: [] }, 2: { sets: [], hairs: [] } };
+  for (const { ids, level, from } of boards) {
+    const given = ids.map((id) => parts.get(id)).filter(Boolean);
+    for (const gender of [1, 2]) {
+      const [body, hair] = [2, 3].map((type) => given.find((r) => r.partsType === type && r.gender === gender));
+      if (body) all[gender].sets.push({ body, hair: hair?.avatarPartsId, level, from });
+      else if (hair) all[gender].hairs.push({ id: hair.avatarPartsId, level, from });
+    }
+  }
+  return all;
+}
+
+/** the avatars of all companions, in the order of the list. The last ones start with the lowest level, so with the fewest sets: they choose first.
+ *  ctx: pvpOpponentCtx of the server with wardrobe and date (the day the story has come to) */
+function dress(list, ctx, ownAvatar) {
+  if (![1, 2].some((g) => ctx.parts?.[g]?.[2]?.length)) return list.map(() => ownAvatar);
+  const worn = new Set(), week = Date.parse(ctx.date) / 86400000 / WEEK; // worn: names, because many sets are there for both genders
+  return [...list].reverse().map((bot) => {
+    const person = pickLook(mulberry32(bot.seed * 13 + 5), ctx.parts), { sets, hairs } = ctx.wardrobe[person.gender];
+    const open = ({ level, from }) => level <= bot.level || from <= ctx.date;
+    const liked = favourites(bot, sets.filter(open), ({ body }) => body.avatarPartsId, Math.floor((week + bot.index) / SEASON));
+    const { body, hair } = (liked.find(({ it }) => !worn.has(it.body.name)) || liked[0]).it;
+    worn.add(body.name);
+    return { ...ownAvatar, ...person, bodyPartsId: body.avatarPartsId, accessoriesPartsIds: body.validSetCloth ? body.setCloth : [],
+      hairPartsId: hair ?? favourites(bot, hairs.filter(open), (style) => style.id)[0].it.id };
+  }).reverse();
+}
+
+/** what a companion likes, the best first; always the same for them, until a new season */
+const favourites = (bot, list, idOf, season = 0) => list.map((it) => ({ it, liking: chance(bot.seed + season, idOf(it)) })).sort((a, b) => b.liking - a.liking);
+
+/** ctx: pvpOpponentCtx of the server with lines (medalLines) and expAt(medalId, level), the EXP a Medal has when it reaches a level; userAvatar:
+ *  what dress gives this companion */
+function build(bot, ctx, userAvatar) {
+  // the more they like a line of Medals, the more levels it has got, from 70% to all of them
+  const own = favourites(bot, ctx.lines, (line) => line.id)
     .map(({ it, liking }) => raise(it, Math.max(1, Math.round(MEDAL_LEVELS * bot.level * (0.7 + 0.3 * liking))))).filter(Boolean)
     .sort((a, b) => b.rare - a.rare || b.level - a.level || b.over - a.over);
-  const shared = own.find((m) => m.role === 'attack') || own[0], series = favourites(ctx.keybladeRows, ([first]) => first.category)[0]?.it;
+  const shared = own.find((m) => m.role === 'attack') || own[0], series = favourites(bot, ctx.keybladeRows, ([first]) => first.category)[0]?.it;
   if (!shared || !series) return null;
   const row = series[Math.min(series.length - 1, Math.floor(bot.level / KEYBLADE_LEVELS))];
   const [deck] = buildDecks(() => 0, own, [row], TIERS.length); // the best first
@@ -99,8 +138,6 @@ function build(bot, ctx, ownAvatar) {
     defense += stats.defense;
   }
   const keyblade = (medals) => ctx.keybladeElement(row, BOT_KB_BASE + bot.index, 0, medals.map((m) => m.userMedalId), attack, defense);
-  const userAvatar = [1, 2].some((g) => ctx.parts?.[g]?.[2]?.length)
-    ? { ...ownAvatar, ...pickLook(mulberry32(bot.seed * 13 + 5), ctx.parts) } : ownAvatar;
   return { index: bot.index, userId: bot.userId, name: bot.name, seed: bot.seed, lux: bot.lux, weekLux: bot.weekLux, level: bot.level, quest: bot.quest,
     unionId: bot.unionId, keybladeId: row.keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade: keyblade([]),
     deck: { userMedals, userKeyblade: keyblade(userMedals) } }; // «View Equipment» of the High Score and the Coliseum board
@@ -218,4 +255,4 @@ const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux,
 const levelOf = (quest) => quest / QUESTS;
 
 module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, UNIONS, SURFACES, PARTIES,
-  on, isBot, roster, medalLines, build, element, strength, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };
+  on, isBot, roster, medalLines, wardrobe, dress, build, element, strength, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };

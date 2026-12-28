@@ -833,6 +833,19 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   series with an upgrade for every three levels: a tester at level 76 has four of theirs at +25. Union Cross rooms use none of this.
   A line is named after its last Medal, because several can evolve into the same one: with the first one as the name, eight of 24 companions
   lent 101 Dalmatians, which has 99 puppies before it.
+- **The companions' outfits** (`bots.js` `wardrobe`, `dress`; `server.js` `ownBoards`) follow from the seed, the level and the story date, so
+  the save keeps nothing of them. An outfit is the whole set of one Avatar Board: the clothes with all their pieces and, where the board has
+  one, its hair style. A companion can wear what a player of their level could have: what everybody starts with, the boards that open with the
+  level, and the limited boards from the day of their first sale on. Boards from raids, events, the Coliseum and Union Cross are left out. The
+  date is the first day of the current step of the story (`periodStart`), not of the week that the Shop shows, because those weeks repeat.
+  Everybody picks a new favourite every 26 weeks of the story, each in a week of their own, and may prefer a set that has just become available.
+  Nobody wears what another one wears, and an outfit for both genders counts as one. The last of the list start with the lowest level, so with the
+  fewest sets, and choose first. Without this, 41% of the parties at Quest 310 (June 2016) had two members who looked alike. With it nobody ran
+  out of sets in 150 rosters at four dates from April 2016 to January 2020. They change clothes about four times in a year of the story in 2016
+  and about twice in 2020. At Quest 979 the date stands still, so only a new level can bring other clothes. Gender, face, skin and hair colour
+  never change. No set has more than five pieces, the most that the client accepts ([pvp](pvp.md)). Before, they wore any clothes with any hair,
+  at Quest 310 one from September 2020. PVP opponents still get a random look. The web cards (`avatar_img`) cover only the limited boards, so the
+  pages of the lists show the neutral icon for 22 of 24 at Quest 310, and for 6 at the end of the story.
 - **What the companions do for the player's party** (`bots.js` `deeds`, `joinsBoost`, `startsBoost`): it comes from their seed and the day, so
   the save keeps only the results, and it grows with their habit. The Weekly Missions were party totals. The goals here are about a tenth
   of the original ones (`make-weekly-series.js`), so a tenth of the Lux of each member counts, and a member defeats a Raid Boss on 7% of

@@ -51,6 +51,53 @@ run('equipment_fits_the_level_and_the_time', () => {
   // the rule counts the levels of a whole line, so it has to know the last level of each rarity
   for (const r of t.masterRows('medal').filter((m) => m.type === 1 && m.burstId > 0 && !m.validPack && m.medalId < 1000000 && m.rare > 2)) assert.strictEqual(r.maxLv, [40, 60, 80, 100, 120][r.rare - 3], r.name);
 });
+const storyAt = (quest) => ({ [t.masterRows('stage').find((r) => r.stageKind === 1 && r.id === quest).stageId]: 1 }); // player.stageScores
+run('outfits_fit_the_level_and_the_time', () => {
+  const { index } = JSON.parse(fs.readFileSync(path.join(__dirname, 'game_data', 'avatar_boards.json'), 'utf8')), twins = new Set(Object.values(index).map((e) => e.twin));
+  const rewards = new Map(t.masterRows('sphereMasu').map((r) => [r.masuId, r.rewardId.filter((_, i) => [19, 20, 23].includes(r.rewardSelect[i]))]));
+  const parts = new Map(t.masterRows('avatarParts').map((r) => [r.avatarPartsId, r])), basic = [1, 2, 7, 8, 11, 12, 13, 14], { stageScores, bots: state, lux } = t.player;
+  for (const [quest, had] of [[1, 0], [310, 200000], [600, 1000000], [979, 1000000000]]) { // and the Lux of the player
+    Object.assign(t.player, { lux: had, bots: { seed: 42 }, stageScores: storyAt(quest) });
+    const date = t.storyCtx().periodStart, worn = new Set();
+    for (const { name, level, userAvatar: a } of t.botProfiles()) {
+      const { name: outfit, gender, setCloth } = parts.get(a.bodyPartsId), who = `${name}, level ${level}, on ${date}: ${outfit}`;
+      // the same boards that a player of this level and time could open or buy
+      const boards = t.masterRows('sphere').filter((b) => {
+        const sale = index[b.sphereBoardId], opens = sale ? sale.level <= level || sale.window?.[0] <= date : b.type === 1 && !b.price && b.openParam <= level && !twins.has(b.sphereBoardId);
+        return opens && rewards.get(b.masuId)?.includes(a.bodyPartsId);
+      });
+      assert.ok(boards.length || basic.includes(a.bodyPartsId), who);
+      assert.deepStrictEqual(a.accessoriesPartsIds, setCloth, who);
+      const hair = boards.flatMap((b) => rewards.get(b.masuId)).find((id) => parts.get(id).partsType === 3 && parts.get(id).gender === gender);
+      if (hair) assert.strictEqual(a.hairPartsId, hair, who);
+      assert.strictEqual(parts.get(a.hairPartsId).gender, gender, who);
+      worn.add(outfit);
+    }
+    assert.strictEqual(worn.size, 24, `different outfits on ${date}`);
+    if (quest === 1) assert.ok(basic.some((id) => worn.has(parts.get(id).name)), 'at the start of the story nobody wears the clothes that everybody starts with');
+  }
+  Object.assign(t.player, { stageScores, bots: state, lux });
+});
+run('clothes_change_with_the_story_not_with_the_shop', () => {
+  const real = Date.now, { stageScores, bots: state, lux, serverOptions } = t.player, weeks = [];
+  try { // from Quest 836 to the next step of the story the Shop has six weeks, which repeat. New outfits go on sale in them
+    Object.assign(t.player, { lux: 1000000, bots: { seed: 42 }, stageScores: storyAt(836), serverOptions: { pace: 0 } });
+    for (let week = 0; week < 6; week++) {
+      Date.now = () => Date.UTC(2026, 9, 6 + 7 * week, 9);
+      weeks.push({ shop: t.storyCtx().shopFrom, worn: t.botProfiles().map((p) => p.userAvatar.bodyPartsId) });
+    }
+  } finally { Date.now = real; Object.assign(t.player, { stageScores, bots: state, lux, serverOptions }); }
+  assert.strictEqual(new Set(weeks.map(({ shop }) => shop)).size, 6);
+  for (const { shop, worn } of weeks) assert.deepStrictEqual(worn, weeks[0].worn, `the Shop week of ${shop}`);
+});
+run('a_board_without_its_rewards_gives_nothing_to_wear', () => {
+  const all = t.botProfiles().length, { seed } = t.player.bots, row = t.masterRows('sphereMasu').find((r) => r.sphereBoardId === 2100001), { masuId } = row;
+  try {
+    row.masuId = 0; // the row of the board is missing
+    t.player.bots.seed = seed + 1; // so that they get dressed again
+    assert.strictEqual(t.botProfiles().length, all);
+  } finally { row.masuId = masuId; t.player.bots.seed = seed; }
+});
 run('element_has_required_keys', () => {
   const e = t.botElement(t.botProfiles()[0], t.serverTime());
   assert.ok(e.supportUserId > 200000 && e.userMedal && Array.isArray(e.userSkills) && e.userAvatar);

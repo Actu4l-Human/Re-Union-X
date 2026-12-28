@@ -125,6 +125,71 @@ run('a_keyblade_of_their_own_with_an_upgrade_every_three_levels', () => {
   assert.strictEqual(series.size, 2, 'not everybody has the same one');
 });
 
+// Clothes for both genders: a set for every tenth level and one on sale every month from 2016 to 2019, every other one with hair of its own, hair
+// without a set for every 50th level, and eight faces, skins and hair colours. The id of a part: gender, type (as in the game's table), number.
+// Both genders have the same sets, so they look alike
+const typeOf = (id) => Math.floor(id / 1000) % 10;
+function dressed() {
+  const rows = [], boards = [], parts = { 1: {}, 2: {} };
+  for (const gender of [1, 2]) {
+    const part = (partsType, n, setCloth = []) => {
+      const row = { avatarPartsId: gender * 10000 + partsType * 1000 + n, name: `part ${partsType}/${n}`, partsType, gender, status: 1, position: 0, validSetCloth: setCloth.length ? 1 : 0, setCloth };
+      rows.push(row);
+      (parts[gender][partsType] ||= []).push(row);
+      return row.avatarPartsId;
+    };
+    const set = (n, opens) => { const piece = part(7, n); boards.push({ ids: [part(2, n, [piece]), piece, ...(n % 2 ? [part(3, n)] : [])], ...opens }); };
+    for (let n = 0; n < 30; n++) set(n, { level: 1 + 10 * n });
+    for (let n = 0; n < 48; n++) set(100 + n, { from: `${2016 + Math.floor(n / 12)}-${String(1 + n % 12).padStart(2, '0')}-01` });
+    for (let n = 0; n < 6; n++) boards.push({ ids: [part(3, 200 + n)], level: 1 + 50 * n });
+    for (const type of [4, 5, 6]) for (let n = 0; n < 8; n++) part(type, n);
+  }
+  return { ctx: { ...context(), parts, wardrobe: bots.wardrobe(rows, boards) }, boards };
+}
+
+run('a_wardrobe_of_whole_sets', () => {
+  const row = (avatarPartsId, partsType, gender, status = 1) => ({ avatarPartsId, partsType, gender, status }), rows = [row(1, 2, 1), row(2, 3, 1), row(3, 7, 1), row(4, 2, 2), row(5, 3, 1), row(6, 3, 2), row(7, 2, 1, 0)];
+  const boards = [{ ids: [3, 1, 2], from: '2016-05-02' }, { ids: [4], level: 7 }, { ids: [5, 6], level: 9 }, { ids: [3], level: 1 }, { ids: [7], level: 1 }];
+  const opens = (level, from) => ({ level, from }); // 7 is not in the game yet, and a board without clothes or hair gives nothing to wear
+  assert.deepStrictEqual(bots.wardrobe(rows, boards), {
+    1: { sets: [{ body: rows[0], hair: 2, ...opens(undefined, '2016-05-02') }], hairs: [{ id: 5, ...opens(9, undefined) }] },
+    2: { sets: [{ body: rows[3], hair: undefined, ...opens(7, undefined) }], hairs: [{ id: 6, ...opens(9, undefined) }] } });
+});
+
+run('they_wear_what_a_player_could_have', () => {
+  const { ctx, boards } = dressed(), roster = bots.roster(42), kinds = new Set();
+  for (const date of ['2015-12-31', '2016-06-02', '2019-12-01']) for (const level of [1, 22, 76, 300]) for (const [k, a] of bots.dress(roster.map((bot) => ({ ...bot, level })), { ...ctx, date }, avatar).entries()) {
+    const who = `${roster[k].name}, level ${level}, ${date}`;
+    const giving = (id) => boards.find((b) => b.ids.includes(id)), open = (b) => b.level <= level || b.from <= date, set = giving(a.bodyPartsId);
+    assert(open(set), `${who}: a set from ${set.from || `level ${set.level}`}`);
+    assert.deepStrictEqual(a.accessoriesPartsIds, set.ids.filter((id) => typeOf(id) === 7), who);
+    const own = set.ids.find((id) => typeOf(id) === 3);
+    if (own) assert.strictEqual(a.hairPartsId, own, `${who}: the hair of the set`);
+    else assert(giving(a.hairPartsId).ids.length === 1 && open(giving(a.hairPartsId)), `${who}: hair ${a.hairPartsId} of another set or not open yet`);
+    if (level === 300) kinds.add(`${date} ${set.from ? 'sale' : 'level'}`);
+  }
+  assert.deepStrictEqual([...kinds].sort(), ['2015-12-31 level', '2016-06-02 level', '2016-06-02 sale', '2019-12-01 level', '2019-12-01 sale']);
+});
+
+run('nobody_dresses_like_another', () => {
+  const { ctx } = dressed(), outfits = (levelOf, date = '2015-12-31') => new Set(bots.dress(bots.roster(42).map((bot, k) => ({ ...bot, level: levelOf(k) })), { ...ctx, date }, avatar).map((a) => a.bodyPartsId % 10000)).size;
+  assert.strictEqual(outfits((k) => 10 * (24 - k)), 24, 'the first could have 24 sets and the last only one: that is enough if who has less to choose from goes first');
+  assert.strictEqual(outfits(() => 1), 1, 'with one set for all of them everybody wears it');
+  assert.strictEqual(outfits(() => 1, '2016-01-01'), 2, 'a second set is there from the first day of its sale on');
+});
+
+run('new_clothes_now_and_then_on_the_same_person', () => {
+  const { ctx } = dressed(), roster = bots.roster(42);
+  const looks = (week, level = 76) => bots.dress(roster.map((bot) => ({ ...bot, level })), { ...ctx, date: new Date(Date.UTC(2020, 0, 2 + 7 * week)).toISOString().slice(0, 10) }, avatar);
+  const year = Array.from({ length: 53 }, (_, week) => looks(week)), changed = year.slice(1).map((now, week) => now.map((a, k) => (a.bodyPartsId === year[week][k].bodyPartsId ? 0 : 1)));
+  const sum = (list) => list.reduce((a, b) => a + b, 0), each = roster.map((_, k) => sum(changed.map((now) => now[k]))), weekly = changed.map(sum);
+  // two new favourites in a year, and another choice whenever somebody else takes one of them
+  assert(Math.min(...each) >= 1 && Math.max(...each) <= 8, `changes of clothes in a year of the story: ${each}`);
+  assert(Math.max(...weekly) <= 5, `in one week: ${weekly}`);
+  const person = ({ gender, facePartsId, skinPartsId, hairColorPartsId }) => [gender, facePartsId, skinPartsId, hairColorPartsId];
+  for (const list of [...year, looks(-200), looks(0, 1), looks(0, 300)]) assert.deepStrictEqual(list.map(person), year[0].map(person));
+});
+
 run('a_full_deck_for_the_boards', () => {
   for (const bot of bots.roster(42)) for (const level of [5, 22, 76, 159, 400]) {
     const p = bots.build({ ...bot, level }, context(), avatar), { userMedals, userKeyblade } = p.deck, ids = userMedals.map((m) => m.userMedalId);
