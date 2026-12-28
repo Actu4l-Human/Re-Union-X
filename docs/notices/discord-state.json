@@ -103,7 +103,7 @@
   },
   {
    "title": "Story Quests 526-979",
-   "hash": "9113212f3b4602e7",
+   "hash": "c98f0ec37a5588b7",
    "thread": "1569381172914553010",
    "ids": [
     "1569381172914553010",
@@ -149,7 +149,7 @@
   },
   {
    "title": "Special Quests",
-   "hash": "bb4db52b78d03dc4",
+   "hash": "67b26d14b2acf88c",
    "thread": "1569381203411210381",
    "ids": [
     "1569381203411210381",
@@ -187,7 +187,7 @@
   },
   {
    "title": "Campaign Rewards",
-   "hash": "10dfadd2e7007494",
+   "hash": "db6c233ad1b33349",
    "thread": "1569381225452540133",
    "ids": [
     "1569381225452540133",
@@ -245,7 +245,7 @@
   },
   {
    "title": "Events of 2016-2018",
-   "hash": "29da722816064723",
+   "hash": "20271b6d04277db4",
    "date": "11/16",
    "thread": "1574499399512494124",
    "ids": [
@@ -264,7 +264,7 @@
   },
   {
    "title": "Event Challenges & High Scores",
-   "hash": "2b85f5c222454443",
+   "hash": "1c59fe8612bbd891",
    "date": "11/16",
    "thread": "1574499411428376790",
    "ids": [
@@ -274,7 +274,7 @@
   },
   {
    "title": "Event Quests: how they work",
-   "hash": "1a5775257e005b71",
+   "hash": "e946a5d91a6492b2",
    "date": "11/16",
    "thread": "1574499419833892980",
    "ids": [
@@ -388,7 +388,7 @@
   },
   {
    "title": "Maximum AP and Keyblade cost",
-   "hash": "7bdbadc02f3ac397",
+   "hash": "4254500045317fdd",
    "date": "12/23",
    "thread": "1585260414663663630",
    "ids": [
@@ -396,8 +396,18 @@
    ]
   },
   {
+   "title": "Medals with special conditions",
+   "hash": "abcff347cd821ca2",
+   "date": "12/28",
+   "thread": "1587222572351889474",
+   "ids": [
+    "1587222572351889474",
+    "1587222576713957491"
+   ]
+  },
+  {
    "title": "Differences in detail",
-   "hash": "9c2f22003aca7e16",
+   "hash": "9b9de5962c3d053e",
    "date": "10/16",
    "thread": "1570692897777520645",
    "ids": [
