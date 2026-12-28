@@ -189,7 +189,7 @@ function copyData(device, tree) {
   fs.renameSync(path.join(save, 'start-save.json'), path.join(save, 'maxpower.json'));   // the project's own test save is private
 }
 
-/** runs test suites, `jobs` at a time, and returns those that fail with the end of what they say */
+/** runs test suites, `jobs` at a time, and returns those that fail, in the order of `names`, with the end of what they say */
 async function failing(tree, names, jobs) {
   const queue = [...names], failed = [], tmp = path.join(tree, '..', 'tmp');
   const env = { ...ENV, KHUX_TMP: tmp, TEMP: tmp, TMP: tmp, TMPDIR: tmp };   // many leave files there, and some would make a folder on drive D
@@ -200,7 +200,7 @@ async function failing(tree, names, jobs) {
     child.on('close', (code) => { if (code !== 0) failed.push({ name, output }); done(); });
   });
   await Promise.all(Array.from({ length: jobs }, async () => { while (queue.length) await one(queue.shift()); }));
-  return failed;
+  return failed.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));   // they finish in any order
 }
 
 // Some suites need the project's private files, so they fail on any other PC. A suite counts when the official version passes it here, or does not

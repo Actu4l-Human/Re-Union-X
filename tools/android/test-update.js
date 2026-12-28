@@ -185,9 +185,9 @@ const tests = {
     await stops(t, /server\/test-ours\.js/);
   },
   async 'judges a suite alone, so that load cannot hide what we broke'() {
-    const t = setup(), pair = (me, other) => `const fs = require('fs'), f = (n) => require('path').join(process.env.KHUX_TMP, n); if (fs.existsSync('server/ours.js')) process.exit(1);
+    const t = setup(), pair = (me, other, ms) => `const fs = require('fs'), f = (n) => require('path').join(process.env.KHUX_TMP, n); if (fs.existsSync('server/ours.js')) { for (const end = Date.now() + ${ms}; Date.now() < end;); process.exit(1); }
 fs.writeFileSync(f('${me}'), ''); setTimeout(() => { const crowded = fs.existsSync(f('${other}')); setTimeout(() => { fs.rmSync(f('${me}')); process.exit(crowded ? 1 : 0); }, 400); }, 400);\n`;
-    t.publish({ 'server/test-a.js': pair('a', 'b'), 'server/test-b.js': pair('b', 'a') });
+    t.publish({ 'server/test-a.js': pair('a', 'b', 500), 'server/test-b.js': pair('b', 'a', 0) });   // test-a fails last and is still named first
     await stops(t, /server\/test-a\.js[^]*server\/test-b\.js/);
   },
   async 'does not install on an app version our server does not know'() {
