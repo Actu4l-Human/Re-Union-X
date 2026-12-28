@@ -194,8 +194,8 @@ check(fmb('halloween-rt-2017') && socialJewels('halloween-rt-2017') === 3000 && 
 const mini = social.filter((c) => /^chirithymini-/.test(c.id));
 check(mini.length === 62 && mini.every((c) => JSON.stringify(c.reward) === '[{"type":2,"id":0,"num":200}]'), `social: 62 #ChirithyMini quizzes of 200 Jewels (${mini.length})`);
 check(mini.every((c, i) => i === 0 || c.start > mini[i - 1].start), 'social: #ChirithyMini starts increasing');
-check(social.length === 64 && !real.campaigns.some((c) => /retweet-2017-08/.test(c.id)), 'social: 64 rows, August 2017 retweets not paid twice');
-check(new Set(cg.due(social, st([]), {}).map((d) => d.campaign.id)).size === 64, 'social: all open -> 64 presents, one per campaign');
+check(social.length === 65 && byId.has('santasora-2019') && !real.campaigns.some((c) => /retweet-2017-08/.test(c.id)), 'social: 65 rows (I-530: Illustrated Santa Sora), August 2017 retweets not paid twice');
+check(new Set(cg.due(social, st([]), {}).map((d) => d.campaign.id)).size === 65, 'social: all open -> 65 presents, one per campaign');
 
 // --- server: Home/Present Box check, once, collection with dots ---------------------------------------------------
 const { _test: t } = quiet(() => require('./server'));

@@ -92,6 +92,14 @@ Part 10 research were an error of that check: it read the census end dates, whic
 Raid bosses keep the weekend rule of this server. EV-0150 also made the VIP (Special) quests free: the event-quest scope
 does not reach the Special tab, so those keep their cost (declared in the Bonus Times notice).
 
+## Gifts for Lux earned (I-530, 28-12-2026)
+
+Condition kind `luxEarned` (campaign-gifts.js): the two Medals of the solo Lux rankings of 2020-09-14 and 2021-01-11 are paid in
+steps on the Lux earned since the first check of the campaign (`given[id].base`), not on the total Lux of the player. The rankings
+and their Medals are original, the Lux values of the steps are ours (this server has no ranking between players); the Boosted
+copies for the first 100 places are not given. The notice «Medals with special conditions» (special-medals-notice.js) lists every
+Medal that asks for something: other Medals, a Special Attack Bonus, draws, quests or Lux.
+
 ## Part 9b
 
 Special login bonuses and the monthly Limited missions by Story month: [home_profilo «Login bonus»](home_profilo.md#login-bonus-i-176-20-10), plan [2026-11-22-events-part9b-special-logins.md](../superpowers/plans/2026-11-22-events-part9b-special-logins.md), I-292.

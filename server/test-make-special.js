@@ -757,7 +757,7 @@ if (fs.existsSync(path.join(MASTER, 'stage.json')) && fs.existsSync(SRC)) {
   // disk (each built one: one evStage row); the VIP week versions are the other weekOf entries
   const adBuilt = all.index.entries.filter((e) => e.family === 'SQ08' && e.stageIds.length);
   const weeklyV = all.index.entries.filter((e) => e.weekOf && e.family !== 'SQ08');
-  check(all.evStageRows.length === 1 + live.length - 9 + adBuilt.length + 121 + 198, `real build: ${all.evStageRows.length} evStage rows (1 + ${live.length - 9} + ${adBuilt.length} Adamantite + 121 campaigns + 198 week versions)`);
+  check(all.evStageRows.length === 1 + live.length - 9 + adBuilt.length + 121 + 206, `real build: ${all.evStageRows.length} evStage rows (1 + ${live.length - 9} + ${adBuilt.length} Adamantite + 121 campaigns + 206 week versions)`);
   // the 120 WW week-limited VIP campaigns (Task 12)
   const sp = require('./special');
   const camps = all.index.entries.filter((e) => e.campaign && !e.weekOf);
@@ -803,7 +803,7 @@ if (fs.existsSync(path.join(MASTER, 'stage.json')) && fs.existsSync(SRC)) {
   // round 17: the recurring VIP sets follow the weekly rotation (catalogue vip_recurring_weekly, appendix B)
   const perSet = {};
   for (const e of weeklyV) perSet[e.weekOf] = (perSet[e.weekOf] || 0) + 1;
-  check(JSON.stringify(perSet) === JSON.stringify({ 'vip-medal': 46, 'vip-gems': 18, 'vip-draw-ticket': 8, 'vip-dual-meow-wow': 5, 'vip-spirit-part': 14, 'vip-jewels-avatar': 81, 'vip-subslot': 2, 'vip-skill': 24 }),
+  check(JSON.stringify(perSet) === JSON.stringify({ 'vip-medal': 54, 'vip-gems': 18, 'vip-draw-ticket': 8, 'vip-dual-meow-wow': 5, 'vip-spirit-part': 14, 'vip-jewels-avatar': 81, 'vip-subslot': 2, 'vip-skill': 24 }),
     `real build: week versions per set ${JSON.stringify(perSet)}`);
   check(weeklyV.every((e) => real.weekly.versions[e.key]?.evStageId === e.evStageId && e.evStageId >= 7700 && e.evStageId <= 7999), 'real build: week version ids frozen in special_periods.json (7700-7999)');
   // 03-11 fix: the VIP Spirit Part quests pay the Spirit part (type 33), never the avatar accessory (20); each week its
@@ -823,7 +823,7 @@ if (fs.existsSync(path.join(MASTER, 'stage.json')) && fs.existsSync(SRC)) {
   check(camp('C48231')[2] === 'S:Festive Fur|S:Turkey Leg|S:Festive Sled', `real build: C48231 Festive Spirit Parts (${camp('C48231')[2]})`);
   check(camp('C34678').slice(1).join(' / ') === 'S:Gold Reinstar Ears|S:Gold Reinstar Head|S:Gold Reinstar Body / S:Gold Reinstar Legs|S:Gold Reinstar Tail|3:90016', `real build: C34678 Gold Reinstar (${camp('C34678')})`);
   check(camp('C41613')[0] === '2:0|S:Balloon Moogle & Chirithy|3:90016' && camp('C38260')[0] === '2:0|S:Rose Flower Petals|3:90016', 'real build: campaign Spirit parts (Balloon Moogle & Chirithy, Rose Flower Petals)');
-  check(Object.keys(real.weekly.versions).filter((k) => !k.startsWith('_')).length === 226, 'real build: 226 frozen week-version ids (3 dropped, reserved; 25 of the 2021 master weeks, I-348 parts 4-5)');
+  check(Object.keys(real.weekly.versions).filter((k) => !k.startsWith('_')).length === 234, 'real build: 234 frozen week-version ids (3 dropped, reserved; 25 of the 2021 master weeks, I-348 parts 4-5)');
   // fix round 1 (ruling): the two clipped Medal Quest rows of 2019-03-04 are the campaigns' (C49538 / C49546, C50518): dropped, ids reserved
   const dropped = Object.entries(real.weekly.versions).filter(([k, v]) => !k.startsWith('_') && v.dropped).map(([k, v]) => `${k}:${v.evStageId}`);
   check(dropped.join() === 'vip-medal@2019-03-04:7700,vip-medal@2019-03-04#2:7701,vip-skill@2021-01-04#2:7893' && !all.evStageRows.some((r) => [7700, 7701, 7893].includes(r.eventStageId)), `real build: dropped versions ${dropped}`);
@@ -856,7 +856,7 @@ if (fs.existsSync(path.join(MASTER, 'stage.json')) && fs.existsSync(SRC)) {
     for (const en of listedAt0(w)) if (en.weekOf) (by[en.weekOf] ||= []).push(en.key);
     for (const [set, keys] of Object.entries(by)) if (keys.length > 1) { twoWeeks.push(`${w} ${set}`); keys.forEach((k) => twoKeys.add(k)); }
   }
-  check(twoWeeks.join() === ['2019-06-03 vip-medal', '2019-06-10 vip-medal', '2019-07-22 vip-gems', '2019-07-29 vip-gems', '2019-09-23 vip-medal', '2019-09-30 vip-medal', '2019-10-28 vip-medal'].join(),
+  check(twoWeeks.join() === ['2019-04-08 vip-medal', '2019-04-15 vip-medal', '2019-04-22 vip-medal', '2019-06-03 vip-medal', '2019-06-10 vip-medal', '2019-07-22 vip-gems', '2019-07-29 vip-gems', '2019-09-16 vip-medal', '2019-09-23 vip-medal', '2019-09-30 vip-medal', '2019-10-28 vip-medal'].join(),
     `real build: weeks with two versions of a set ${twoWeeks}`);
   check([...twoKeys].every((k) => /two/.test(real.weekly.versions[k]._note || '')) && Object.entries(real.weekly.versions).filter(([, v]) => /two versions/.test(v._note || '')).length === twoKeys.size,
     `real build: _note on exactly the versions sharing a week (${[...twoKeys].filter((k) => !real.weekly.versions[k]._note)})`);

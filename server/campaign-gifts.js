@@ -19,6 +19,8 @@
 // - quest:    one unit once any listed quest (stage name) is cleared (17717: any LV 140 Proud Quest -> Timeless River Mickey)
 // - lux:      one unit per LUX level (51531: one Draw Ticket per level); with once: true the level is read only the
 //             first time the campaign is checked open (the original read it on a fixed date), never topped up later
+// - luxEarned: tier k is reached when the Lux earned since the campaign opened is at least tiers[k].at (I-530, the solo Lux rankings
+//             of two weeks: each tier adds what its rank bracket gave more; the Lux of the first check is kept in given[id].base)
 // - storage:  one unit once the Medal storage reaches `slots` (69125: 3,000 slots)
 // - date:     one unit once the campaign is open: all-player prizes of the social goals reached on X (Part 10d,
 //             source "x" instead of a notice id; start = payout date)
@@ -135,7 +137,7 @@ function passes(m, cond) {
 const passing = (state, ids, cond) => state.medals.filter((m) => ids.has(m.medalId) && passes(m, cond));
 
 // -> {keys: [...]} for keyed kinds, {units: n} for counted ones
-function earned(c, state) {
+function earned(c, state, g = {}) {
   const cond = c.condition;
   switch (cond.kind) {
     case 'each': return { keys: cond.medals.filter((n, i) => passing(state, cond.idsByMedal[i], cond).length > 0) };
@@ -156,6 +158,11 @@ function earned(c, state) {
     case 'story': return { units: (state.storyQuest || 0) >= cond.quest ? 1 : 0 };
     case 'quest': return { units: [...cond.stageIds].some((id) => state.cleared?.has(id)) ? 1 : 0 };
     case 'lux': return { units: Math.max(0, Number(state.luxLevel) || 0) };
+    case 'luxEarned': {
+      const lux = Number(state.lux) || 0;
+      if (g.base === undefined) g.base = lux;
+      return { units: cond.tiers.filter((t) => lux - g.base >= t.at).length };
+    }
     case 'storage': return { units: (state.medalSlots || 0) >= cond.slots ? 1 : 0 };
     case 'date': return { units: 1 };
     default: return { units: 0 };
@@ -168,7 +175,7 @@ function due(compiled, state, given) {
   const out = [];
   for (const c of compiled) {
     const g = (given[c.id] ||= {});
-    const e = earned(c, state);
+    const e = earned(c, state, g);
     let rows = [];
     if (e.keys) {
       const had = new Set(g.keys || []);
@@ -182,7 +189,7 @@ function due(compiled, state, given) {
       const had = g.units || 0;
       if (c.condition.once && had) continue; // snapshot campaigns (lux): read once, never topped up
       if (e.units <= had) continue;
-      if (c.condition.kind === 'tiers') rows = c.condition.tiers.slice(had, e.units).flatMap((t) => t.reward);
+      if (c.condition.tiers) rows = c.condition.tiers.slice(had, e.units).flatMap((t) => t.reward);
       else for (let k = had; k < e.units; k++) rows.push(...c.reward);
       g.units = e.units;
     }

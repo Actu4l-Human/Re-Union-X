@@ -886,6 +886,8 @@ function eventNotices() {
 }
 
 const RAW_NOTICES = [
+  // Medals only given on a condition, a quest or a date (I-530): built from the campaigns and the Story calendar
+  require('./special-medals-notice').build(),
   // conditional Present campaigns (I-234): server/campaign-gifts.js, campaign_gifts.json, docs/notes/campaigns.md
   { date: '11/05', tag: 'IMPORTANT', title: 'Campaign Rewards',
     body: ['Some campaigns of the original game sent rewards to the **Present Box** when you met a condition: owning certain Medals, unlocking their Special Attack Bonus or their traits, drawing a Deal a number of times, clearing a Story Quest or a Proud Quest, your LUX level or your Medal storage, or a goal reached by the players on Twitter. They are back, so their Medals, titles, Gems, Jewels and Draw Tickets can be obtained again.',
@@ -905,6 +907,7 @@ const RAW_NOTICES = [
       '**KH 0.2 Terra & Ventus** (2 dots): one for each of KH 0.2 Aqua, KH 0.2 King Mickey A and Key Art #8 with the Special Attack Bonus unlocked (May-June 2017).',
       '**3 Sora & Roxas** (2 dots) for clearing Story Quest 50 and a **Magic Broom** for Story Quest 600 (July 2017).',
       '**Fantasia Mickey B**: for owning Axel Art [EX] (July 2017).',
+      '**KH CoM Sora & Riku** (3 dots): one each for Illustrated Sora B and Illustrated Riku B with the Special Attack Bonus unlocked (February 2017).',
       '**KH 0.2 King Mickey B** (2 dots): one for every KH 0.2 Terra, KH 0.2 Sora or Lingering Will with the Special Attack Bonus unlocked (September 2017).',
       '**3,000 Jewels and Fantasia Mickey B**: the retweet goals of the Halloween Screenshot Contest (November 2017).',
       '**1,000 Jewels** for each **Sora & Moogle** (New Year\'s Draw, December 2017), **Illustrated Moogle** (2nd Anniversary Draw, April 2018), **Toon Moogle** (login bonus of April 16, 23 and 30, 2018, for the Make a Mark in KHIII campaign) and **KH II Sora & Moogle** (Thank You Draw, September 2018) you own, copies included. The three Draws are **Free Deals**: on every 10th draw of one of them its Moogle Medal is sent to your **Present Box** (in the original it came in the draw) {not original}. The four Medals are back with their original pictures; their data is {rebuilt} from their descriptions (6★ Evolve Medals with no effect).',
@@ -914,10 +917,13 @@ const RAW_NOTICES = [
       '**Supernova - Terra, Ven, Aqua**: for 3 Medals with 5 traits unlocked among Supernova - HD Terra, HD Ventus and HD Aqua, plus a **Trait Medal #72** for every draw of their Falling Price Deals (January 2019).',
       '**Draw Tickets**, one for each LUX level you have when the campaign starts for you (3rd anniversary, March 2019). The level is read once: levels gained later add nothing.',
       '**30 Draw Tickets**: for a Medal storage of 3,000 slots (September 2020). In the original only players who already had 3,000 slots on the collection date got them; here they arrive whenever you reach 3,000 slots {not original}.',
+      '**Illustrated Santa Sora** (7★): a present to all players (December 25, 2019).',
+      '**SN++ - Donald & Goofy** with Trait Medals #238 (September 2020) and **SN++ - MoM Komory Bat** with Trait Medals #299 (January 2021): rewards of the solo **Lux Ranking**. Here they are given for the Lux you earn after the campaign starts for you: **500 billion**, **1.5 trillion** and **5 trillion** {not original}.',
       '**SN++ - Strelitzia** and 100 Trait Medals #256: one set for every 3 of the September 2020 SN++ - Illus. KH III Medals you own (copies count).',
       '**Flantastic Seven**: the Flan Medals, their Trait Medals, Kyroo Medals, Gems, the title and SN++ - Flantastic Seven (Boosted at 110) as you collect 10 to 110 **Sora & Moogle B** Medals (September 2020).',
       '**SN++ - MoM Kairi** and 100 Trait Medals #284: one set for every 4 SN++ - Stained Glass #10-#13 you own (November 2020).',
       'Draw Tickets are spent on the **Ticket Draw** Deals, when the Shop shows one.',
+      'Every Medal that needs a condition, with its Story Quest, is in the **Medals with special conditions** notice.',
       '## How they work',
       'A campaign starts when your **Story** reaches the week it began in the original game, like the Shop, and then **never ends**: the original deadlines would make these Medals impossible to get later {not original}. Medals you already own count. The rewards arrive in the Present Box when you open the Home screen or the Present Box, each reward **only once** (not again for duplicates of the same Medal, except where a campaign counted every copy). Presents never expire on this server.',
       'The original game sent these rewards some days after the campaign ended; here they arrive as soon as the condition is met.'] },

@@ -61,7 +61,7 @@ const tests = {
     assert.throws(() => kinds.kindOf(eq('Defeat Titan!'), { 'EV-9999': 'nope' }), /unknown kind/);
     const o = CONFIG.kindOverrides;
     assert.ok(o && typeof CONFIG.kindOverridesNote === 'string', 'kindOverrides with its note in event_config.json');
-    assert.deepStrictEqual(o, { 'EV-0095': 'daily', 'EV-0931': 'cup', 'EV-1542': 'cup', 'EV-1543': 'rule' });
+    assert.deepStrictEqual(o, { 'EV-0095': 'daily', 'EV-0931': 'cup', 'EV-1542': 'cup', 'EV-1543': 'rule', 'EV-1247': 'medal' });
     for (const v of Object.values(o)) assert.ok(kinds.KIND_OPTS.some((x) => x[0] === v), v);
   },
   // unkinded: the EQ entries of a list without a kind field (make-events.js patch stops on them)

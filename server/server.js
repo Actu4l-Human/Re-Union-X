@@ -4363,7 +4363,7 @@ function checkCampaignGifts() {
       traits: (player.medalTraits?.[m.userMedalId] || []).filter((t) => !special.has(t.shuffleSkillId)).length })),
     drawCount: (id) => player.gacha?.count?.[id] || 0,
     storyQuest: stageNumber(lastStoryStageId()),
-    luxLevel: luxRankFor(player.lux), medalSlots: maxMedal(), // LUX level / Medal storage campaigns (51531, 69125)
+    lux: player.lux, luxLevel: luxRankFor(player.lux), medalSlots: maxMedal(), // LUX level / Medal storage campaigns (51531, 69125)
     cleared: new Set(Object.keys(player.stageScores || {}).map(Number)), // quest campaigns (17717)
   };
   let n = 0;

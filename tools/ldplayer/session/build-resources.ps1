@@ -111,6 +111,11 @@ if ($LASTEXITCODE -or -not $key) { throw 'chiave delle risorse non disponibile: 
 $jpData = python -I recon\tools\private_tools.py path jp_data
 $refWork = python -I recon\tools\private_tools.py path ref_work
 if ($LASTEXITCODE -or -not $jpData -or -not $refWork) { throw 'cartelle locali non configurate: vedi recon/tools/private_tools.py' }
+# I-530: this build does not generate the maps of the Special quests (gen_story_maps.py on special_cfg.json does, by hand); a
+# served quest without its map closes the game when it is opened. Same cause as I-418: stop here, before the long steps
+$noMap = @((Get-Content 'server\game_data\special_maps.json' -Raw -Encoding UTF8 | ConvertFrom-Json) | ForEach-Object { $_.stageId } |
+  Where-Object { -not ((Test-Path "$sg\files\stage\mappoi_stg$_.bin") -and (Test-Path "$sg\files\stage\mappoi_stg${_}_00.bin")) })
+if ($noMap) { throw "Special quests without a generated map ($($noMap.Count)): $($noMap[0..7] -join ', '): run gen_story_maps.py for them first" }
 python -I recon\tools\make_layouts.py "$D\layouts\orig" "$sg\files"
 # texture assenti da ogni risorsa, ricostruite (Pillow: senza -I)
 python recon\tools\make_textures.py "$D\catalog\files" "$sg\files"

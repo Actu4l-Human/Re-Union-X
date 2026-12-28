@@ -1181,10 +1181,13 @@ function buildRaid({ census, values, rewards, orig2016, boards, eventRewards, ma
       if (made.coinsRebuilt && !reconstructed.includes('eventCoins')) reconstructed.push('eventCoins');
       // level drops of the notice (review I-3): one raidReward row per level, every slot paid (routes-raid.js), ids past the coin
       // tables of the body (enemyId x 100 + 40 + i)
-      if (w.event) {
+      const weeklyLd = (config.weeklyLevelDrops || {})[row.id];
+      if (w.event || weeklyLd) {
         // a JP row: the level drops of the JP notice mapped to worldwide items (jpCensus levelDrops), when it lists some for this boss
         const jpLd = w.jp ? jpLevelDrops(row, w.boss, itemIdx) : null;
-        const ld = jpLd || levelDropsOf(evRow, medalIndex);
+        // a weekly raid whose notice names a Medal for one level (raid_config.json weeklyLevelDrops, I-530)
+        const ld = jpLd || levelDropsOf(weeklyLd ? { level_rewards: weeklyLd } : evRow, medalIndex);
+        if (weeklyLd && ld.partial) throw new Error(`raid: weeklyLevelDrops ${row.id}: a reward is not in the master`);
         const drops = ld.drops.flatMap((d) => d.levels.map((level) => ({ level, items: d.items }))).sort((a, b) => a.level - b.level);
         if (drops.length > 59) throw new Error(`raid: ${entry.key}: ${drops.length} level drops`);
         entry.levelDrops = drops.map((d, i) => {
