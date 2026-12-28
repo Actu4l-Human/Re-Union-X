@@ -864,6 +864,11 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   2026) that began at 27 letters («Kind-Hearted Committee Head»), and the 24 widest pairs with up to 25 letters were all shown in full.
   Two companions can have the same title: in 33 of 150 rosters on a new save, in 4 at Quest 310 and in none at the end of the story. Before, all
   of them carried the player's title, and so do the PVP opponents still. The supporter list, raids and Union Cross rooms show no titles.
+- **The companions' messages** (`bots.js` `MESSAGES`) belong to their names, so they are the same in every save. The game shows them in the
+  profile (`userData.user.comment`) and in the bubble at home (`comment` of the party list). A party that a companion leads says what its leader
+  says, in the search and on the Party screen, where the client draws it as a bubble beside the leader's face. The message that the save keeps
+  for a party counts only while the player leads it: whoever joined one before 27 December 2026 still has «Generated companion» there, which
+  all companions said until then. The save knows them by their seed alone, so another order of the names would rename everybody.
 - **What the companions do for the player's party** (`bots.js` `deeds`, `joinsBoost`, `startsBoost`): it comes from their seed and the day, so
   the save keeps only the results, and it grows with their habit. The Weekly Missions were party totals. The goals here are about a tenth
   of the original ones (`make-weekly-series.js`), so a tenth of the Lux of each member counts, and a member defeats a Raid Boss on 7% of

@@ -104,7 +104,7 @@ function partyNow({ player, botMembers, outTime, serverTime, chatUrl }) {
     userParty: { userId: 1, partyId, isJoin: 1, isLeader: host ? 0 : 1, isAdmin: 0, flagFirstReward, joinDate: since },
     party: {
       partyId, unionId: host ? host.unionId : player.unionId || 0, rank: host ? 3 : 1, name: pt.name, playStyle: pt.playStyle,
-      agreeType: pt.agreeType, message: pt.message, memberCount: 1 + members.length, leaderUserId: host ? host.supportUserId : 1,
+      agreeType: pt.agreeType, message: host ? host.comment : pt.message, memberCount: 1 + members.length, leaderUserId: host ? host.supportUserId : 1,
       adminUserIds: (pt.admins || []).map((index) => BOT_BASE + index), leaderAppointDate: since, newcomerDate: since, chatId: 1, chatEndpointUrl: chatUrl || '',
     },
   };
@@ -298,7 +298,7 @@ function respondPartyRanking(deps, res, kind, p, body) {
   if (kind === 'partymembers') {
     const partyUserList = pt ? [{
       ...deps.selfElement(now, partyId),
-      userKeyblade: deps.keyblade(), userRanking: { lux: deps.weeklyLux(), rank: 1 }, lastStageId: deps.lastStoryQuest(),
+      userKeyblade: deps.keyblade(), userRanking: { lux: deps.weeklyLux(), rank: deps.luxRank?.() || 1 }, lastStageId: deps.lastStoryQuest(),
       comment: player.comment || '', linkPlatformId: '', userColosseumRanking: deps.colosseumRank?.() || 0, userPvpRanking: deps.pvpRank?.() || 0, raidHelpNumber: player.raid?.helped?.[1] || 0,
     }, ...members] : [];
     return send(res, 200, withParty({ partyUserList }));

@@ -46,7 +46,8 @@ History: [../journal/fino-al-2026-10-11.md](../journal/fino-al-2026-10-11.md). T
   appeared empty. The server now sends `DEFAULT_COMMENT` («Nice to meet you!», or
   `KHUX_DEFAULT_COMMENT`) when the saved message is empty. In the originals there was the
   players' message there (`reference\home_bubble\`). It has nothing to do with Chirithy's red speech bubble
-  above. To be tested on the bench.
+  above. It draws two lines and leaves out the rest without a mark: 19 letters fit in a line, narrow ones a few more
+  (emulator, 27 December 2026). What the companions say in it: [server](server.md) «The companions' messages».
 - `GET /mypage` (action 59) now has its own route (`respondMyPage`):
   same fields as the schema (`backgroundId` 150911). `adminMypageTexts[]` {type, priority, text}
   stays empty: perhaps it is the scrolling strip under the top bar (original «Tap the face icon

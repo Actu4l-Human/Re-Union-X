@@ -77,7 +77,7 @@ Their **equipment grows with their level**: a beginner lends you a 4★ Medal, a
 
 Their **outfits fit your Story**: they wear what a player of their level could have by that time, no two of them the same, and change clothes now and then as the Story goes on.
 
-They have **titles of their own**: the words come with their outfit, from the Story or from their level.
+They have **titles and messages of their own**: the words of a title come with their outfit, from the Story or from their level. The message is in their profile and in the bubble on the Home screen.
 
 The **Party** tab of the Rankings compares the Lux each party has gained since **Monday**. The companions form **three parties**, and yours is one of them once you have a party.
 

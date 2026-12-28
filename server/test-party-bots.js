@@ -18,7 +18,7 @@ function world(withBots = true) {
   };
   if (withBots) Object.assign(deps, {
     recruit: { player, now: Date.UTC(2026, 10, 30, 9), day: 9000, wants: () => false, tell() {}, greet() {} },
-    botMembers: (indexes, _, partyId) => indexes.map((i) => ({ supportUserId: 200000 + i, partyId, userRanking: { lux: 10 * i } })),
+    botMembers: (indexes, _, partyId) => indexes.map((i) => ({ supportUserId: 200000 + i, partyId, userRanking: { lux: 10 * i }, comment: 'Welcome' })),
     rivalParties: () => [2, 3].map((i) => ({ party: { partyId: 300000 + i }, lux: 400 * i })),
     botParties: () => [2, 3].map((i) => ({ leaderIndex: i, members: [i, i + 3],
       party: { partyId: 300000 + i, name: `Group ${i}`, message: 'Welcome', leaderUserId: 200000 + i },

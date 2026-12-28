@@ -7,10 +7,19 @@ const BOT_MEDAL_BASE = 8200000; // reserve 100 ids per bot for its medal and tra
 const BOT_KB_BASE = 7200000;
 const BOT_PARTY_BASE = 300000;
 const ROSTER_SIZE = 24;
-const COMMENT = 'Generated companion';
-// Invented names distinct from the PvP opponents.
-const NAMES = ['Ansel', 'Brisa', 'Cadoc', 'Delphi', 'Eamon', 'Faye', 'Garrick', 'Hollis', 'Isolde', 'Jarek', 'Kestrel', 'Linnea',
-  'Marek', 'Nyra', 'Osric', 'Petra', 'Rurik', 'Sable', 'Thane', 'Ulla', 'Varek', 'Wynn', 'Yara', 'Zephyr'];
+// Invented names distinct from the PvP opponents, and what each of them says in their profile and in the bubble at home. The bubble draws two
+// lines and leaves out the rest: 19 letters fit in a line, narrow ones a few more. Whoever has the name can be a man or a woman, a beginner
+// or a veteran
+const MESSAGES = {
+  Ansel: 'What a view! Worth the climb.', Brisa: 'Light as a breeze!', Cadoc: 'Always up for a good fight!', Delphi: 'I knew you would come by.',
+  Eamon: 'I will watch your back.', Faye: 'A little magic helps!', Garrick: 'The world is my stage!', Hollis: 'I know every tree in these woods.',
+  Isolde: 'Legends start small.', Jarek: 'Strong today, stronger tomorrow!', Kestrel: 'I see everything from up here.',
+  Linnea: 'There is always time for flowers.', Marek: 'Ready when you are!', Nyra: 'The night is still young.', Osric: 'After you, my friend!',
+  Petra: 'Solid as a rock.', Rurik: 'New shores are calling!', Sable: 'Black goes with everything.', Thane: 'My word is my bond.',
+  Ulla: 'Where there is a will...', Varek: 'Less talk, more Lux!', Wynn: 'Win or lose, have fun!', Yara: 'Go with the flow.',
+  Zephyr: 'I follow the west wind.',
+};
+const NAMES = Object.keys(MESSAGES);
 const UNIONS = ['Ursus', 'Anguis', 'Unicornis', 'Vulpes', 'Leopardus']; // unionId 1-5
 const SURFACES = ['support', 'ranking', 'profile', 'party', 'chat', 'raid', 'relief', 'cross'];
 
@@ -34,7 +43,7 @@ function roster(seed) {
   }
   return names.map((name, j) => {
     const index = j + 1, all = UNIONS.length, turn = j % (2 * all);
-    return { index, userId: BOT_BASE + index, name, seed: ((base >>> 0) * 131 + index * 7919) >>> 0,
+    return { index, userId: BOT_BASE + index, name, message: MESSAGES[name], seed: ((base >>> 0) * 131 + index * 7919) >>> 0,
       unionId: 1 + ((base >>> 0) + (turn < all ? turn : 2 * all - 1 - turn)) % all, // through the Unions and back: each gets strong and weak ones
       luxFactor: Math.round(600 * Math.pow(0.025, j / (ROSTER_SIZE - 1))) / 100 }; // what they start with, times the player's Lux
   });
@@ -165,8 +174,8 @@ function build(bot, ctx, userAvatar) {
     defense += stats.defense;
   }
   const keyblade = (medals) => ctx.keybladeElement(row, BOT_KB_BASE + bot.index, 0, medals.map((m) => m.userMedalId), attack, defense);
-  return { index: bot.index, userId: bot.userId, name: bot.name, seed: bot.seed, lux: bot.lux, weekLux: bot.weekLux, level: bot.level, quest: bot.quest,
-    unionId: bot.unionId, title: title(bot, userAvatar, ctx.words), keybladeId: row.keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade: keyblade([]),
+  return { index: bot.index, userId: bot.userId, name: bot.name, message: bot.message, seed: bot.seed, lux: bot.lux, weekLux: bot.weekLux, level: bot.level,
+    quest: bot.quest, unionId: bot.unionId, title: title(bot, userAvatar, ctx.words), keybladeId: row.keybladeId, userAvatar, userMedal, userSkills: [], userKeyblade: keyblade([]),
     deck: { userMedals, userKeyblade: keyblade(userMedals) } }; // the profile, and «View Equipment» of the High Score and the Coliseum board
 }
 
@@ -281,5 +290,5 @@ const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux,
 /** the level that usually goes with a story quest */
 const levelOf = (quest) => quest / QUESTS;
 
-module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, COMMENT, NAMES, UNIONS, SURFACES, PARTIES,
+module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, NAMES, UNIONS, SURFACES, PARTIES,
   on, isBot, roster, medalLines, wardrobe, dress, build, element, strength, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };

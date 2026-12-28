@@ -2673,7 +2673,7 @@ function botProfiles() {
 }
 const botById = (userId) => (bots.isBot(userId) ? botProfiles().find((p) => p.userId === Number(userId)) : undefined);
 const botElement = (p, now, partyId = 0) => bots.element(p, selfPlayerElement(now, sharedMedalData(now)), partyId);
-const botUser = (p, now) => ({ ...userObject(now), userId: p.userId, nativeUserId: p.userId, userName: p.name, gender: p.userAvatar.gender, comment: bots.COMMENT });
+const botUser = (p, now) => ({ ...userObject(now), userId: p.userId, nativeUserId: p.userId, userName: p.name, gender: p.userAvatar.gender, comment: p.message });
 const botDetail = (p, partyId = 0) => ({ ...userDetailData(), ...p.title, level: p.level, luxRank: p.level, unionId: p.unionId, partyId, playTimezones: [], playFrequently: bots.playStyle(p), isPet: 0 });
 /** the points in the profile of a companion. They have no Munny and no Avatar Coins, and no Nova level, because their Medals have no Guilt */
 function botPoint(p, now) {
@@ -4438,7 +4438,7 @@ function botParties(now, leads = bots.PARTIES.slice(1)) {
     const partyId = bots.BOT_PARTY_BASE + lead;
     return { leaderIndex: lead, members, lux: bots.partyLux(player.bots, lead, ownCrew()), partyLeader: botElement(leader, now, partyId),
       party: { partyId, unionId: leader.unionId, rank: 3, name: `${leader.name}'s Party`, playStyle: 0, agreeType: 0,
-        message: bots.COMMENT, memberCount: members.length, leaderUserId: leader.userId, adminUserIds: [], leaderAppointDate: now, newcomerDate: now,
+        message: leader.message, memberCount: members.length, leaderUserId: leader.userId, adminUserIds: [], leaderAppointDate: now, newcomerDate: now,
         chatId: 1, chatEndpointUrl: chatRoutes.CHAT_URL({ publicUrl: PUBLIC_URL }) } };
   }).filter(Boolean);
 }
@@ -4527,10 +4527,10 @@ function partyDeps() {
     rivalParties: (now) => (botCount('ranking') ? botParties(now, bots.PARTIES.filter((lead) => lead !== ownParty())) : []),
     botParties,
     recruit: botCount('party') ? recruitWorld() : null,
-    colosseumRank: () => coliseumRank(1), pvpRank: () => pvpPlace().rank,
+    luxRank: () => luxPlace(player), colosseumRank: () => coliseumRank(1), pvpRank: () => pvpPlace().rank,
     botMembers: (indexes, now, partyId) => botCount('party') ? botProfiles().filter((p) => indexes.includes(p.index)).map((p) => ({
       ...botElement(p, now, partyId), userKeyblade: p.userKeyblade, userRanking: { lux: p.weekLux, rank: luxPlace(p) }, // the home shows «Weekly Lux»
-      lastStageId: p.quest, comment: bots.COMMENT, linkPlatformId: '', userColosseumRanking: coliseumRank(p.userId), userPvpRanking: 0,
+      lastStageId: p.quest, comment: p.message, linkPlatformId: '', userColosseumRanking: coliseumRank(p.userId), userPvpRanking: 0,
       raidHelpNumber: player.raid?.helped?.[p.userId] || 0,
     })) : [],
     greet: welcomePlayer,

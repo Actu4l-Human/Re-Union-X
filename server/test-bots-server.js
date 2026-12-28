@@ -265,6 +265,21 @@ run('party_integration', () => {
   assert.strictEqual(request('/party/create', { name: 'Mine' }).party.memberCount, 4);
   assert.strictEqual(t.player.chat.messages.at(-1).userId, 200001);
 });
+run('everybody_says_something_of_their_own', () => {
+  const { party, bots: { seed } } = t.player, own = new Map(require('./bots').roster(seed).map((b) => [b.userId, b.message]));
+  assert.strictEqual(new Set(own.values()).size, 24);
+  for (const [userId, message] of own) assert.strictEqual(call(t.respondUserProfile, { userId }).userData.user.comment, message);
+  const joined = { name: 'Old', message: 'Generated companion', playStyle: 0, agreeType: 0, createDate: 5 }; // what a save from before kept
+  t.player.party = { ...joined, host: 3, members: [3, 6, 9] };
+  const shown = request('/party/member/list');
+  assert.deepStrictEqual(shown.partyUserList.slice(1).map((m) => [m.supportUserId, m.comment]), [200003, 200006, 200009].map((id) => [id, own.get(id)]));
+  assert.strictEqual(shown.party.message, own.get(200003), 'the leader speaks for the party');
+  t.player.party = { ...joined, message: 'My own words', members: [1, 4] };
+  assert.strictEqual(request('/party/member/list').party.message, 'My own words');
+  delete t.player.party;
+  assert.deepStrictEqual(request('/party/search/active').partyList.map((row) => row.party.message), [own.get(200002), own.get(200003)]);
+  t.player.party = party;
+});
 run('companions_gain_lux_on_their_own', () => {
   const board = () => new Map(request('/ranking/lux').luxRanking.rankingDatas.filter((row) => t.botById(row.userData.user.userId))
     .map((row) => [row.userData.user.userId, { lux: row.lux, level: row.userData.userDetail.luxRank }]));
@@ -957,6 +972,9 @@ run('profiles_show_the_places_of_the_boards', competing(() => {
     for (const row of rankingDatas) {
       assert.deepStrictEqual(shownPlaces(idOf(row)), { lux: { lux: row.lux, rank: row.rank }, coliseum: [2, rounds.get(idOf(row))], pvp: NO_PVP }, row.userData.user.userName);
     }
+    t.player.party = { host: 2, members: [2, 5, 6] };
+    const places = new Map(rankingDatas.map((row) => [idOf(row), row.rank]));
+    assert.deepStrictEqual(request('/party/member/list').partyUserList.map((m) => m.userRanking.rank), [1, 200002, 200005, 200006].map((id) => places.get(id)), 'the list of the party');
   }
   t.player.serverOptions = { ranking: 0 };
   assert.deepStrictEqual(shownPlaces(1), { lux: { lux: t.player.lux, rank: 1 }, coliseum: [2, 10001], pvp: NO_PVP }, 'alone on the boards');

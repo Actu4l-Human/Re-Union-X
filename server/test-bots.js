@@ -35,7 +35,15 @@ run('roster_stable', () => {
   assert.strictEqual(new Set(names).size, 24);
   assert(names.every((name) => bots.NAMES.includes(name)));
   assert.notDeepStrictEqual(names, bots.roster(43).map((b) => b.name));
+  assert.deepStrictEqual(names.slice(0, 3), ['Garrick', 'Jarek', 'Varek'], 'a save keeps only the seed, so a new order of the names would rename everybody');
   assert(!bots.isBot(200000) && bots.isBot('200001') && bots.isBot(200024) && !bots.isBot(200025));
+});
+
+run('everybody_has_a_message_of_their_own', () => {
+  const said = (seed) => new Map(bots.roster(seed).map((b) => [b.name, b.message])), own = said(42);
+  assert.strictEqual(new Set(own.values()).size, 24);
+  for (const [name, text] of own) assert.match(text, /^[ -~]{1,19}( [ -~]{1,19})?$/, `${name}: the bubble at home draws two lines and leaves out the rest`);
+  assert.deepStrictEqual(said(43), own, 'the same in every save');
 });
 
 run('every_union_gets_its_share', () => {
