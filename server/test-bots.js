@@ -515,13 +515,5 @@ run('changing_the_count_or_picking_someone_does_not_reshuffle_the_rest', () => {
   }
 });
 
-run('daily', () => {
-  const list = Array.from({ length: 24 }, (_, i) => i + 1);
-  assert.deepStrictEqual(bots.daily(list, 0, 5), [1, 2, 3, 4, 5]);
-  assert.deepStrictEqual(bots.daily(list, 4, 5), [21, 22, 23, 24, 1]);
-  assert.deepStrictEqual(bots.daily(list, 5, 5), [2, 3, 4, 5, 6]);
-  assert.deepStrictEqual(bots.daily([], 3, 5), []);
-});
-
 if (failed) { console.log(`test-bots: ${failed} FAILED`); process.exit(1); }
 console.log('test-bots: OK');

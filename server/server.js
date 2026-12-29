@@ -2775,16 +2775,19 @@ function respondResultsWeb(res) {
 
 // how many bots a surface gets: none without its KHUX_BOTS switch, else the player's choice on the options page
 const botCount = (surface) => (bots.on(surface) ? options.valueOf(player.serverOptions, surface) : 0);
-const DAY_BOTS = 5; // the day's rotation: as many as an option can ask for, so a higher count adds bots to those of a lower one
-// the bots that come along: the chosen ones, the members of the player's party (its leader first), then those of the day
-function closestBots(count, chosen = []) {
-  const mine = new Set(player.party?.members || []);
-  const party = botProfiles().filter((p) => mine.has(p.index)), others = botProfiles().filter((p) => !mine.has(p.index));
-  return [...new Set([...chosen, ...party, ...bots.daily(others, clock.dayIndex(realNow()), DAY_BOTS)])].slice(0, count);
+// Named choices first, then the player's party, then today's volunteers for this activity.
+function closestBots(surface, list) {
+  const count = botCount(surface);
+  if (!count) return [];
+  const chosen = chosenCompanions(list), mine = new Set(player.party?.members || []), profiles = botProfiles();
+  const first = new Set([...chosen, ...profiles.filter((p) => mine.has(p.index))]);
+  if (first.size >= count) return [...first].slice(0, count);
+  const others = profiles.filter((p) => !first.has(p));
+  return [...first, ...bots.volunteers(others, clock.dayIndex(realNow()), count - first.size, surface)];
 }
 // a list of the options page (options.js CREWS): the companions the player wants first
 const chosenCompanions = (list) => options.crewOf(player.serverOptions, list).map((index) => botProfiles().find((p) => p.index === index)).filter(Boolean);
-const supportBots = () => closestBots(botCount('support'), chosenCompanions('lenders'));
+const supportBots = () => closestBots('support', 'lenders');
 function supportUsersFor(id, now) {
   if (!id) return [];
   const p = botCount('support') && botById(id);
@@ -2793,8 +2796,8 @@ function supportUsersFor(id, now) {
   return medal ? [selfPlayerElement(now, medal)] : [];
 }
 
-const raidHelpers = () => closestBots(botCount('raid'), chosenCompanions('helpers')).map(bots.raidUser);
-const reliefHost = () => closestBots(botCount('relief'), chosenCompanions('helpers')).map(bots.raidUser)[0] || null;
+const raidHelpers = () => closestBots('raid', 'helpers').map(bots.raidUser);
+const reliefHost = () => closestBots('relief', 'helpers').map(bots.raidUser)[0] || null;
 // the picture of an outfit: the card of an avatar board that gives it, null when none of its boards has one
 var outfitCardMemo = null;
 function outfitCard(bodyPartsId) {
@@ -2815,7 +2818,7 @@ function companionChoices() {
   const own = luxRankFor(player.lux || 0);
   return botProfiles().map(({ index, name, unionId, level, userAvatar: { bodyPartsId }, userMedal }) => {
     const medal = medals.get(userMedal.medalId);
-    return { index, name, unionId, level, strength: bots.strength(level, own), outfit: outfits.get(bodyPartsId), card: outfitCard(bodyPartsId), party: mine.has(index),
+    return { index, name, unionId, level, personality: bots.personality({ name }), strength: bots.strength(level, own), outfit: outfits.get(bodyPartsId), card: outfitCard(bodyPartsId), party: mine.has(index),
       medal: { name: `${medal.name}\u00a0${medal.rare}\u2605 LV\u00a0${userMedal.level}`, kind: medalKind(medal), effect: attacks.get(medal.burstId)?.description || '' } };
   });
 }
@@ -7819,7 +7822,7 @@ function multiScheduleData() {
 let multiInstance = null;
 function crossCompanions() {
   const power = options.valueOf(player.serverOptions, 'power'), own = luxRankFor(player.lux || 0);
-  return closestBots(botCount('cross'), chosenCompanions('crew'))
+  return closestBots('cross', 'crew')
     .map((p) => ({ userId: p.userId, name: p.name, look: p.userAvatar, power: Math.ceil(bots.strength(p.level, own, power)) }));
 }
 // what the next Union Cross room gets (multi.js -> photon.js -> cross-companion.js)

@@ -300,12 +300,6 @@ function volunteers(others, day, count, surface) {
   return draws.sort((a, b) => b.score - a.score).slice(0, count).map(({ bot }) => bot);
 }
 
-function daily(list, day, count) {
-  if (!list.length) return [];
-  const start = (day * count) % list.length;
-  return Array.from({ length: count }, (_, i) => list[(start + i) % list.length]);
-}
-
 const QUESTS = 4; // the story quests that go with a level, as in two saves of a tester: Quest 310 at LV 76, all 979 before LV 296
 /** the story quest a companion is at, `last` at most: it follows from their level, and some care more for the story than others */
 const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux, need) * QUESTS * (0.75 + 0.5 * chance(bot.seed, 1)))); // day 1 is long past
@@ -313,4 +307,4 @@ const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux,
 const levelOf = (quest) => quest / QUESTS;
 
 module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, NAMES, UNIONS, UNION_COLOURS, SURFACES, PARTIES,
-  on, isBot, roster, personality, volunteers, medalLines, wardrobe, dress, title, build, element, strength, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };
+  on, isBot, roster, personality, volunteers, medalLines, wardrobe, dress, title, build, element, strength, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf };
