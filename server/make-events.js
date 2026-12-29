@@ -72,6 +72,7 @@
 //   node server/make-events.js [master folder]
 'use strict';
 const timeWindows = require('./event-time-windows');
+const hscScore = require('./hsc-score');
 
 const fs = require('fs');
 const path = require('path');
@@ -495,6 +496,13 @@ const objText = (s, o = {}) => {
   const t = s.replace(/\s*<br\s*\/?>\s*/gi, ' ');
   return o.code === 14 && o.idType === 6 && o.id && t === `Trigger the skill ${o.id}` ? 'Trigger the skill %s' : t;
 };
+// I-520: khuxwiki has one page «High Score Event» for many runs (the objectives and prizes of a 2019 run: «Defeat 4 or more enemies»
+// shown on a quest that asks for 25). A quest where the number in a page text contradicts the number served takes the original texts and
+// prizes the record keeps beside them (donorText, donorReward) for all its objectives; other wording differences stay with the page
+const contradicts = (o) => { const n = /\d[\d,]*/.exec(o.donorText ? o.text || '' : ''); return !!n && Number(n[0].replace(/,/g, '')) !== o.num; };
+const ownObjectives = (records) => records.map((r) => (!(r.quests || []).some((q) => (q.objectives || []).some(contradicts)) ? r : { ...r,
+  quests: r.quests.map((q) => (!(q.objectives || []).some(contradicts) ? q : { ...q,
+    objectives: q.objectives.map((o) => ({ ...o, text: o.donorText || o.text, reward: o.donorReward || o.reward })) })) }));
 // Objectives of the record, in the submission field layout of the stage table. A medal reward with an assigned skill (I-348:
 // the donor row 78520 «Skills for Beginners» pays Scrooge medals with Attack Boost II LV 15 ...: reward {skillId, skillLv,
 // skillType}) writes it in submissionSkill* as the original row; server.js objectiveReward gives the medal that skill
@@ -1358,7 +1366,7 @@ function applyDateFixes(records, fixes = {}) {
 }
 
 function buildEvents(records0, config, master, ids, anchors = {}, maps = null, boardSets = null, opts = {}) {
-  const records = applyDatesOf(applyDateFixes(records0, config.dateFixes));
+  const records = ownObjectives(applyDatesOf(applyDateFixes(records0, config.dateFixes)));
   const dramas = opts.dramas ? new Set(opts.dramas) : null;
   const wwDramas = opts.wwDramas ? new Set(opts.wwDramas) : null;
   const bgmOver = (opts.bgm && opts.bgm.quests) || {};
@@ -1627,6 +1635,8 @@ function buildEvents(records0, config, master, ids, anchors = {}, maps = null, b
       const { row: donorRow, guess: rowGuess } = rowOfQuest(donorRows, q0);
       const item = { key, donorStageId: q.stageId, donorRow: donorRow ? donorRow.eventStageId : null, ...(rowGuess ? { rowGuess: true } : {}), stageId, name: q.displayName || q.name, ap: q.ap, level: q.level, window: q.window || null, served: false, status: NOT_SERVED,
         why: null, labels: qLabels, mapKey, mapStatus: gen ? 'generated' : (q.map || {}).status || null };
+      // I-494: a wrong year (EV-0124, 2017-01-19 .. 2016-01-26) made a week-long challenge open on one weekday only
+      if (q.window && utcMs(q.window[1]) < utcMs(q.window[0])) throw new Error(`events: ${rec.censusId} quest ${q.stageId ?? key}: the window ends before it starts (${q.window.join(' .. ')})`);
       if (q.window && isShort(q.window, config.shortWindowHours)) item.days = daysOf(q.window);
       if (q0.apPeriods !== undefined) item.apPeriods = apPeriodsOf(q0, `${rec.censusId} quest ${q0.stageId}`);
       if (unionOfStage.has(q0.stageId)) item.union = unionOfStage.get(q0.stageId);
@@ -2335,7 +2345,7 @@ function patch(masterDir, opts = {}) {
     return readJson(path.join(masterDir, `${table}.json`), dflt).filter((r) => !mine.has(r[keyOf[table]]));
   };
   const had = Object.fromEntries(['reward', ...Object.keys(BOARD_TABLES), ...Object.keys(HSC_TABLES)].map((t) => [t, fs.existsSync(path.join(masterDir, `${t}.json`))]));
-  const master = { stage: load('stage'), evStage: load('evStage'), reward: load('reward', []), enemy: readJson(path.join(masterDir, 'enemy.json')),
+  const master = { stage: load('stage'), evStage: load('evStage'), reward: load('reward', []), enemy: readJson(path.join(masterDir, 'enemy.json')).filter((e) => !hscScore.isScoreRow(e.enemyId)),
     medal: readJson(path.join(masterDir, 'medal.json'), null), material: readJson(path.join(masterDir, 'material.json'), null),
     ...Object.fromEntries([...Object.keys(BOARD_TABLES), ...Object.keys(HSC_TABLES)].map((t) => [t, load(t, [])])),
     // skill: the skill medal cells of the event boards (event-boards.js cellMatch, the Radiant Rewards Board of EV-1187)
@@ -2389,6 +2399,11 @@ function patch(masterDir, opts = {}) {
   // served: a name rule or a kindOverrides entry of event_config.json; nothing is written otherwise
   const noKind = require('./event-kinds').unkinded(require('./event-pages').eventEntriesOf(out.index));
   if (noKind.length) throw new Error(`events: ${noKind.map((e) => `${e.censusId} «${e.name}»`).join(', ')} has no KIND: add a name rule (event-kinds.js) or a kindOverrides entry (event_config.json)`);
+  // I-493: the rebuilt High Score Challenge maps get enemy rows with the points of their time (hsc-score.js)
+  const scored = hscScore.apply(out.genMaps, out.index.entries, master.enemy, { items: out.maps, full: config.hscImportedFull || {}, original: config.hscOriginalPoints || {},
+    table: (require('./enemy-counters-2021').readDonor() || {}).enemies });
+  if (scored.rows.length) console.log(`events: ${scored.rows.length} High Score enemy rows for ${scored.report.filter((r) => r.factor !== 1).length} rebuilt challenges`);
+  fs.writeFileSync(path.join(masterDir, 'enemy.json'), JSON.stringify([...master.enemy, ...scored.rows]));
   const added = { stage: out.stage, evStage: [...(out.catalogEvStage ? [out.catalogEvStage] : []), ...(out.avatarCatalogEvStage ? [out.avatarCatalogEvStage] : []), ...out.evStage], reward: out.reward,
     sphere: out.sphere, sphereArray: out.sphereArray, sphereMasu: out.sphereMasu, ...Object.fromEntries(Object.keys(HSC_TABLES).map((t) => [t, out[t]])) };
   const clashR = out.reward.find((r) => master.reward.some((m) => m.rewardId === r.rewardId));

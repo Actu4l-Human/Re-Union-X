@@ -150,6 +150,15 @@ check(real.campaigns.length === cg.load().length, 'every campaign kept');
 const byId = new Map(real.campaigns.map((c) => [c.id, c]));
 const rewardIds = (id) => (byId.get(id)?.reward || []).map((r) => r.id);
 check(rewardIds('tva-2016')[0] === 22166 && byId.get('tva-2016').reward[0].dots === 3, 'TVA: Terra & Ventus & Aqua 6★ (22166) with 3 dots');
+// I-496: the English «Key Art #1» of the December 2016 notices is today's Key Art #2 (the two names were swapped)
+for (const w of ['xion', 'axel', 'roxas']) {
+  const c = byId.get(`ka2-${w}-2016`);
+  check(c && c.reward[0].id === 300778 && c.reward[0].dots === 2, `${w}: Key Art #2 6★ (300778) with 2 dots`);
+  // a player who got the wrong Medal under the old id gets the right one, once
+  const own = { medals: [{ userMedalId: 1, medalId: [...c.condition.options[0][0].ids][0], guiltFactor: 100, traits: 0 }], drawCount: () => 0, cleared: new Set() };
+  const given = { [`ka1-${w}-2016`]: { units: 1, open: true } };
+  check(cg.due([c], own, given).length === 1 && cg.due([c], own, given).length === 0, `${w}: sent once also after the old gift`);
+}
 check(rewardIds('sntva-2019')[0] === 301673, 'Supernova - Terra, Ven, Aqua 301673');
 check(rewardIds('strelitzia-2020').join() === '302036,9000256', 'Strelitzia + Trait Medal #256');
 check(rewardIds('momkairi-2020').join() === '302065,9000284', 'MoM Kairi + Trait Medal #284');
@@ -185,8 +194,8 @@ check(fmb('halloween-rt-2017') && socialJewels('halloween-rt-2017') === 3000 && 
 const mini = social.filter((c) => /^chirithymini-/.test(c.id));
 check(mini.length === 62 && mini.every((c) => JSON.stringify(c.reward) === '[{"type":2,"id":0,"num":200}]'), `social: 62 #ChirithyMini quizzes of 200 Jewels (${mini.length})`);
 check(mini.every((c, i) => i === 0 || c.start > mini[i - 1].start), 'social: #ChirithyMini starts increasing');
-check(social.length === 64 && !real.campaigns.some((c) => /retweet-2017-08/.test(c.id)), 'social: 64 rows, August 2017 retweets not paid twice');
-check(new Set(cg.due(social, st([]), {}).map((d) => d.campaign.id)).size === 64, 'social: all open -> 64 presents, one per campaign');
+check(social.length === 65 && byId.has('santasora-2019') && !real.campaigns.some((c) => /retweet-2017-08/.test(c.id)), 'social: 65 rows (I-530: Illustrated Santa Sora), August 2017 retweets not paid twice');
+check(new Set(cg.due(social, st([]), {}).map((d) => d.campaign.id)).size === 65, 'social: all open -> 65 presents, one per campaign');
 
 // --- server: Home/Present Box check, once, collection with dots ---------------------------------------------------
 const { _test: t } = quiet(() => require('./server'));

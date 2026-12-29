@@ -320,7 +320,7 @@ function loginSpecialLines(f) {
       : 'The **special login bonuses** (the blue «Welcome!» screen) are not served on this server yet.',
     'Their dates come from the official notices, the community wiki and a donated copy of the game data whose own dates were lost; where they disagree, the notice wins.'
       + (f && f.reconstructed ? ` **${f.reconstructed}** of them are {rebuilt} from a notice that named the reward, with no surviving game data {not original}.` : ''),
-    'The login bonus day still starts at 08:00 UTC (see **Login Bonus**). If your Story moves ahead by several days or weeks, the special login bonuses of the days you **passed since your last login** are not lost: they are all given, once each, at your next login, and the screen shows the first 5 of them (the others go straight to your **Presents**) {not original} (in the original game a day you missed was gone). The Newcomer Campaign is only given on its own days.',
+    'The login bonus day still starts at 08:00 UTC (see **Login Bonus**). The special login bonuses of the Story days you **already passed** are never lost: all those you have not received yet are given, once each, at your next login. This is true for the days you skipped and for a save that **starts later in the Story**, such as an Endgame save. The screen shows the first 5 of them (the others go straight to your **Presents**) {not original} (in the original game a day you missed was gone). The Newcomer Campaign is only given on its own days.',
     'The **Total** login milestones stop at **Day 1,850**, as in the original game: the Day 1,900 to 3,200 milestones found in the donated data never existed in the original game (it closed after about 1,870 days) and are not served.',
     '**Monthly missions.** From April 2018 to February 2021 the «[Monthly]» Limited missions are those of your **Story month** (the month of your Story week), not of the real month {not original} (the original ones followed the calendar); their counters still restart every real month. In the other months they rotate as before.'];
 }
@@ -504,6 +504,7 @@ function eventHscLines(f) {
     'In the original game the ranking rewards went to the players by **leaderboard position**. Here each rank bracket is a **score threshold** instead {not original}: reach it with your best run and you receive the original rewards of that bracket, **once** per event. Only the highest bracket you reach is paid; a better run later pays only the **difference**. The rank shown on the Rankings screen is the best rank of the bracket you reached.',
     'On the Rankings screen the **generated companions** compete with you {not original}. Their level decides how far they get: each of them has a rank among the players of the time, and the score that went with it. They improve their scores while the event runs, but the scores of the best **1,000** are out of their reach. Your rewards do not depend on them.',
     `The thresholds are the **original scores** of each bracket, from the players' results of the time (leaderboard screens in videos, posts of the community), or estimated from the other events of the same years where an event left none. The brackets above **rank 1,000** were reached only by the best players in the world, so they are lowered to the score of rank 1,000 {not original}: the rank 1 rewards need that score. The event's **Details** show each threshold, with the original score beside a lowered one («Original:»).${h.reduced ? ` This applies to **${h.reduced}** events.` : ''} No threshold is lower than half of the event's first point milestone.`,
+    'The **points of the enemies** were adjusted where the surviving data gave too few of them {not original}: when you defeat every group of one route with five different **Score Bonus Medals** of the event in your Keyblade, your score passes the highest point prize and the highest rank threshold by at least 20 percent. HP, attack, prizes and thresholds of these quests did not change.',
     'When a run reaches a new bracket, the original **Score Ranking Results** popup opens at your next visit to the Home screen, and the rewards are in your **Presents**.',
     'In the original game one High Score Challenge ran at a time. Here the week\'s High Score Challenge and the one you keep from the Event Catalog can be open together: the **score bonus marks** of the Medal List, the Medal details and the **Score** sort then show the Score Bonus Medals of **all of them** at once, each Medal with its highest bonus {not original}. In battle and on the Keyblade screen each High Score Challenge still uses only its own Score Bonus Medals. After you keep or release a High Score Challenge, the game downloads its data again (about 40 MB) at the next login.',
     'The **Supernova** forms of a 7★ Score Bonus Medal (Supernova, Supernova+ and Supernova++) count as that Medal, as in the original game. The Score Bonus Medal panel of the Keyblade screen uses the **Japanese version** of its logo, which reads **SCORE BONUS MEDAL** {not original} (the worldwide one, ASSIST MEDALS, is not in the surviving game data).',
@@ -638,7 +639,7 @@ const DIFFERENCES_BODY = [
   'The raid quest **Raid Level: Legendary! Don\'t go alone!** (Fortress Crab, July 2016) asks you to collect all materials: its map is lost, so its material spots are {rebuilt} along the way, with the original totals (Iron Ore 2, Gold Ore 6, Silver Ore 3, Scorching Sand 2) in 7 spots.',
   '## Shop and draws',
   'Shop draw rates are reconstructed where the original game did not publish them (Medal rarities, guarantees and Skill rates are original): Draw Odds and each banner\'s Details say so.',
-  'Bonus items of a draw (Magic Mirror, Gems...) arrive in your Presents.',
+  'The bonus item of a draw (Magic Mirror, Gems...) is shown after the Medals and added to your items at once; a second gift of the same draw, or a bonus Medal your full Medal storage cannot take, waits in your Presents.',
   'All Free Deals share one draw a day, and VIP Free Deals need the VIP benefit (see the Free Deals and VIP Draws notices).',
   'Free deals that could be drawn only once (or once per day) keep that limit.',
   'Spooky Cookies, Holiday Draw Tickets and Moogle Points are one seasonal currency, as in the original: one balance, spent on the seasonal Deals of the Shop, which can be listed together. Each reward shows the original icon and name of its event.',
@@ -646,7 +647,7 @@ const DIFFERENCES_BODY = [
   'Blue Fairy Deal banners are in the Banner Catalog but cannot be drawn yet: Blue Fairies will come with a future update.',
   'Trait Medals are back: a deal that guaranteed a Trait Medal gives it (all 313 Trait Medals, matched to their Medals from the community wiki).',
   'Boosted Medals: the chance of a boosted version on deals that offered one is reconstructed (5% per eligible Medal). Guaranteed max-level Skills are given only for Skills that exist in this restoration.',
-  'Boosted stats on deals that did not state them are reconstructed (+1000 STR, +1000 DEF), and bonus support Medals earned through a guarantee arrive in your Presents.',
+  'Boosted stats on deals that did not state them are reconstructed (+1000 STR, +1000 DEF).',
   '## Seasonal and kept banners',
   'Seasonal banners follow fixed dates of the real calendar, and the Shop shows the most recent unlocked edition of each season, from the first time you log in inside its window. In the original game each edition ran on its own dates.',
   'The banner you keep in the Shop with **Keep in the Shop** did not exist in the original game.',
@@ -661,7 +662,9 @@ const DIFFERENCES_BODY = [
   '## Purchases',
   'There are no purchases: Jewels and items come from quests, missions and presents.',
   // Present Box limit (user 23-11): server.js PRESENT_MAX, text 103500013 in make_layouts.py
+  'In the Story Quests (and in their Proud Mode) the rare enemies — **Munny Eggs**, **Growth Eggs**, **Prize Eggs** and the **Pretenders** — appear only sometimes, as in the original game: the community wiki says in which quests (423). How often was never published: here it is **half of the times** {rebuilt}, more with the **Rare Enemy Perk** of your avatar parts.',
   'The Present Box holds up to **500** presents and **500** Jewel presents, where the original held 200 {not original}: campaigns that start when your Story reaches them can send many presents at once. Presents are never deleted: not for being over the limit, and **they never expire**, where the original deleted them after 30 days {not original}. The expiry date shown on each present is only a placeholder far in the future.',
+  'Between one **Spirit Training** and the next your Spirit rests for 20 hours, as in the original game. Skipping the rest is **free** here {not original}: the original asked for Jewels, 100 for the first two times of the day, then 200, 500 and 1,000.',
   'Spirit Training slots that were bought in the original game open in other ways {not original}:',
   'Slot 2 ("Purchase Weekly Jewels"): open while you have the **VIP benefit** of the Weekly Missions.',
   'Slot 4 ("Purchase Jewel Box E"): open once you complete **all the monthly Limited Missions** (the month\'s Lux campaign), for the rest of that month and the whole next one, although its label says "Valid until the end of the month".',
@@ -896,6 +899,8 @@ function eventNotices() {
 }
 
 const RAW_NOTICES = [
+  // Medals only given on a condition, a quest or a date (I-530): built from the campaigns and the Story calendar
+  require('./special-medals-notice').build(),
   // conditional Present campaigns (I-234): server/campaign-gifts.js, campaign_gifts.json, docs/notes/campaigns.md
   { date: '11/05', tag: 'IMPORTANT', title: 'Campaign Rewards',
     body: ['Some campaigns of the original game sent rewards to the **Present Box** when you met a condition: owning certain Medals, unlocking their Special Attack Bonus or their traits, drawing a Deal a number of times, clearing a Story Quest or a Proud Quest, your LUX level or your Medal storage, or a goal reached by the players on Twitter. They are back, so their Medals, titles, Gems, Jewels and Draw Tickets can be obtained again.',
@@ -906,7 +911,7 @@ const RAW_NOTICES = [
       '**10 Magic Mirrors**: for Sora & Donald & Goofy and for SP Axel with the Special Attack Bonus unlocked (September 2016).',
       '**Sora & Riku & Kairi** (2 dots): one for each of Illustrated Kairi, Illustrated Sora A and Illustrated Riku A with the Special Attack Bonus unlocked (October 2016).',
       '**HD King Mickey** (3 dots): for HD Sora, and again for HD Riku, with the Special Attack Bonus unlocked (Black Friday 2016).',
-      '**Key Art #1** (2 dots): for Illustrated Xion, for HD Axel and for Casual Roxas with the Special Attack Bonus unlocked (December 2016).',
+      '**Key Art #2** (2 dots, called #1 at the time): for Illustrated Xion, for HD Axel and for Casual Roxas with the Special Attack Bonus unlocked (December 2016).',
       '**Royal Captain**: for a Classic Goofy with a 100% Special Attack Bonus, the title of the Classic Goofy event (January 2017).',
       '**Royal Magician**: for a **Boosted Classic Donald** with the Special Attack Bonus unlocked, the title of the Classic Donald event (January 2017). The Boosted Classic Donald (1,000 more Strength) is a rare drop of the target of the Classic Donald Quest; its drop rate is lost, so it is that of the other Boosted drop of the 2017 event quests (10%) {rebuilt}.',
       '**Key Art #5** (3 dots): for Illustrated KH II Kairi and for Illustrated KH II Sora with the Special Attack Bonus unlocked (April 2017).',
@@ -915,6 +920,7 @@ const RAW_NOTICES = [
       '**KH 0.2 Terra & Ventus** (2 dots): one for each of KH 0.2 Aqua, KH 0.2 King Mickey A and Key Art #8 with the Special Attack Bonus unlocked (May-June 2017).',
       '**3 Sora & Roxas** (2 dots) for clearing Story Quest 50 and a **Magic Broom** for Story Quest 600 (July 2017).',
       '**Fantasia Mickey B**: for owning Axel Art [EX] (July 2017).',
+      '**KH CoM Sora & Riku** (3 dots): one each for Illustrated Sora B and Illustrated Riku B with the Special Attack Bonus unlocked (February 2017).',
       '**KH 0.2 King Mickey B** (2 dots): one for every KH 0.2 Terra, KH 0.2 Sora or Lingering Will with the Special Attack Bonus unlocked (September 2017).',
       '**3,000 Jewels and Fantasia Mickey B**: the retweet goals of the Halloween Screenshot Contest (November 2017).',
       '**1,000 Jewels** for each **Sora & Moogle** (New Year\'s Draw, December 2017), **Illustrated Moogle** (2nd Anniversary Draw, April 2018), **Toon Moogle** (login bonus of April 16, 23 and 30, 2018, for the Make a Mark in KHIII campaign) and **KH II Sora & Moogle** (Thank You Draw, September 2018) you own, copies included. The three Draws are **Free Deals**: on every 10th draw of one of them its Moogle Medal is sent to your **Present Box** (in the original it came in the draw) {not original}. The four Medals are back with their original pictures; their data is {rebuilt} from their descriptions (6★ Evolve Medals with no effect).',
@@ -924,10 +930,13 @@ const RAW_NOTICES = [
       '**Supernova - Terra, Ven, Aqua**: for 3 Medals with 5 traits unlocked among Supernova - HD Terra, HD Ventus and HD Aqua, plus a **Trait Medal #72** for every draw of their Falling Price Deals (January 2019).',
       '**Draw Tickets**, one for each LUX level you have when the campaign starts for you (3rd anniversary, March 2019). The level is read once: levels gained later add nothing.',
       '**30 Draw Tickets**: for a Medal storage of 3,000 slots (September 2020). In the original only players who already had 3,000 slots on the collection date got them; here they arrive whenever you reach 3,000 slots {not original}.',
+      '**Illustrated Santa Sora** (7★): a present to all players (December 25, 2019).',
+      '**SN++ - Donald & Goofy** with Trait Medals #238 (September 2020) and **SN++ - MoM Komory Bat** with Trait Medals #299 (January 2021): rewards of the solo **Lux Ranking**. Here they are given for the Lux you earn after the campaign starts for you: **500 billion**, **1.5 trillion** and **5 trillion** {not original}.',
       '**SN++ - Strelitzia** and 100 Trait Medals #256: one set for every 3 of the September 2020 SN++ - Illus. KH III Medals you own (copies count).',
       '**Flantastic Seven**: the Flan Medals, their Trait Medals, Kyroo Medals, Gems, the title and SN++ - Flantastic Seven (Boosted at 110) as you collect 10 to 110 **Sora & Moogle B** Medals (September 2020).',
       '**SN++ - MoM Kairi** and 100 Trait Medals #284: one set for every 4 SN++ - Stained Glass #10-#13 you own (November 2020).',
       'Draw Tickets are spent on the **Ticket Draw** Deals, when the Shop shows one.',
+      'Every Medal that needs a condition, with its Story Quest, is in the **Medals with special conditions** notice.',
       '## How they work',
       'A campaign starts when your **Story** reaches the week it began in the original game, like the Shop, and then **never ends**: the original deadlines would make these Medals impossible to get later {not original}. Medals you already own count. The rewards arrive in the Present Box when you open the Home screen or the Present Box, each reward **only once** (not again for duplicates of the same Medal, except where a campaign counted every copy). Presents never expire on this server.',
       'The original game sent these rewards some days after the campaign ended; here they arrive as soon as the condition is met.'] },
@@ -1272,7 +1281,8 @@ const RAW_NOTICES = [
       'Tapping the **Game Catalog** banner (Events tab) starts a **training** quest: it costs no AP and gives no Lux and no drops, and its enemies give no Munny; its three objectives give a little Munny, once. One path leads to a Shadow that clears the quest; the other leads to a training dummy that cannot be defeated, so leave it with **Give Up**. The chests on that path fill your special attack gauge, which is not kept after the quest.',
       '## Maps',
       'The rooms are the original ones, but the **enemies on the maps are placed by this restoration** ({rebuilt}), except the **Adamantite Ore Challenge**, which is on its original maps, because the original quest files are lost: their number and positions differ from the original, and some enemies are added to carry the drops. For example, the original VIP! Mirror, Mirror had two enemies; here it has more. VIP! Skill of 2019 has its two original enemies.',
-      'The chests and the materials listed for the original quests are **not included**, because their exact contents are not known, except the **Keyblade Materials** quests: since December 9, 2026 their maps have **material spots** with the totals of the community wiki, on positions placed by this restoration ({rebuilt}). The small picture on a quest card may show another room of the same world.',
+      'Eleven quests, the **Evolve Medals: Power, Magic, Speed** and the **★ to 5★ Evolve Medals**, have the rooms, the enemy groups and the chests of their community wiki pages; the exact positions are placed by this restoration ({rebuilt}).',
+      'The chests and the materials listed for the other original quests are **not included**, because their exact contents are not known, except the **Keyblade Materials** quests: since December 9, 2026 their maps have **material spots** with the totals of the community wiki, on positions placed by this restoration ({rebuilt}). The small picture on a quest card may show another room of the same world.',
       // I-348 part 6 (04-12-2026, user rulings): special_periods.json adamantite-* (7091, 7094-7101), weeks 7110-7146, original 2021 rows
       // on the JP maps (make-special.js donorStages, docs/notes/events.md «I-348 part 6»)
       '## Adamantite Ore Challenge | 45 original quests, one keyblade a day',
@@ -1287,7 +1297,7 @@ const RAW_NOTICES = [
       'The drop rates and some rewards of the Special Quests are {rebuilt}, because the original data is lost; a VIP campaign whose quests are not known has one quest of its theme. Rewards that do not exist in this version are replaced by the closest one or left out.',
       'Two campaign banners, **Anniversary Extravaganza: Limited VIP Boards!** and **Limited VIP Coin Skill Board!**, are {rebuilt} from in-game screenshots of their boards, because the original banners are lost.'] },
   // missioni di storia 526-979 (I-009, piano docs/superpowers/plans/2026-10-21-missioni-526-979.md, make-story-oltre.js):
-  // parti ricostruite (617/661, nemici, livelli dei nemici 876-979, keyblade, 978) e tappabuchi rimasti dei mondi nuovi;
+  // parti ricostruite (nemici, livelli dei nemici 876-979, keyblade, 978) e tappabuchi rimasti dei mondi nuovi;
   // obiettivi (codici del client) e trofei (materiali 61-63) originali dal 21-10; aspetto Dark Road della stessa specie
   // per le famiglie senza grafica originale (make-enemy-oltre.js DR_LOOK, I-194); 21-10 sera: grafiche recuperate dagli
   // OBB 5.0.1 (recon/tools/extra_donors.tsv) e famiglie ricolorate dal gemello DR (jp_recoloured.tsv, categoria 4);
@@ -1296,7 +1306,6 @@ const RAW_NOTICES = [
   { date: '10/21', tag: 'IMPORTANT', title: 'Story Quests 526-979',
     body: ['The Story now goes on after Quest 525, up to **Quest 979**, with the original maps, enemies, objectives and rewards wherever they survive. The parts that were lost are {rebuilt}, as explained below.',
       '## Quests',
-      'Quests 617 and 661: the first part of each quest was lost. It is rebuilt in the original room (Quest 661 with the number of enemies of the original stage).',
       'Quest 978 "What Comes After" has no battle: it only plays its cutscenes, as in the original game.',
       '## Enemy strength',
       // I-351 / I-366 (user 02-12-2026): family clones, exact clones, allies and the 4 Masters take the whole donated row; base rows its LV 9999 knot
@@ -1365,7 +1374,7 @@ const RAW_NOTICES = [
       'Here every level also raised AP and cost. In the original game a new level only **unlocks Avatar Boards**: AP and cost grow with the **AP** and **COST** nodes you open there.',
       'You start with **16 AP** and **38 cost**. With every Avatar Board open the maximum is **198 AP** and **223 cost**, as in recordings of the original game.',
       '## If a Keyblade is now over the limit',
-      'A Keyblade that costs more than your maximum cannot start a quest. Open more **COST** nodes in the **Avatar Boards**, level up its Medals with **Cid** Medals (up to 20 less cost for a 6★ or 7★ Medal), or put in Medals that cost less.'] },
+      'The game starts a quest only when **every Keyblade you own** is within your maximum cost: also the ones you are not using, and also their sets **1**, **2** and **3**. If it says **Exceeds equipment cost** while the Keyblade in use is fine, look for the one over the limit in **Equipment**. Open more **COST** nodes in the **Avatar Boards**, level up its Medals with **Cid** Medals (up to 20 less cost for a 6★ or 7★ Medal), or put in Medals that cost less.'] },
   { date: '12/20', tag: 'IMPORTANT', title: 'Re-Union X app',
     body: ['The **Re-Union X app** is now available to everyone, in the **Play** section of our website (re-union-x.github.io/Re-Union-X). It sets up and runs the game on **Android phones and tablets**, or on a **PC with an Android emulator**, from your own copy of the original game.',
       'The app keeps the game up to date: tap **Play** in the app and it downloads the latest game data before the game starts. New versions of the app are posted on the same page.',

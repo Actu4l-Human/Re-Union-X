@@ -523,7 +523,7 @@ To bench: 1032 / 1033 / 1011 / 1012 move on a clear of an event quest / Coliseum
   accessoryHat (hat1-4), earPartsId (3 ears), facePartsId, accessoryNecklace (1-3), legPartsId (4 legs),
   accessoryBackpack (bag_*), bodyPartsId, tailPartsId (2), accessorySpecial, accessoryMouth. Optional
   movies: `body_sp`, `spt_shadow` (shadow that shrinks with the jump), `head_sp`, `pet_center` (inside
-  face_sp), `<parte>_top`, `spirit`. Extra positions/heights from the master (`petPartsOffset`, empty =
+  face_sp), `<parte>_top`, `spirit`. Extra positions/heights from the master (`petPartsOffset`, one row per head / legs / body part from series 019 on, I-528; no row =
   rest values). The client moves the node (jump2 jumps next to the avatar) and flips it with
   scaleX +-1 like the avatar; the 001 parts face left (forward = -x). The resources contain only the 001
   series (9 parts, pink Kitstar): no `lwf/pet/motion`, no accessories, no ear_front2/
@@ -551,8 +551,8 @@ To bench: 1032 / 1033 / 1011 / 1012 move on a clear of an event quest / Coliseum
   (among them Starlight Bow/Glasses and almost all the Limited Balloons). Also **25 original
   motions** `lwf/pet/motion` (wait, walk, battle_normal...: they have the accessory movies; shadow
   97x24 = NPC_SHADOW) instead of ours; battle_all, pvp_start/total_*,
-  recovery_skill, rolling3 stay generated (effect textures missing). `petPartsOffset` stays empty (rest
-  positions). `GET /pet/coordinate/members` (177, asked by the home right after `/mypage`: `userDataList[] { userId, pet.userPetCoordinate }`) is answered by `pet.js` `respondCoordinateMembers` with the player's worn coordinate (userId 1): the pet then stands next to the avatar on the home square (bench 18-12-2026, community report). Before it fell to the generic schema reply (empty list) and no pet was drawn on the square.
+  recovery_skill, rolling3 stay generated (effect textures missing). `petPartsOffset` comes from the 2021 worldwide
+  table since 28-12 (I-528, `server/pet-offsets-2021.js`, 251 rows; before it was empty = rest positions). `GET /pet/coordinate/members` (177, asked by the home right after `/mypage`: `userDataList[] { userId, pet.userPetCoordinate }`) is answered by `pet.js` `respondCoordinateMembers` with the player's worn coordinate (userId 1): the pet then stands next to the avatar on the home square (bench 18-12-2026, community report). Before it fell to the generic schema reply (empty list) and no pet was drawn on the square.
 - **All Spirit parts (3 Nov 2026, user decision).** Audit: `D:\Progetto_Restauro_KH_UX\tmp\spirit_parts\audit\AUDIT.md` (708
   original ids, 672 rows, 219 obtainable before). Changes:
   - **VIP Spirit Part quests** (22 Special quests): `make-special.js` resolves «Spirit: <name> xN» to reward type 33 from

@@ -45,7 +45,7 @@ const evIds = require('./make-event-enemies').eventIds();
 const P3 = new Set([...require('./make-colosseum').PART3_ENEMY_IDS, ...require('./make-colosseum').PART3B_ENEMY_IDS, ...require('./make-colosseum').PART4_ENEMY_IDS]); // Part 3, 3b and 4
 const coli = (id) => P3.has(id);
 const counted = master.filter((e) => e.validUrgency > 0 && e.enemyId !== 1501 && !(e.enemyId >= 160911501 && e.enemyId <= 160951501)
-  && !evIds.has(e.enemyId) && !coli(e.enemyId));
+  && !evIds.has(e.enemyId) && !coli(e.enemyId) && !require('./hsc-score').isScoreRow(e.enemyId)); // I-493: copies of rows checked here
 // every counter has its attack row (story rows: 2021 master, enemy-counters-2021.js; the 44 verified moves of 26-10 stay in the
 // private table but the donor wins on story rows)
 const attIds = new Set(JSON.parse(fs.readFileSync(path.join(MASTER, 'enemyAttack.json'), 'utf8')).map((a) => a.enemyAttackId));

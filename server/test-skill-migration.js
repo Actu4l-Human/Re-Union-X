@@ -91,7 +91,7 @@ fs.writeFileSync(SAVE, JSON.stringify({
     assert.ok(!('skillVersion' in disk), 'skillVersion su disco');
     assert.deepStrictEqual(disk.medalSkills, JSON.parse(saveText).medalSkills, 'medalSkills cambiate con master vecchio');
   } finally {
-    for (const f of [SAVE2, SAVE2 + '.tmp']) try { fs.unlinkSync(f); } catch {}
+    for (const f of [SAVE2, SAVE2 + '.tmp', SAVE2 + '.bak']) try { fs.unlinkSync(f); } catch {}
     fs.rmSync(OLDM, { recursive: true, force: true });
   }
 }
@@ -135,7 +135,18 @@ try {
   assert.strictEqual(n.skillId, scroogeSkill(medals.get(S6), 300, skills).skillId, 'Scrooge nuova');
   assert.ok(!(300 in p.medalSkills));
   assert.strictEqual(n.exp, expToReach(curve(n.skillId), skills.find((r) => r.skillId === n.skillId).maxLv), 'Scrooge nuova: EXP al massimo');
+
+  // A saved level can be intentional. Opening a current save must not turn an edited Scrooge into a new purchase.
+  const edited = { ...p.medalSkills[id6], level: 1, exp: 0 };
+  p.medalSkills[id6] = edited;
+  fs.writeFileSync(SAVE, JSON.stringify(p));
+  const restart = spawnSync(process.execPath, ['-e',
+    `const t = require('./server')._test; console.log('LEVEL ' + t.player.medalSkills[${id6}].level);`],
+  { cwd: __dirname, encoding: 'utf8' });
+  assert.strictEqual(restart.status, 0, restart.stderr);
+  assert.match(restart.stdout, /^LEVEL 1$/m);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(SAVE, 'utf8')).medalSkills[id6], edited);
 } finally {
-  for (const f of [SAVE, SAVE + '.tmp']) try { fs.unlinkSync(f); } catch {}
+  for (const f of [SAVE, SAVE + '.tmp', SAVE + '.bak']) try { fs.unlinkSync(f); } catch {}
 }
 console.log('OK test-skill-migration');

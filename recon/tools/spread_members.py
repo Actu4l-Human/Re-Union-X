@@ -11,7 +11,10 @@ member (the target in a target team) stays; every other member closer than --gap
 point (collision map clearance as the anchor's, at most 20; a straight free line from the anchor; within REACH * gap of it), at
 least --gap from the members placed, no nearer to the start / the arrivals / the exits than the member was (up to START_KEEP),
 CHEST_KEEP from chests and material spots. No such point: the member stays. A team box (arena) grows to cover its members; patrol
-boxes (+0x08 = 128) stay. Then the parts, the STG and the quest's POI entry are written as apply_map_review.py writes them.
+boxes (+0x08 = 128) stay. A start that a review put on a blocked pixel goes to the nearest walkable point (28-12-2026, «A Certain
+Kind 4/5»: the player stood in the wall and could not walk). A team with no
+member within WALL_MAX of walkable ground gets its first member on the nearest walkable point (28-12-2026, I-531: the original
+maps have no enemy more than 11 pixels inside a wall, 17,047 team points). Then the parts, the STG and the quest's POI entry are written as apply_map_review.py writes them.
 """
 import argparse
 import json
@@ -35,13 +38,20 @@ START_KEEP = 200     # as gen_story_maps.py START_KEEP
 CHEST_KEEP = 60
 BOX_MARGIN = 40
 ANCHOR_SNAP = 60     # a first member on a blocked pixel: search from the nearest free one within this
+START_CLEAR = 20     # clearance of a start taken off a blocked pixel
+START_REACH = 200    # and how far it may go
+WALL_MAX = 20        # a lone enemy 19 pixels inside the wall can still be hit (bench 28-12-2026, 4004280)
+CLS_KEEP = 8         # rooms kept in memory: one takes 9 bytes per pixel, all of them took over 7 GB (28-12-2026)
 _cls = {}
 
 
 def cls_of(folder, dirs):
     """(free mask [y, x], clearance [y, x]) of the room's collision map, None when missing"""
     if folder in _cls:
+        _cls[folder] = _cls.pop(folder)      # the most recently used is the last one
         return _cls[folder]
+    while len(_cls) >= CLS_KEEP:
+        del _cls[next(iter(_cls))]
     out = None
     for d in dirs:
         p = os.path.join(d, 'map', folder, folder + '_cls.bin')
@@ -63,6 +73,33 @@ def line_free(free, a, b):
         if not free[y, x]:
             return False
     return True
+
+
+def free_start(start, free, edt):
+    """the start itself when it is on a walkable pixel, else the nearest point with START_CLEAR around it (ValueError: none near)"""
+    x, y = start
+    if 0 <= y < free.shape[0] and 0 <= x < free.shape[1] and free[y, x]:
+        return [x, y]
+    ys, xs = np.nonzero(edt >= START_CLEAR)
+    d = (xs - x) ** 2 + (ys - y) ** 2
+    if not len(d) or d.min() > START_REACH ** 2:
+        raise ValueError('%s: no walkable point near' % (start,))
+    j = int(d.argmin())
+    return [int(xs[j]), int(ys[j])]
+
+
+def free_team(t, free, edt):
+    """moves the first member of team t (in place) to walkable ground when every member stands deeper than WALL_MAX in a wall"""
+    for e in t['members']:
+        x, y = e[0], e[1]
+        x0, y0 = max(0, x - WALL_MAX), max(0, y - WALL_MAX)
+        ys, xs = np.nonzero(free[y0:max(0, y + WALL_MAX + 1), x0:max(0, x + WALL_MAX + 1)])
+        if len(xs) and ((xs + x0 - x) ** 2 + (ys + y0 - y) ** 2).min() <= WALL_MAX ** 2:
+            return 0
+    if not t['members']:
+        return 0
+    t['members'][0][:2] = free_start(t['members'][0][:2], free, edt)
+    return 1
 
 
 def spread_team(t, free, edt, gap, keeps, things):
@@ -144,13 +181,20 @@ def main(argv=None):
         for rule in gcfg.get('names', []):
             if r['stageId'] not in gaps and re.search(rule['match'], r.get('name') or ''):
                 gaps[r['stageId']] = rule['gap']
-    n_q = n_m = 0
+    n_q = n_m = n_s = 0
     for sid in ids:
         if (only and sid not in only) or not os.path.exists(files_of(a.stage_dir, sid)[0]):
             continue
         raw, stg, parts = load(a.stage_dir, sid)
         m = model(raw, stg, parts)
-        moved = 0
+        moved, restarted = 0, False
+        c = cls_of(m['parts'][m['start_part']]['room'], a.cls_dir)
+        if c is not None:
+            start = free_start(m['start'], c[0], c[1])
+            if start != list(m['start']):
+                print('spread_members: %d start %s was not walkable, now %s' % (sid, m['start'], start))
+                m['start'], restarted = start, True
+                n_s += 1
         for k, p in enumerate(m['parts']):
             c = cls_of(p['room'], a.cls_dir)
             if c is None:
@@ -161,8 +205,12 @@ def main(argv=None):
                 keeps.append(tuple(m['start']))
             things = [(x[0], x[1]) for x in p['chests']] + [(x[0], x[1]) for x in p['mats']]
             for t in p['teams']:
+                was = t['members'][0][:2] if t['members'] else None
+                if free_team(t, c[0], c[1]):
+                    print('spread_members: %d area %d enemy %s was inside a wall, now %s' % (sid, k, was, t['members'][0][:2]))
+                    moved += 1
                 moved += spread_team(t, c[0], c[1], gaps.get(sid, a.gap), keeps, things)
-        if not moved:
+        if not moved and not restarted:
             continue
         st, pb = write(m, raw[0])
         bad, _ = mapfile.check_stage(mapfile.parse_stg(st), [mapfile.parse_map(b, k) for k, b in enumerate(pb)])
@@ -179,7 +227,7 @@ def main(argv=None):
     if not a.dry_run and n_q:
         json.dump(dict(sorted(poi.items(), key=lambda kv: int(kv[0]))), open(a.poi, 'w', encoding='utf-8'), ensure_ascii=False,
                   separators=(',', ':'))
-    print('spread_members: %d members moved in %d quests (gap %d)%s' % (n_m, n_q, a.gap, ' (dry run)' if a.dry_run else ''))
+    print('spread_members: %d members moved in %d quests (gap %d), %d starts%s' % (n_m, n_q, a.gap, n_s, ' (dry run)' if a.dry_run else ''))
 
 
 if __name__ == '__main__':

@@ -196,17 +196,21 @@ function shopBanners(banners, { storyQuest, storyDay, shopFrom, shopTo, sizes, s
   return out;
 }
 
+function shopAt(catalog, ms, rot, { storyQuest, sizes, show, pinned }) {
+  const { from, to } = gd.shopWindow(catalog, storyQuest, clock.weekIndex(ms), rot);
+  const seasonal = seasonalDeals(catalog.banners, ms, { storyQuest, sizes });
+  return shopBanners(catalog.banners, { storyQuest, storyDay: from, shopFrom: from, shopTo: to, sizes, show, seasonal, pinned });
+}
+
 // Conto alla rovescia sotto il pulsante (richiesta dell'utente 19-10; etichetta originale Plate_Limit del client,
 // displayTimeLeft != 0 della riga drawMedalType -> tempo fino a endDate).
 // -> Map drawMedalTypeId -> real ms from which a deal now in the Shop is no longer in it, null if it stays. The list changes on Mondays (the
 // rotation, gd.shopWindow, which starts over after its n weeks) and when a season begins or ends: a deal ends at the first of these without it.
-function shopEnds(catalog, { storyQuest, realMs, rot: rot0, sizes, show, pinned = null }) {
-  const { banners } = catalog, week = clock.weekIndex(realMs), w0 = gd.shopWindow(catalog, storyQuest, week, rot0);
+function shopEnds(catalog, ctx) {
+  const { storyQuest, realMs, rot: rot0 } = ctx;
+  const week = clock.weekIndex(realMs), w0 = gd.shopWindow(catalog, storyQuest, week, rot0);
   const rot = rot0 && rot0.day === w0.day ? rot0 : { day: w0.day, week }; // come storyCtx: la rotazione parte da qui
-  const listed = (ms) => {
-    const { from, to } = gd.shopWindow(catalog, storyQuest, clock.weekIndex(ms), rot);
-    return new Set(shopBanners(banners, { storyQuest, storyDay: from, shopFrom: from, shopTo: to, sizes, show, seasonal: seasonalDeals(banners, ms, { storyQuest, sizes }), pinned }).map((b) => b.drawMedalTypeId));
-  };
+  const listed = (ms) => new Set(shopAt(catalog, ms, rot, ctx).map((b) => b.drawMedalTypeId));
   // once round the rotation, from the end of the seasons that are on
   const last = clock.weekIndex(Math.max(realMs, ...activeSeasons(realMs).map((a) => a.end))) + w0.n;
   const mondays = Array.from({ length: last - week }, (_, i) => clock.weekStartOf(week + 1 + i));
@@ -217,6 +221,19 @@ function shopEnds(catalog, { storyQuest, realMs, rot: rot0, sizes, show, pinned 
   }
   return ends;
 }
+
+// I-536: the current list uses the login's seasons, future Mondays use their own.
+function shopReturnWeeks(catalog, ctx) {
+  const { week, rot, shopWeek, shown } = ctx, out = new Map();
+  for (let j = 1; j < shopWeek.n; j++) {
+    for (const { drawMedalTypeId: id } of shopAt(catalog, clock.weekStartOf(week + j), rot, ctx)) {
+      if (!shown.has(id) && !out.has(id)) out.set(id, week + j);
+    }
+  }
+  return out;
+}
+// «Jan 4»: the real Monday (08:00 UTC) a week of the Shop begins
+const mondayText = (week) => { const d = new Date(clock.weekStartOf(week)); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`; };
 
 // Piastra «Banner Catalog» (spec 4.1): paid Jewels (CATALOG_PAY_TYPE 3, payStone always 0) price 1; the list greys the button (catalogPlate);
 // a /gacha/draw for it is refused (no banner 9001 in the catalogue, payType 3 not in DRAWABLE_PAY); Details opens
@@ -441,10 +458,21 @@ function drawEffect({ rare, guiltMax, boosted, topRare }) {
   return 0;
 }
 
-// gachaBonus addType 1 = nessun bonus (con altri valori la scena apre MedalInfo_DrowBonus, assente);
+// I-537: the gift the window after the draw shows (MedalInfo_DrowBonus_ver131.json + Draw_Bonus.lwf, served since resources 357): the
+// first bonus of the banner, else the gift of its guarantee. One per banner: the client reads its type, id and number in the
+// drawMedalType row (validAdd, addType, addId, addNum, addSkill*). null = the banner has none
+function giftOf(banner) {
+  const row = (banner.bonus || [])[0] || banner.guarantee?.pityGift;
+  if (!Array.isArray(row) || !row[0] || !row[1]) return null;
+  return { type: row[0], id: row[1], num: row[2] || 1, skillId: row[3] || 0 };
+}
+
+// gachaBonus: addType 1 = no window; any other type opens it, type 3 (Medal) only with the ids of the Medals just given, which
+// the client looks up in its own list
 // effectNumbers: drawEffect of each medal (1/2 open Draw_RareMedal / Draw_LimitRareMedal, served since resources 160), 0 missing
-function drawResultFields(userMedalIds, firstIds, effects = []) {
-  return { gachaBonus: { addType: 1, number: 0, userMedalIds: [] }, firstGetUserMedalIds: firstIds, userMedalIds, effectNumbers: userMedalIds.map((_, i) => effects[i] || 0) };
+function drawResultFields(userMedalIds, firstIds, effects = [], gift = null) {
+  const gachaBonus = gift ? { addType: gift.type, number: gift.num, userMedalIds: gift.userMedalIds || [] } : { addType: 1, number: 0, userMedalIds: [] };
+  return { gachaBonus, firstGetUserMedalIds: firstIds, userMedalIds, effectNumbers: userMedalIds.map((_, i) => effects[i] || 0) };
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -527,6 +555,8 @@ function stateOf(b, ctx) {
   if (!ctx.sizes.has(b.lotCount)) return { key: 'size', text: 'This draw size is not available yet' };
   if (ctx.pinnedRowId === b.rowId && pinnable(b, ctx)) return { key: 'pinned', text: '📌 Kept in the Shop' };
   if (ctx.shown?.has(b.drawMedalTypeId)) return { key: 'now', text: 'In the Shop now' };
+  const back = ctx.returnWeeks?.get(b.drawMedalTypeId);
+  if (back !== undefined) return { key: 'later', text: `In the Shop from ${mondayText(back)}` };
   return { key: 'later', text: `Not in the Shop now${pinnable(b, ctx) ? ' — can be kept in the Shop' : ''}` };
 }
 
@@ -604,7 +634,7 @@ const niceList = (a, nm = niceName) => (a || []).map(nm).join(', ');
 const pityText = (banner, ex, medalNames) => {
   const g = banner.guarantee;
   const who = hasSlotsOf(banner) && (g.pityNames || []).length ? `${niceList(g.pityNames, namer(ex, medalNames))}${g.pityStar ? ` (${g.pityStar}★)` : ''}` : 'Featured Medal';
-  if (hasSlotsOf(banner) && g.pityGift) return esc(`${who} is sent to your Present Box (original: included in the draw) within ${g.pity} draws.`);
+  if (hasSlotsOf(banner) && g.pityGift) return esc((banner.bonus || []).length ? `${who} is sent to your Present Box (original: included in the draw) within ${g.pity} draws.` : `${who} is given with the draw within ${g.pity} draws.`);
   // pityMode 'every' (B0584, B0770): il notice dice che il contatore non si azzera se il bersaglio esce da solo
   if (g.pityMode === 'every') return esc(`${who} guaranteed every ${g.pity} draws (original): the count does not restart when one of these Medals comes out earlier.${pityHasTargets(banner, ex) ? '' : ` ${NOT_REPRODUCED}`}`);
   return esc(`${who} guaranteed within ${g.pity} draws (original).${pityHasTargets(banner, ex) ? '' : ` ${NOT_REPRODUCED}`}`);
@@ -716,7 +746,9 @@ function laterWhy(banner, w, ctx) {
       const k = (w.k + d) % w.n;
       const from = new Date(Date.parse(w.day + 'T00:00:00Z') + 7 * k * 86400000).toISOString().slice(0, 10);
       const to = new Date(Math.min(Date.parse(from) + 6 * 86400000, Date.parse(w.periodEnd))).toISOString().slice(0, 10);
-      if (banner.start <= to && end >= from) verdict = `It comes to the Shop <b>${d === 1 ? 'next Monday' : `in ${d} weeks (on a Monday)`}</b>, when the Shop shows ${niceDay(from)} - ${niceDay(to)}.`;
+      // returnWeeks (I-536): the weeks where the Shop has room for it; without it (tests) the dates alone
+      const back = ctx?.returnWeeks?.get(banner.drawMedalTypeId), on = back === undefined ? '' : `, ${mondayText(back)}`;
+      if (ctx?.returnWeeks ? back === ctx.week + d : banner.start <= to && end >= from) verdict = `It comes to the Shop <b>${d === 1 ? `next Monday${on}` : `in ${d} weeks (on a Monday${on})`}</b>, when the Shop shows ${niceDay(from)} - ${niceDay(to)}.`;
     }
     verdict ||= 'It is in your period, but the Shop is full in its weeks.';
   }
@@ -1068,8 +1100,8 @@ function vipCoinsOf(banner) {
   return d ? Number(d.coins) || 0 : 0;
 }
 module.exports = { spanDays, vipCoinsOf,
-  KIND_OPTS, niceRange, PAY_ICON, MEDAL_GALLERY_HREF,
+  shopReturnWeeks, KIND_OPTS, niceRange, PAY_ICON, MEDAL_GALLERY_HREF,
   KEPT_STYLE, CATALOG_PLATE_STYLE, CATALOG_PAY_TYPE, PAY_ICON_KEYS, page, PIN_JS, esc,
   TUTORIAL_BANNER, tutorialOpen, tutorialRow, SHOP_MAX, WALLET, withTicketDraws, seasonalDeals, shopEnds, TICKET_CURRENCIES, ticketCurrency, walletKey, addTickets, ticketsOf, walletName, balance, priceFor, drawable, ticketUnlockQuest, shopBanners, listedCurrency, catalogRow, catalogPlate,
-  dayLeft, drawsLeft, gachaListData, warrantFields, guardWarrant, warrantDedupe, warrantStripBytes, WARRANT_LIST_MAX, WARRANT_HARD_MAX, checkDraw, payDraw, drawState, drawEffect, drawResultFields, detailPage, oddsPage, catalogPage, gameYearOf, GAME_YEARS, hereYear, hereMark, hereRow, HERE_CSS, payGroupOf, isVip, medalSearch, stateOf, RESTORED_QUEST, isFreeLike, isFreeDaily, pinnable, pinnedBanner,
+  dayLeft, drawsLeft, gachaListData, warrantFields, guardWarrant, warrantDedupe, warrantStripBytes, WARRANT_LIST_MAX, WARRANT_HARD_MAX, checkDraw, payDraw, drawState, drawEffect, giftOf, drawResultFields, detailPage, oddsPage, catalogPage, gameYearOf, GAME_YEARS, hereYear, hereMark, hereRow, HERE_CSS, payGroupOf, isVip, medalSearch, stateOf, RESTORED_QUEST, isFreeLike, isFreeDaily, pinnable, pinnedBanner,
 };

@@ -69,7 +69,8 @@ function stripBytesOf(b, catalog, nameOf) {
 }
 
 // nameOf (Map medalId -> nome della tabella medal) attiva il controllo I-153; senza (prove sintetiche) come prima
-function masterRows(catalog, xmlSafe = WARRANT_XML_SAFE, nameOf = null) {
+function masterRows(catalog, xmlSafe = WARRANT_XML_SAFE, nameOf = null, skillMax = new Map()) {
+  const giftOf = (b) => { const g = gacha.giftOf(b); return g && { ...g, skillLv: g.skillId ? skillMax.get(g.skillId) || 1 : 0 }; };
   return [gacha.tutorialRow(), gacha.catalogRow(), ...catalog.banners.map((b, i) => {
     const bytes = stripBytesOf(b, catalog, nameOf), warrant = warrantOf(b, xmlSafe, bytes);
     if (bytes > gacha.WARRANT_LIST_MAX && !b.guarantee.pityLabel) {
@@ -78,7 +79,7 @@ function masterRows(catalog, xmlSafe = WARRANT_XML_SAFE, nameOf = null) {
     return gd.drawMedalTypeRow({
       drawMedalTypeId: b.drawMedalTypeId, name: b.name, payType: [1, 4, 5, 6, 7, 8, 9].includes(b.payType) ? b.payType : 1,
       price: (b.prices || []).length ? Math.max(0, b.prices[0]) : 1, sortId: 10 + i,
-      bannerUrl: `/web/gacha/img/${b.drawMedalTypeId}.png`, detailUrl: `/web/gacha/detail/${b.drawMedalTypeId}`, comment: warrant.comment || commentOf(b), warrant,
+      bannerUrl: `/web/gacha/img/${b.drawMedalTypeId}.png`, detailUrl: `/web/gacha/detail/${b.drawMedalTypeId}`, comment: warrant.comment || commentOf(b), warrant, gift: giftOf(b),
       benefitId: b.vipDraw ? VIP_BENEFIT_ID : 0, limitedVipCoins: process.env.KHUX_DEAL_VIP_FIELD === "1" ? gacha.vipCoinsOf(b) : 0,
     });
   })];
@@ -94,7 +95,8 @@ function main() {
   // nomi della tabella medal del master (quella che il client legge per la striscia), per il limite di I-153
   const medal = JSON.parse(fs.readFileSync(path.join(MASTER, 'medal.json'), 'utf8'));
   const nameOf = new Map(medal.map((r) => [r.medalId, r.name]));
-  const rows = masterRows(catalog, WARRANT_XML_SAFE, nameOf);
+  const skillMax = new Map(JSON.parse(fs.readFileSync(path.join(MASTER, 'skill.json'), 'utf8')).map((r) => [r.skillId, r.maxLv || 1]));
+  const rows = masterRows(catalog, WARRANT_XML_SAFE, nameOf, skillMax);
   fs.writeFileSync(path.join(MASTER, 'drawMedalType.json'), JSON.stringify(rows));
   const cat = catalog.banners.filter((b) => rows.find((r) => r.drawMedalTypeId === b.drawMedalTypeId)?.comment.startsWith('A <important>'));
   console.log(`drawMedalType.json: ${rows.length} righe (piastra Catalog + ${catalog.banners.length} banner)`);

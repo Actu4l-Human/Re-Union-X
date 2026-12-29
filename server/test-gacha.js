@@ -207,6 +207,17 @@ check(q.limitedDrawTicket1 === 2, 'biglietto Platinum scalato');
 // campi del risultato
 const r = g.drawResultFields([501, 502], [501]);
 check(JSON.stringify(r) === JSON.stringify({ gachaBonus: { addType: 1, number: 0, userMedalIds: [] }, firstGetUserMedalIds: [501], userMedalIds: [501, 502], effectNumbers: [0, 0] }), 'campi del risultato');
+// I-537: the gift of the window after the draw
+check(JSON.stringify(g.drawResultFields([501], [], [], { type: 3, num: 3, userMedalIds: [777] }).gachaBonus) === '{"addType":3,"number":3,"userMedalIds":[777]}', 'gachaBonus of a gift Medal');
+check(g.giftOf({ bonus: [] }) === null && g.giftOf({}) === null, 'giftOf: none');
+check(JSON.stringify(g.giftOf({ bonus: [[3, 90126, 1, 1114], [5, 48, 2]], guarantee: { pityGift: [3, 301684, 1] } })) === '{"type":3,"id":90126,"num":1,"skillId":1114}', 'giftOf: the first bonus');
+check(g.giftOf({ guarantee: { pityGift: [3, 301684, 1] } }).id === 301684, 'giftOf: the gift of the guarantee');
+{
+  const row = (gift) => require('./gacha-data').drawMedalTypeRow({ drawMedalTypeId: 1, name: 'x', payType: 1, price: 1, sortId: 1, bannerUrl: '', detailUrl: '', comment: '', gift });
+  const a = row({ type: 3, id: 90126, num: 1, skillId: 1114, skillLv: 20 }), b = row(null);
+  check([a.validAdd, a.addType, a.addId, a.addNum, a.addSkillType, a.addSkillId, a.addSkillLv].join() === '1,3,90126,1,3,1114,20', 'drawMedalType: gift with a skill');
+  check([b.validAdd, b.addType, b.addId, b.addNum, b.addSkillType].join() === '0,0,0,0,0' && Object.keys(a).join() === Object.keys(b).join(), 'drawMedalType: no gift');
+}
 // draw result overlays (plan 2026-11-23 draw-rare-effects; research tmp/gacha_re/rare_effect/report.txt): 2 = rainbow ring
 // (Draw_LimitRareMedal) on a 7-star that arrives with its guilt at the tier maximum; 1 = starburst (Draw_RareMedal), our
 // approximation (user 23-11): BOOSTED copies, and on banners whose top rarity is 6 or less every 5-star or better; else 0
@@ -245,6 +256,11 @@ check(st(sb({ catalogOnly: 'INCOMPLETE' })).text === 'Original details missing �
 check(st(sb({ lotCount: 5 })).text === 'This draw size is not available yet', 'stato dimensione');
 const notNow = sb({});
 check(JSON.stringify(g.stateOf(notNow, sctx)) === '{"key":"later","text":"Not in the Shop now"}', 'stato fuori periodo');
+{ // I-536: with the week it comes to the Shop, the list says the Monday (UTC); the Details page says the same day
+  const W = require('./clock').weekIndex(Date.parse('2027-01-04T09:00:00Z')), rw = { ...sctx, returnWeeks: new Map([[notNow.drawMedalTypeId, W]]) };
+  check(JSON.stringify(g.stateOf(notNow, rw)) === '{"key":"later","text":"In the Shop from Jan 4"}', 'state: the day it comes to the Shop');
+  check(g.stateOf(inShop, { ...rw, shown: new Set([inShop.drawMedalTypeId]) }).text === 'In the Shop now', 'state: in the Shop now, no day');
+}
 // banner del lancio (unlockQuest 0, Task 8b): mai «Unlocks after Story Quest 0», anche a inizio storia
 check(JSON.stringify(g.stateOf(sb({ unlockQuest: 0 }), { ...sctx, storyQuest: 0 })) === '{"key":"later","text":"Not in the Shop now"}', 'stato unlockQuest 0');
 check(g.shopBanners([sb({ unlockQuest: 0, start: '2016-04-07', end: '2016-04-30' })], { ...sctx, storyQuest: 0, storyDay: '2016-04-07' }).length === 1, 'unlockQuest 0: in lista dalla quest 0');
@@ -447,7 +463,7 @@ try {
     check(dn.includes(t), `T7: notReproduced ${k}`);
   }
   const dGift = g.detailPage(g6({ guarantee: { pityNames: ['dual meow wow'], pityStar: 4, pityGift: [3, 301684, 1] } }), { ...ex6, pityNames: [], pityIds: [] }, medalNames, sctx);
-  check(dGift.includes('Dual Meow Wow') && dGift.includes('sent to your Present Box (original: included in the draw)') && !dGift.includes('not reproduced yet'), 'T7: pityGift nel Present Box');
+  check(dGift.includes('Dual Meow Wow') && dGift.includes('is given with the draw within') && !dGift.includes('not reproduced yet'), 'T7: pityGift con l\'estrazione (I-537)');
   const op6 = g.oddsPage([{ banner: g6(), ex: ex6, medalNames }]);
   check(op6.includes('Tier 4 or lower') && op6.includes('one of the listed Medals'), `T7: odds con kind (${op6.replace(/<[^>]+>/g, ' ').slice(0, 400)})`);
   // fix 1: escape, nomi del master, boosted garantita a Tier
@@ -504,7 +520,26 @@ try {
     }
   }
   check(leaving > 0 && staying > 0, `shopEnds: ${leaving} deals leave, ${staying} stay`);
-} catch (err) { errors.push(`shopEnds: eccezione ${err.stack}`); }
+
+  // I-536: compare each predicted return with the first Monday the actual Shop has room for the deal.
+  let back = 0;
+  for (const q of [100, 201, 260, 400, 560, 700, 900]) {
+    const week = clock.weekIndex(U(2026, 12, 26)), rot = { day: gd.storyDay(cat, q), week: week - 1 };
+    const shopWeek = gd.shopWindow(cat, q, week, rot);
+    const weeks = Array.from({ length: shopWeek.n }, (_, j) => {
+      const { from, to } = gd.shopWindow(cat, q, week + j, rot);
+      const seasonal = seasonBanners(cat.banners, clock.weekStartOf(week + j), (b) => b.unlockQuest <= q && g.drawable(b, sizes)).flatMap((s) => s.banners);
+      return new Set(g.shopBanners(cat.banners, { storyQuest: q, shopFrom: from, shopTo: to, sizes, show, seasonal }).map((b) => b.drawMedalTypeId));
+    });
+    const returns = g.shopReturnWeeks(cat, { storyQuest: q, week, rot, shopWeek, sizes, show, shown: weeks[0] });
+    for (const { drawMedalTypeId: id } of cat.banners) {
+      const first = weeks.findIndex((list) => list.has(id));
+      check(returns.get(id) === (first > 0 ? week + first : undefined), `shopReturnWeeks ${q}: ${id}, first listed at offset ${first}`);
+    }
+    back += returns.size;
+  }
+  check(back > 0, 'shopReturnWeeks: some banner comes back');
+} catch (err) { errors.push(`Shop rotation: eccezione ${err.stack}`); }
 
 // a deal ends the day it is out of the Shop, whether the rotation, the end of its season or another season takes it out
 try {
@@ -528,6 +563,11 @@ try {
   is(end(oldest, '2027-11-22T12:00', [...Array.from({ length: g.SHOP_MAX - 1 }, () => all()), past]), '2027-12-07T00:00', 'a season begins and the Shop is full');
   const kept = mk({ start: '2016-05-01', end: '2016-05-08' });
   is(end(kept, '2027-01-04T12:00', [], kept), null, 'kept by the player');
+  const week = clock.weekIndex(time('2027-01-04T12:00')), rot = { day, week };
+  const cat = { story: [[1, 525, day], [526, 600, '2017-01-05']], banners: [tickets, holiday, kept] };
+  const shown = new Set([holiday.drawMedalTypeId, kept.drawMedalTypeId]);
+  const returns = g.shopReturnWeeks(cat, { storyQuest: 525, week, rot, shopWeek: gd.shopWindow(cat, 525, week, rot), sizes, shown, pinned: kept });
+  check(returns.get(tickets.drawMedalTypeId) === week + 1 && returns.size === 1, 'only the displaced ticket deal returns after the holiday');
 } catch (err) { errors.push(`shopEnds, seasons: eccezione ${err.stack}`); }
 
 // stagionali e fissato (Shop sp3, spec 4.2/6.2): ordine, doppioni, payType 8, tetto
@@ -1108,7 +1148,7 @@ try {
   check(pc728(7) > 99 && page(b728, e728).includes('not proven'), `I-421 B0728: slot generali 7★ ${pc728(7).toFixed(1)} e nota`);
   for (const rid of ['B0521', 'B0522']) {
     const b = cat.banners.find((x) => x.rowId === rid), ex = gd.expandPool(b, cat, b.start);
-    const pc = dist(b, ex, 2000);
+    const pc = dist(b, ex, 20000); // 2,000 draws missed the 3 % margin by chance now and then
     check(Math.abs(pc(5) - 50) < 3 && Math.abs(pc(6) - 40) < 3 && Math.abs(pc(7) - 10) < 2 && page(b, ex).includes('which one was opened'),
       `I-421 ${rid}: ${pc(5).toFixed(1)}/${pc(6).toFixed(1)}/${pc(7).toFixed(1)} e nota`);
   }

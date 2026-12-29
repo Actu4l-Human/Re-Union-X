@@ -7,6 +7,10 @@ This file exists **only to restart**: current state and next step. Problems are 
 [docs/journal/fino-al-2026-10-16.md](docs/journal/fino-al-2026-10-16.md), the state blocks from 17 to 22 October in
 [docs/journal/2026-10-22.md](docs/journal/2026-10-22.md)).
 
+## 27-12: player reports being fixed, local commits only (read first)
+
+**PUBLISHED 28-12 (owner order): app 0.2.34 and package 2026-12-28.2253** (resources 357, revision 529; I-485..I-538; #updates msg 1587228249929556180 and 1587228642063159307). The answers to the GitHub issues are not sent. For the next package: master revision above 529, resources above 357, `server/master_data` and `server/game_data` regenerated. Full master regeneration needs every source variable, `KHUX_PVP_SRC` included (without it the PvP rows vanish without a warning): run `tmp/genmaster.sh` of the project folder. New Special quests: run `gen_story_maps.py` on `stage_gen/special_cfg.json` BEFORE the resource build (it stops without their maps, I-530), then `make_special_banners.py --section special`; new events: `make_event_banners.py`, then `--section event`. `gen_story_maps.py` keeps every room in memory and needs over 8 GB when the cache of the event maps is empty: a run stopped for lack of memory goes on from the cache when it is started again. When the server tests run in parallel, test-keyblades, test-multi-clock, test-orgxiii-migration and test-package-save can fail: run them alone.
+
 ## 05-11 late night: research round finished (START HERE on 06-11)
 
 Next step agreed with the user: **write one summary of all the 05-11 research, split into proven / probable / still unknown, then evaluate together** (no bench or master change before that). Sources to summarise:

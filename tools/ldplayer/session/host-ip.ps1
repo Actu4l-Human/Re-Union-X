@@ -48,11 +48,13 @@ unique_subject = no
 [pol]
 commonName = supplied
 "@
+  $ErrorActionPreference = 'Continue'   # openssl writes its progress on stderr, which PowerShell 5.1 turns into errors
   & $openssl req -new -key (Join-Path $certs 'server.key') -config $cnf -out "$work\server.csr"
   if ($LASTEXITCODE) { throw 'openssl req failed' }
   & $openssl ca -batch -config "$work\ca.cnf" -cert (Join-Path $certs 'ca.crt') -keyfile (Join-Path $certs 'ca.key') -in "$work\server.csr" `
     -out "$work\server_new.crt" -startdate 20200101000000Z -enddate 20351231000000Z -extfile $cnf -extensions ext -notext 2>$null
   if ($LASTEXITCODE) { throw 'openssl ca failed' }
+  $ErrorActionPreference = 'Stop'
   Copy-Item -Force $crt "$crt.bak"
   Copy-Item -Force "$work\server_new.crt" $crt
   Write-Host "server.crt now lists $ip (previous one in server.crt.bak)"

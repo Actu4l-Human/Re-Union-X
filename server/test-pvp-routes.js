@@ -214,7 +214,9 @@ const tests = {
     const pvp = r.respond('/pvp/keyblade', 'GET', null).body.pvp;
     assert.deepStrictEqual(pvp.keybladeIds, []);
     assert.strictEqual(pvp.userDecks.length, 1);
-    assert.ok(pvp.userDecks[0].deckMedals.some((x) => x > 0));
+    // I-499: no PvP week = an empty setup, so no Medal is marked as equipped in PvP (it was filled with the strongest ones)
+    assert.ok(pvp.userDecks[0].deckMedals.length > 0 && pvp.userDecks[0].deckMedals.every((x) => x === 0));
+    assert.strictEqual(pvp.userDecks[0].petBaseSlotMedal, 0);
   },
   pet_slot_not_duplicated() {
     // I3: a pet 6th-slot medal already in a PvP setup is sent as 0

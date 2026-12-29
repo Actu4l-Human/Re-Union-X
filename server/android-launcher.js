@@ -7,7 +7,7 @@ const pkg = path.dirname(__dirname);
 const data = path.join(pkg, '..', 'data');
 const logs = path.join(data, 'logs');
 const logFile = path.join(logs, 'server.log');
-const launcherVersion = '0.2.33';
+const launcherVersions = ['0.2.33', '0.2.34'];
 
 function readConfig(filename, maxBytes, optional = false) {
   const stat = fs.lstatSync(filename, { throwIfNoEntry: !optional });
@@ -18,7 +18,7 @@ function readConfig(filename, maxBytes, optional = false) {
   return fs.readFileSync(filename);
 }
 
-function packageSettings(bytes) {
+function packageSettings(bytes, installedVersion) {
   const env = Object.create(null);
   for (const raw of bytes.toString('utf8').split(/\r?\n/)) {
     const line = raw.trim();
@@ -33,9 +33,11 @@ function packageSettings(bytes) {
     if (!env[key]) throw new Error('[RX-AVD] Missing package setting: ' + key);
   }
   if (!/^\d+$/.test(env.KHUX_REVISION)) throw new Error('[RX-AVD] Invalid KHUX_REVISION.');
-  if ([process.env.RX_APP_VERSION, env.RX_APP_VERSION].some(v => v && v !== launcherVersion)) {
+  const version = process.env.RX_APP_VERSION || installedVersion || env.RX_APP_VERSION;
+  if ((version && !launcherVersions.includes(version)) || (env.RX_APP_VERSION && env.RX_APP_VERSION !== version)) {
     throw new Error('[RX-AVD] Launcher version changed.');
   }
+  if (version) env.RX_APP_VERSION = version;
   return env;
 }
 
@@ -91,7 +93,7 @@ function ensureLauncherLog() {
   return 'late-tee';
 }
 
-function configureAndroidLauncher() {
+function configureAndroidLauncher(installedVersion) {
   if (path.basename(pkg) !== 'pkg') return false;
   const android = process.platform === 'android' || externalPath(pkg).endsWith('/Android/data/org.reunionx.app/files/pkg');
   if (android && !fs.existsSync('/system/lib64/libndk_translation.so')) return false;
@@ -99,7 +101,7 @@ function configureAndroidLauncher() {
   const state = readConfig(path.join(data, 'server.state'), 4096, !android);
   if (!state) return false;
   const logMode = ensureLauncherLog();
-  const config = packageSettings(readConfig(path.join(pkg, 'package.env'), 65536));
+  const config = packageSettings(readConfig(path.join(pkg, 'package.env'), 65536), installedVersion);
   const save = selectedSave(state);
   const settings = readConfig(path.join(data, 'settings.properties'), 65536, true);
   const props = Object.create(null);
@@ -110,7 +112,7 @@ function configureAndroidLauncher() {
   Object.assign(config, {
     KHUX_HTTP_PORT: '8080', KHUX_HTTPS_PORT: '8443', KHUX_DNS: '0', KHUX_BIND_HOST: '127.0.0.1',
     KHUX_PUBLIC_URL: 'http://127.0.0.1:8080', KHUX_SESSION_BASE: 'http://127.0.0.1:8080',
-    KHUX_SAVE: save, RX_APP_VERSION: launcherVersion, KHUX_LOG_DIR: logs,
+    KHUX_SAVE: save, KHUX_LOG_DIR: logs,
     KHUX_RESOURCE_DIR: path.join(pkg, 'resources'), KHUX_RESOURCE_STATE: path.join(data, 'resource.state'),
     KHUX_RESOURCE_REMOTE: 'serrandapaladin/asset-mirror@pkg', KHUX_PYTHON: '/nonexistent',
     KHUX_FREE_AP_REFILL: props.freeAp === 'true' ? '1' : '0', KHUX_JP_VOICES: props.jpVoices === 'true' ? '1' : '0',
@@ -129,4 +131,4 @@ function configureAndroidLauncher() {
   return true;
 }
 
-module.exports = { configureAndroidLauncher, launcherVersion };
+module.exports = { configureAndroidLauncher, launcherVersions };

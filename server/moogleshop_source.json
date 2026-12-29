@@ -6243,6 +6243,24 @@
     "2099-12-31"
    ],
    "source": "ours (user 03-12 / 09-12)"
+  },
+  {
+   "key": "tm.163.2019-12-01",
+   "tab": "items",
+   "item": {
+    "itemType": 3,
+    "itemId": 9000163,
+    "itemNum": 15
+   },
+   "price": 800,
+   "payType": 1,
+   "count": 0,
+   "weekly": true,
+   "window": [
+    "2019-12-01",
+    "2019-12-16"
+   ],
+   "source": "khuxwiki «Moogle Shop from X to Y» (medal page); format of 63137/63138"
   }
  ]
 }

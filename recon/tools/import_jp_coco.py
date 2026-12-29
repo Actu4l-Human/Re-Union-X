@@ -216,6 +216,8 @@ for ln, line in enumerate(open(args.list, encoding='utf-8'), 1):
                 if not m:
                     sys.exit('%s:%d: graftww= non valido %r' % (args.list, ln, c))
                 opts.setdefault('graftww', []).append((m.group(1), m.group(2), int(m.group(3)), int(m.group(4))))
+        elif p.startswith('geom='):             # geom=P/W: place and size of widget W under P from the JP revision (served WW layout)
+            opts.setdefault('geom', []).extend(x for x in p[5:].split(',') if x)
         elif p.startswith('restyle='):          # restyle=W1,W2: texture dei widget dalla revisione JP (layout WW servito)
             opts.setdefault('restyle', []).extend(x for x in p[8:].split(',') if x)
         elif p.startswith('patch='):            # patch=recipe[,...]: files the WW client needs next to the JP layout
@@ -455,6 +457,29 @@ def graft_widget(data, jp_file, name):
     return None
 
 
+GEOM_KEYS = ('x', 'y', 'width', 'height', 'areaWidth', 'areaHeight', 'ignoreSize', 'anchorPointX', 'anchorPointY', 'hAlignment', 'vAlignment',
+             'positionPercentX', 'positionPercentY', 'sizePercentX', 'sizePercentY')
+
+
+def geom_widget(data, jp_file, path):
+    """Option geom= (served WW roots only): place and size of widget W under its parent P (path «P/W») from the JP revision; texts,
+    font and colours stay WW (I-514: the damage range of MedalInfo_Information2_ver240, rev. 00315559)"""
+    if not jp_file:
+        return 'JP revision absent'
+    pname, _, name = path.rpartition('/')
+
+    def pick(d):
+        return [c for n in walk_widgets(d.get('widgetTree') or {}) if (n.get('options') or {}).get('name') == pname
+                for c in n.get('children') or [] if (c.get('options') or {}).get('name') == name]
+    a, b = pick(data), pick(load_json(jp_file))
+    if len(a) != 1 or len(b) != 1:
+        return 'widget found %d times in the WW layout, %d in the JP one' % (len(a), len(b))
+    for k in GEOM_KEYS:
+        if k in b[0]['options']:
+            a[0]['options'][k] = b[0]['options'][k]
+    return None
+
+
 def graft_ww_widget(data, src_layout, name, x, y):
     """Opzione graftww= (solo radici WW servite): copia il widget name (con i figli) da un altro layout WW
     servito, sotto il genitore con lo stesso nome, alla posizione x, y. Per i nodi che il client cerca in
@@ -650,6 +675,12 @@ for root, opts in roots:
                 r['block'].append('%s: graftww %s: %s' % (root, g, err))
             else:
                 r['warn'].append('widget %s innestato da %s (%d, %d)' % (g, lay, gx, gy))
+        for w in opts.get('geom', []):
+            err = geom_widget(pre[root][1], jp_path(root), w)
+            if err:
+                r['block'].append('%s: geom %s: %s' % (root, w, err))
+            else:
+                r['warn'].append('place and size of %s from the JP (rev %s)' % (w, PIN.get(root, 'current')))
         for w in opts.get('restyle', []):
             done, err = restyle_widget(pre[root][1], jp_path(root), w)
             if err:
@@ -658,8 +689,8 @@ for root, opts in roots:
                 r['warn'].append('texture di %s dal JP: %s' % (w, '; '.join(done)))
         plan[root] = ('jp', src, pre[root][1])
         todo = [(root, 'pre')]
-    elif opts.get('graft') or opts.get('graftww') or opts.get('restyle'):
-        r['block'].append('graft=/graftww=/restyle= solo per un layout WW servito')
+    elif opts.get('graft') or opts.get('graftww') or opts.get('restyle') or opts.get('geom'):
+        r['block'].append('graft=/graftww=/restyle=/geom= solo per un layout WW servito')
         todo = []
     elif jp_path(root):
         r['kind'] = 'jp'

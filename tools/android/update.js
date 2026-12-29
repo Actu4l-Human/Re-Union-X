@@ -8,7 +8,7 @@
 // The app updates its data by itself (Settings > Check for updates), which puts the official code in place of ours. So: first the app, then this.
 // It merges the official commit the app's code comes from and nothing after it: newer code can need data the app does not have yet.
 // The merge and the tests run in a worktree of their own. After a conflict or a failing test the checkout and the app are as before.
-// It also fixes a bug in the program of the installed game (game-fix.js). That goes when the app builds the game again, and comes back with this.
+// Older game builds can still need the loading-screen fix (game-fix.js). App 0.2.34 builds the game with it.
 'use strict';
 const { execFileSync, spawn } = require('child_process');
 const crypto = require('crypto');
@@ -149,14 +149,24 @@ function* blobs(dir, ids) {
 // version since our last merge that has them. Packages are made on Windows, so most of their files have the line ends of Windows.
 /** the last official commit with the app's code, or what is wrong with the closest one */
 function officialCommit(device, root, base, theirs) {
-  const versions = [...lines(git(root, 'rev-list', `${base}..${theirs}`, '--', ...CODE)), base], there = new Map(), forms = new Map();
+  const versions = [...lines(git(root, 'rev-list', `${base}..${theirs}`, '--', ...CODE)), base], there = new Map(), forms = new Map(), normalized = new Map();
   let closest;
   for (const [i, commit] of versions.entries()) {
     const files = lines(git(root, 'ls-tree', '-r', commit, 'server', 'recon/out')).filter((l) => /\tserver\/|_ww431\.json$/.test(l)).map((l) => ({ id: l.slice(12, 52), name: l.slice(53) }));
     const names = files.map((f) => f.name).filter((n) => !there.has(n)), hashes = device.hashes('pkg', names);
     for (const n of names) there.set(n, hashes.get(n));
     for (const [id, data] of blobs(root, files.map((f) => f.id).filter((x) => !forms.has(x)))) forms.set(id, [sha256(data), sha256(Buffer.from(data.toString('latin1').replace(/\n/g, '\r\n'), 'latin1'))]);
-    const wrong = files.filter((f) => there.get(f.name) && !forms.get(f.id).includes(there.get(f.name))).map((f) => f.name);
+    const mismatches = files.filter((f) => there.get(f.name) && !forms.get(f.id).includes(there.get(f.name)));
+    // The December 28 package has scripts with both LF and CRLF. Pull only those the two whole-file hashes could not match.
+    const scripts = mismatches.map((f) => f.name).filter((n) => n.endsWith('.js') && !normalized.has(n));
+    if (scripts.length) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reunionx-code-'));
+      try {
+        device.pull('pkg', scripts, dir);
+        for (const n of scripts) normalized.set(n, sha256(Buffer.from(fs.readFileSync(path.join(dir, n), 'latin1').replace(/\r\n/g, '\n'), 'latin1')));
+      } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    }
+    const wrong = mismatches.filter((f) => normalized.get(f.name) !== forms.get(f.id)[0]).map((f) => f.name);
     if (!wrong.length) return { commit: i ? git(root, 'rev-parse', `${versions[i - 1]}^`) : theirs };   // with what follows it, up to the next change of the code
     if (!closest || wrong.length < closest.wrong.length) closest = { commit, wrong };
   }
@@ -323,19 +333,19 @@ async function update({ root = ROOT, official = OFFICIAL, backups = BACKUPS, dev
   fs.mkdirSync(path.join(work, 'tmp'));
   git(root, 'worktree', 'add', '--quiet', '--detach', tree, 'HEAD');
   try {
-    if (!news && !different(device, tree, tracked(tree, ...CODE)).length) {
+    if (news) startMerge(tree, target);
+    const { launcherVersions } = require(path.join(tree, 'server', 'android-launcher.js'));
+    if (!launcherVersions.includes(app)) throw new Stop(`The app is version ${app} and our server knows ${launcherVersions.join(', ')}. Check server/android-launcher.js with the new app first.`);
+    if (!news && stamp?.launcher === app && !different(device, tree, tracked(tree, ...CODE)).length) {
       if (!replace(device, tree, [], backups, say)) say('The app already has our version.');
     } else {
-      if (news) startMerge(tree, target);
-      const { launcherVersion } = require(path.join(tree, 'server', 'android-launcher.js'));
-      if (app !== launcherVersion) throw new Stop(`The app is version ${app} and our server knows ${launcherVersion}. Check server/android-launcher.js with the new app first.`);
       copyData(device, tree);
       if (news) finishMerge(tree, pkg);
       say('Running the tests. This takes a few minutes...');
       await test(tree, target, say);
       if (place() !== start) throw new Stop('Your checkout changed while the tests ran. Run this again.');
       if (news) { git(root, 'merge', '--quiet', '--ff-only', git(tree, 'rev-parse', 'HEAD')); say(`The official changes are now in your branch: "Merge official package ${pkg}".`); }
-      install(device, tree, { package: pkg, official: target }, backups, say);
+      install(device, tree, { package: pkg, official: target, launcher: app }, backups, say);
     }
     if (newer) say(newer);
   } finally {

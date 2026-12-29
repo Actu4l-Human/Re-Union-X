@@ -1005,6 +1005,8 @@ console.log('burst-anim-fix:', JSON.stringify(animFix.applyBurstAnim(bursts, ani
 
 fs.mkdirSync(OUT, { recursive: true });
 if (stagesOut) fs.writeFileSync(stagePath, JSON.stringify(stagesOut));
+// gauge cost and variable power after version 2.3.1 (I-506)
+console.log('burst-original-fix:', require('./burst-original-fix').originalFix(bursts).length, 'rows');
 // Imitation Medals (I-437): the deck position of the copied Medal, read from the attack's text
 for (const b of bursts) b.imitation = require('./burst-imitation').imitationOffset(b.description);
 for (const b of bursts) b.attributeChange = require('./burst-next-medal').nextMedalChange(b.description); // I-464
@@ -1086,7 +1088,7 @@ fs.writeFileSync(path.join(OUT, 'stamp.json'), JSON.stringify(require('./stamp-t
 // valore ogni 1%, peso uniforme (medal-guilt.js guiltProbRows; prima vuota)
 const guiltProb = guilt.guiltProbRows();
 fs.writeFileSync(path.join(OUT, 'guiltProb.json'), JSON.stringify(guiltProb));
-if (enemies) { require('./enemy-name-fix').applyEnemyNameFix(enemies); fs.writeFileSync(path.join(OUT, 'enemy.json'), JSON.stringify(enemies)); }
+if (enemies) { require('./enemy-name-fix').applyEnemyNameFix(enemies); require('./enemy-original-fix').enemyOriginalFix(enemies); fs.writeFileSync(path.join(OUT, 'enemy.json'), JSON.stringify(enemies)); }
 // Moogle Shop: moogleshop + shuffleskill 1-13 and the row windows (I-164, make-moogleshop.js); the patches below add the rest
 require('./make-moogleshop').main(OUT);
 // x3 [ex tres]: lsiGame (Classic Kingdom) + xtresMisc (I-391, make-xtres.js)
@@ -1111,6 +1113,10 @@ const gachaCatalog = path.join(__dirname, 'game_data', 'gacha_catalog.json');
 if (fs.existsSync(gachaCatalog)) require('./make-boosted-medals').patch(OUT, gachaCatalog);
 // Nova: addGuiltBurstLv/Max 1/5 sulle righe (e boosted) che un preset «guilt: max» puo' consegnare (I-149)
 if (fs.existsSync(gachaCatalog)) require('./make-nova-rows').patch(OUT, gachaCatalog);
+// I-524: trait slots of the 2021 worldwide table (after the boosted copies, before the trait groups)
+require('./trait-slots-2021').patch(OUT);
+// I-528: attach points of the Spirit parts, from the same table
+require('./pet-offsets-2021').patch(OUT);
 // Trait dalla fusione (I-084 A): shuffleSkillGroupId per nome (dopo le boosted) e ruota sugli 11 trait originali
 // (dopo make-pet-tables, che ha i Special Trait da cui si copiano le righe 14-17)
 require('./make-trait-groups').patch(OUT);
@@ -1128,6 +1134,8 @@ require('./make-sell-ticket').patch(OUT);
 require('./medal-art').patch(OUT);
 // Original LV 1 stats and max levels (7★ = LV 120) of the rows built with their maximum only (medal-level.js, I-476)
 require('./medal-level').patch(OUT);
+// Limits of the Boost Medals: Prime 2000, SN+ 3000, SN++ 5000 (medal-boost-cap.js, I-489)
+require('./medal-boost-cap').patch(OUT);
 // Subslot bonus of a Tier 10 Medal (make-subslot-tier.js, I-475)
 require('./make-subslot-tier').patch(OUT);
 // Livelli Lux 302-999 ricostruiti e misc 100 = 999 (make-lux-levels.js, richiesta dell'utente 19-10)

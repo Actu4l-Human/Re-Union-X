@@ -689,6 +689,16 @@ const tests = {
     const kept = build(eventFixture([eventRow('WW-E1-1', 'one-off event', '2016-06-06', '2016-06-13', ['Trickmaster'], { data: { hp: 'yes (2016 row)' } })])).index.entries[0];
     assert.ok(!kept.reconstructed.includes('eventCoins'));
   },
+  row_without_lux() {
+    // I-492: 1001 Red Trident Tail has no Lux, Munny nor EXP in the 2016 table: from the Trident Tail (9), in proportion to the HP
+    const { fillPay } = require('./make-raid');
+    const row = (raidEnemyId, weakness, hp, pay, parts = []) => ({ raidEnemyId, weakness, hp, validParts: parts.length, parts, luxAttack: pay, luxSuppress: pay, moneyAttack: pay, moneySuppress: pay, expAttack: pay.map((x) => (x ? 48 : 0)), expSuppress: pay.map((x) => (x ? 20 : 0)) });
+    const src = new Map([row(9, 1, [18000, 54000, 0], [405, 1620, 0], [92]), row(92, 2, [900, 2700, 0], [135, 540, 0]), row(1001, 1, [36000, 54000, 0], [0, 0, 0], [12]), row(12, 2, [7000, 9000, 0], [0, 0, 0]),
+      row(7, 1, [100, 100, 0], [5, 5, 0])].map((r) => [r.raidEnemyId, r]));
+    const out = fillPay(src, { 1001: 9, 7: 9, 5: 9 });
+    assert.deepStrictEqual([out.get(1001).luxAttack, out.get(12).luxAttack, out.get(1001).expAttack], [[810, 1620, 0], [270, 540, 0], [48, 48, 0]]);
+    assert.deepStrictEqual([src.get(1001).luxAttack, out.get(7).luxAttack], [[0, 0, 0], [5, 5, 0]], 'the source and a row that pays stay');
+  },
   old_hp_scale_labelled() {
     // fix round 1, user decision I-1 (b): 2016-11 to 2018-08 without an original row, HP is the boss's own 2016 row (its growth
     // shape) scaled by date, log-linear and monotone, from x1 on 2016-10-31 to 1 billion at LV 30 on 2018-09-11 (RAID_VALUES.md:

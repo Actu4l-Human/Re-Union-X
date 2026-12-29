@@ -62,7 +62,15 @@ const evIds = require('./make-event-enemies').eventIds(evSrc);
 // the Coliseum rows of Parts 3, 3b and 4 are raw original ReLux / rule rows with their real Upright/Reversed buffs too
 const mc = require('./make-colosseum');
 const colIds = new Set([...mc.PART3_ENEMY_IDS, ...mc.PART3B_ENEMY_IDS, ...mc.PART4_ENEMY_IDS]);
-const bogus = master.filter((e) => !evIds.has(e.enemyId) && !colIds.has(e.enemyId) && !donorWhole.has(e.enemyId) && (e.bufAttackUpright || e.bufDefenseUpright || e.bufAttackReverse || e.bufDefenseReverse));
+// the High Score point rows (hsc-score.js, I-519) are copies of a base or event row: the same buffs as a row with their name and last digits
+const { isScoreRow } = require('./hsc-score');
+const buffs = (e) => JSON.stringify([e.name, ...st.KEYS.map((k) => e[k] ?? 0)]);
+const sources = new Map();
+for (const e of master) if (!isScoreRow(e.enemyId)) sources.set(e.enemyId % 100000, (sources.get(e.enemyId % 100000) || new Set()).add(buffs(e)));
+const allBuffs = new Set([...sources.values()].flatMap((x) => [...x]));
+const badScore = master.filter((e) => isScoreRow(e.enemyId) && !(sources.get(e.enemyId % 100000) || allBuffs).has(buffs(e)));
+check(badScore.length === 0, `High Score rows with other buffs than their source: ${badScore.length} (${badScore.slice(0, 5).map((e) => e.enemyId)})`);
+const bogus = master.filter((e) => !isScoreRow(e.enemyId) && !evIds.has(e.enemyId) && !colIds.has(e.enemyId) && !donorWhole.has(e.enemyId) && (e.bufAttackUpright || e.bufDefenseUpright || e.bufAttackReverse || e.bufDefenseReverse));
 check(bogus.length === 0, `buff Upright/Reversed rimasti: ${bogus.length} (${bogus.slice(0, 5).map((e) => e.enemyId)})`);
 if (evSrc) {
   const moved = master.filter((e) => evIds.has(e.enemyId) && evSrc.enemies[e.enemyId]?.row

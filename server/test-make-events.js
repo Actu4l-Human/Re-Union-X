@@ -352,6 +352,8 @@ const tests = {
     assert.strictEqual(entry(out, 'E-1').days, undefined);
     const daily = build([record('E-D', [quest(700060, 1, [501])], { evStage: [donorEv({ startTime: '2019-04-01 07:00:00', endTime: '2019-04-02 06:59:59' })] })]);
     assert.strictEqual(entry(daily, 'E-D').days, undefined);
+    // I-494: a window that ends before it starts (a wrong year) stops the run, it is not a short window
+    assert.throws(() => build([record('E-W', [quest(700061, 1, [501], { window: ['2017-01-19', '2016-01-26'] })])]), /E-W.*ends before it starts/);
   },
   // Event Catalog banner (Task 5): evStage catalogEvStage of the config, the Training Grounds quest of the Special Catalog, Details ->
   // /web/event/catalog, as the Raid Catalog banner; only when that stage row is in the master; never a record's id
@@ -1831,6 +1833,19 @@ const tests = {
     assert.deepStrictEqual(qs[0].labels, []);
     assert.strictEqual(qs[1].reason, 'objectiveMismatch');
     assert.strictEqual(qs[1].why, REAL_CONFIG.reasonText.objectiveMismatch);
+  },
+  // I-520: the generic khuxwiki page of another run (its number is not the one served): the original texts and prizes of all the objectives;
+  // a different wording with the same number stays as the page writes it
+  objectives_of_another_run() {
+    const o = (code, text, num, reward, more) => ({ ...objective(code, text, reward), num, ...more });
+    const cid = { type: 3, id: 90011, num: 3 }, jewels = { type: 2, id: 0, num: 30 };
+    const out = build([record('E-G', [
+      quest(701120, 1, [501], { objectives: [o(3, 'Defeat 4 or more enemies', 25, cid, { donorText: 'Defeat 25 or more enemies', donorReward: jewels }), o(29, 'Collect 500 or more Lux', 500, cid, { donorReward: jewels })] }),
+      quest(701121, 1, [501], { objectives: [o(7, 'Clear in 4 turns', 4, cid, { donorText: 'Complete within 4 turns', donorReward: jewels })] })])]);
+    const [a, c] = entry(out, 'E-G').quests.map((q) => out.stage.find((s) => s.stageId === q.stageId));
+    assert.deepStrictEqual([a.submissionName.slice(0, 2), a.submissionNum.slice(0, 2), a.submissionRewardType.slice(0, 2), a.submissionItemNum.slice(0, 2)],
+      [['Defeat 25 or more enemies', 'Collect 500 or more Lux'], [25, 500], [2, 2], [30, 30]]);
+    assert.deepStrictEqual([c.submissionName[0], c.submissionRewardType[0]], ['Clear in 4 turns', 3]);
   },
   // I-251 (user 10-11): an objective decided for the donor carries objectiveResolved, not objectiveMismatch, in the private
   // record: the quest is served with the donor code / num / reward exactly as recorded (the note is not a hold)

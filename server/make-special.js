@@ -136,12 +136,13 @@ function lookups(m) {
   // Spirit parts (03-11): «Spirit: Name» -> petPartsId of the master petParts row with that name (0 = no row)
   const petPartId = (name) => ((m.petParts || []).find((r) => r.name === String(name).trim()) || {}).petPartsId || 0;
   // map form of an enemy (as enemy_id of gen_story_maps.py): target 1xxxx, others 8xxxx, otherwise the smallest id
+  const baseEnemyId = (name) => named(name).map((e) => e.enemyId).sort((a, b) => a - b)[0] || 0;
   const mapEnemyId = (name, target) => {
     const ids = named(name).map((e) => e.enemyId).sort((a, b) => a - b);
     return ids.find((i) => (target ? i >= 10000 && i < 20000 : i >= 80000 && i < 90000)) || ids[0] || 0;
   };
   return {
-    enemyId, medalId, materialId, avatarPartId, petPartId, mapEnemyId, avatarParts: m.avatarParts || [],
+    enemyId, medalId, materialId, avatarPartId, petPartId, mapEnemyId, baseEnemyId, avatarParts: m.avatarParts || [],
     titleId: (name) => ((m.title || []).find((r) => r.title === name) || {}).titleId || 0,
     keybladeId: (name) => ((m.keyblade || []).find((k) => k.name === name && !k.lv) || {}).keybladeId || 0,
     skillId: (name) => ((m.skill || []).find((s) => s.name === name) || {}).skillId || 0,
@@ -845,6 +846,19 @@ function build(rules, catalogue, masterRows, look = {}) {
       }
       for (const s of stages) if (!s.bonusDrop) s.bonusDrop = false;
     }
+    // I-490: ownDrops {quest name: [medal id]}: each quest drops its own Medals (the khuxwiki page of the quest: «the Player can
+    // easily farm ... Medals»), not all those of the series. The rows already exist (this entry or an earlier one); layoutDrops
+    // keeps the enemies of the map as they were: only the reward of each enemy changes (mapsOf)
+    for (const [quest, ids] of Object.entries(en.ownDrops || {})) {
+      const st = stages.find((s) => s.quest === quest);
+      if (!st) throw new Error(`special: ${en.key}: ownDrops quest «${quest}» not in the entry`);
+      st.layoutDrops = st.dropRewardIds;
+      st.dropRewardIds = ids.map((id) => {
+        const row = rewardRows.find((x) => entryDropIds.includes(x.rewardId) && x.id[0] === id) || rewardRows.find((x) => x.type[0] === 3 && x.id[0] === id && x.num[0] === 1 && x.validReward === 1);
+        if (!row) throw new Error(`special: ${en.key}: ownDrops Medal ${id} has no reward row`);
+        return row.rewardId;
+      });
+    }
     // first-clear item of a quest (entry clearItems {quest name: {type, id, num}}): the keyblade of «A New Keyblade: Moogle
     // O' Glory» (I-278); the client builds the BattleResult_KB popup from these stage fields
     for (const [quest, it] of Object.entries(en.clearItems || {})) {
@@ -857,7 +871,7 @@ function build(rules, catalogue, masterRows, look = {}) {
     const stageIds = stages.map((s) => s.stageId);
     if (stageIds.some((id) => CLIENT_DROPPED.includes(id))) throw new Error(`special: ${en.key}: stage 95100/95200`);
     evStageRows.push(evStageRow(en.evStageId, stageIds, { resetFlag: base.resetGroup ? 1 : 0 }));
-    entries.push({ ...base, stageIds, useAp, stages, dropRewardIds });
+    entries.push({ ...base, stageIds, useAp, stages, dropRewardIds: en.ownDrops ? [...new Set(stages.flatMap((s) => s.dropRewardIds))] : dropRewardIds });
   }
   // I-348: the weeks of the original weekly rotation of a donorStages entry (rules.donorWeeks, comment above DONOR_STAGES_SRC)
   for (const w of (rules.donorWeeks || []).filter((x) => x.of)) {
@@ -905,6 +919,48 @@ const KM_MATERIALS = (() => {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'special_km_materials.json'), 'utf8')).quests || {}; } catch { return {}; }
 })();
 
+// I-505: rooms, teams and treasures of the quest's khuxwiki page (recon/tools/make_special_layouts.py)
+const LAYOUTS = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'special_layouts.json'), 'utf8')).quests || {}; } catch { return {}; }
+})();
+
+// The map entry of a quest with a layout, from its one-room entry: gen_story_maps.py builds «areas» as the event quests with several
+// rooms. The number of enemies with a drop stays the one of the one-room map (a team each in turn, the target always). Enemies by
+// their base row, the one the objectives name.
+function layoutEntry(map, layout, row, baseEnemyId) {
+  const objective = new Set(row.submissionId.filter((id, i) => row.submissionIdType[i] === 1 && id && id !== map.targetId));
+  const idOf = (name) => {
+    const id = baseEnemyId(name);
+    if (!id) throw new Error(`special: ${map.name}: no enemy «${name}»`);
+    return id;
+  };
+  let targetWith = [];
+  const areas = layout.areas.map((a) => {
+    const enemies = [], chance = [];
+    for (const g of a.groups) {
+      const members = g.members.flatMap(([name, n]) => Array.from({ length: n }, () => ({ name, enemyId: idOf(name), n: 1, reward: 1 })));
+      if (g.target) {
+        if (g.members[0][0] !== map.target) throw new Error(`special: ${map.name}: target «${g.members[0][0]}», «${map.target}» expected`);
+        targetWith = members.slice(1);
+        continue;
+      }
+      if (g.chance) chance.push(enemies.length);
+      enemies.push(members);
+    }
+    return { room: a.room, roomCodes: [a.code], enemies, chests: a.chests.length, ...(a.chests.length ? { chestCodes: a.chests } : {}), ...(chance.length ? { chance } : {}) };
+  });
+  const sure = areas.flatMap((a) => a.enemies.filter((g, i) => !(a.chance || []).includes(i)));
+  for (const id of objective) if (!sure.flat().some((e) => e.enemyId === id)) throw new Error(`special: ${map.name}: objective enemy ${id} not in the layout`);
+  const total = sure.flat().length + targetWith.length + 1;
+  row.submissionRequire.forEach((q, i) => {
+    if (q === 3 && i < row.validSubmission && row.submissionNum[i] > total) throw new Error(`special: ${map.name}: ${row.submissionNum[i]} enemies asked, ${total} in the layout`);
+  });
+  const rewards = map.enemies.flat().map((e) => e.reward), teams = [...sure, targetWith];
+  for (let k = 0; rewards.length && teams.some((g) => g[k]); k++) for (const g of teams) if (g[k] && rewards.length) g[k].reward = rewards.shift();
+  return { ...map, room: areas[0].room, roomCodes: areas[0].roomCodes, enemies: areas.flatMap((a) => a.enemies), rooms: areas.length, areas,
+    targetArea: areas.length - 1, targetWith, backExits: true, layoutSource: `khuxwiki «${layout.quest}»` };
+}
+
 // stage list for gen_story_maps.py (header comment): one map part per stage
 function mapsOf(index, stageRows, rewardRows, masterRows, L) {
   const enemyName = new Map((masterRows.enemy || []).map((e) => [e.enemyId, e.name]));
@@ -915,11 +971,11 @@ function mapsOf(index, stageRows, rewardRows, masterRows, L) {
   return stages.map((s) => {
     const row = stageRows.find((r) => r.stageId === s.stageId);
     // reward of each enemy: the entry's drop rows round-robin; row 1 for an entry without drops and for training
-    const rr = s.stageId === TRAINING_STAGE ? [] : s.dropRewardIds || [];
+    const rr = s.stageId === TRAINING_STAGE ? [] : s.layoutDrops || s.dropRewardIds || [];
     let k = 0;
     const next = () => (rr.length ? rr[k++ % rr.length] : 1);
     const normal = () => Array.from({ length: TARGET_PER_GROUP }, () => ({ name: s.target, enemyId: s.normalEnemyId || L.mapEnemyId(s.target, false), n: 1, reward: next() }));
-    const carriers = (s.dropRewardIds || []).map((rid) => {
+    const carriers = (s.layoutDrops || s.dropRewardIds || []).map((rid) => {
       const rw = rewardRows.find((r) => r.rewardId === rid);
       const name = carrierOf(rw.type[0] === 3 ? medalName.get(rw.id[0]) : '');
       return { name, enemyId: L.mapEnemyId(name, false), n: 1, reward: rid };
@@ -949,9 +1005,19 @@ function mapsOf(index, stageRows, rewardRows, masterRows, L) {
       if (fit) fit.push(x); else groups.push([x]);
     }
     const mats = KM_MATERIALS[String(s.stageId)];
-    return { stageId: s.stageId, world: s.worldId, name: s.quest, room: s.room, target: s.target, targetId: s.targetId,
-      targetReward: next(), level: s.wikiLv || 1, enemies: groups, treasures: [], rooms: 1,
+    let targetReward = next();
+    if (s.layoutDrops) { // I-490: same enemies, the rewards of this quest in turn
+      let n = 0;
+      const own = () => s.dropRewardIds[n++ % s.dropRewardIds.length];
+      for (const g of groups) for (const x of g) x.reward = own();
+      targetReward = own();
+      delete s.layoutDrops;
+    }
+    const map = { stageId: s.stageId, world: s.worldId, name: s.quest, room: s.room, target: s.target, targetId: s.targetId,
+      targetReward, level: s.wikiLv || 1, enemies: groups, treasures: [], rooms: 1,
       ...(mats ? { materials: mats.map((m) => ({ materialId: m.materialId, n: m.n })) } : {}) };
+    const layout = LAYOUTS[String(s.stageId)];
+    return layout ? layoutEntry(map, layout, row, L.baseEnemyId) : map;
   });
 }
 
@@ -1075,4 +1141,4 @@ if (require.main === module && process.argv[2] === '--donor-maps') {
   console.log(`special: ${list.length} original maps listed in ${out}`);
 } else if (require.main === module) patch(process.argv[2] || path.join(__dirname, 'master_data'));
 
-module.exports = { lookups, build, patch, readDonorStages, thumbForSpecial, defaultThumbOf, weeksOf, weeklyLabel, runsOf, skillPart, WEEKLY_EV_FIRST, STAGE_KIND, TRAINING_STAGE, CATALOG_EV, DUMMY_ENEMY_ID, DUMMY_HP, TRAINING_SHADOW_ID, TRAINING_TARGET_ID, CP_REWARD_ID, apOf, splitObjective };
+module.exports = { layoutEntry, lookups, build, patch, readDonorStages, thumbForSpecial, defaultThumbOf, weeksOf, weeklyLabel, runsOf, skillPart, WEEKLY_EV_FIRST, STAGE_KIND, TRAINING_STAGE, CATALOG_EV, DUMMY_ENEMY_ID, DUMMY_HP, TRAINING_SHADOW_ID, TRAINING_TARGET_ID, CP_REWARD_ID, apOf, splitObjective };

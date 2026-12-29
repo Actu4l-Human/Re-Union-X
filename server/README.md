@@ -9,7 +9,7 @@ work without installing anything.
 
 ## Android launcher startup
 
-The server detects the Android Studio launcher automatically. The supported target is launcher **0.2.33**, version code **133**, on Android 14 with ARM64 translation. This is a Node startup mode, not an APK build. It does not require a profile, an injector or an environment variable. Desktop and LDPlayer use their normal settings.
+The server detects the Android Studio launcher automatically. It supports **0.2.33** (133) and **0.2.34** (134) on Android 14 with ARM64 translation. This is a Node startup mode, not an APK build. It does not require a profile, an injector or an environment variable. Desktop and LDPlayer use their normal settings.
 
 Ship the normal `pkg/server` files, including `server.js` and `android-launcher.js`, alongside `pkg/package.env`. Before starting Node, the launcher creates `data/logs` and writes the selected absolute `data/saves/<id>/player.json` path into `data/server.state`. `data` and `pkg` are siblings. The server reads the selection before importing application modules, binds HTTP to `127.0.0.1:8080`, disables DNS and uses the launcher log. Keep logs private.
 
@@ -23,13 +23,15 @@ Run `node --test server/test-android-launcher.js` from the repository root for o
 
 The app updates its game data by itself, and that puts the official server in place of this one. `tools/android/update.js` brings the official changes into your branch and puts this version back:
 
-1. In the app, open **Settings**, tap **Check for updates** and take the update.
+1. For launcher **0.2.34**, install it over the old app and use the green **UPDATE** card to rebuild the game with your original 5.0.1 and 4.3.1 files. For game data, open **Settings**, tap **Check for updates** and take the update.
 2. Close the game, and commit your changes.
 3. Run `node tools/android/update.js` from the repository root.
 
 The command compares the server files of the app with the official repository, and merges the commit they come from. It leaves out anything newer, because newer code can need data the app does not have yet. Then it runs all test suites with the app's own tables, which takes a few minutes. It copies the saves and the files it replaces to `%LOCALAPPDATA%\ReunionX\backups`, and installs the last commit. At the next **Play** the game asks to download its tables again. They come from the local server.
 
-The command also fixes a bug in the program of the game, which can leave the game on its loading screen for ever (`tools/android/game-fix.js`). For this, the emulator needs a system image without Google Play. The app takes the fix away when it builds the game again. Run the command once more to get it back.
+Launcher 0.2.34 builds the game with the loading-screen fix. The command leaves a fixed game alone. For an older game that still needs the fix, the emulator needs a system image without Google Play (`tools/android/game-fix.js`).
+
+New Moogle Shop Scrooges come with maximum-level skills. Unlike the official December 28 update, this version keeps levels you already saved, including changes made in the save editor.
 
 The code of a package can reach the official repository hours after the package. Until then the command stops and names the closest commit, and the app runs the official version. Run the command again later.
 

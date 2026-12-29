@@ -29,8 +29,8 @@ check(names(pd.listed(bs, { shopFrom: '2020-12-20', shopTo: '2020-12-26', storyQ
 check(!pd.keepable(bs[0], { periodStart: '2021-01-10', storyQuest: 999 }) && pd.keepable(bs[0], { periodStart: '2021-01-20', storyQuest: 999 }), 'keepable once ended');
 // draws: never an owned part; sold out = null; extend gives the parts without another source
 const owned = new Set([303001]);
-const el = pd.elsewhereIds((t) => ({ mission: [{ rewardType: 33, itemId: 405001 }], sphereMasu: [{ rewardSelect: [3, 33], rewardId: [9, 303001] }] }[t]), bs);
-check([...el].sort().join() === [...pd.STARTER, 304030, 402114, 405001].sort().join(), `elsewhere: starter, missions, boards, pools (${[...el]})`);
+const el = pd.elsewhereIds((t) => ({ mission: [{ rewardType: 33, itemId: 405002 }], sphereMasu: [{ rewardSelect: [3, 33], rewardId: [9, 303001] }] }[t]), bs);
+check([...el].sort().join() === [...pd.STARTER, 304030, 402114, 405002].sort().join(), `elsewhere: starter, missions, boards, pools (${[...el]})`);
 check(pd.drawPart(bs[0], owned, rows, el).petPartsId === 402114, 'the only part not owned');
 check(pd.drawPart(bs[0], new Set([402114]), rows, el) === null, 'sold out (B0775 has no extension)');
 const x = pd.drawPart(bs[1], new Set([304030]), rows, el);
@@ -42,6 +42,9 @@ const got = new Set(); for (let i = 0; i < 200; i++) got.add(pd.drawPart(many, n
 check(got.size === rows.length, 'every pool part can come out');
 
 // --- real data ---
+// I-518: the starter parts are those of the original starting items
+const init = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'master_data', 'initItem.json'), 'utf8')).filter((r) => r.category === 101).map((r) => r.itemId);
+check(init.sort().join() === [...pd.STARTER].sort().join(), `starter parts = initItem category 101 (${init.filter((id) => !pd.STARTER.includes(id))})`);
 const real = pd.loadDraws(petPartsRows());
 check(real.map((b) => b.rowId).join() === 'B0197,B0206,N36849-1,N36849-2,B0775,B0810', `deals ${real.map((b) => b.rowId)}`);
 const by = Object.fromEntries(real.map((b) => [b.rowId, b]));

@@ -111,6 +111,11 @@ if ($LASTEXITCODE -or -not $key) { throw 'chiave delle risorse non disponibile: 
 $jpData = python -I recon\tools\private_tools.py path jp_data
 $refWork = python -I recon\tools\private_tools.py path ref_work
 if ($LASTEXITCODE -or -not $jpData -or -not $refWork) { throw 'cartelle locali non configurate: vedi recon/tools/private_tools.py' }
+# I-530: this build does not generate the maps of the Special quests (gen_story_maps.py on special_cfg.json does, by hand); a
+# served quest without its map closes the game when it is opened. Same cause as I-418: stop here, before the long steps
+$noMap = @((Get-Content 'server\game_data\special_maps.json' -Raw -Encoding UTF8 | ConvertFrom-Json) | ForEach-Object { $_.stageId } |
+  Where-Object { -not ((Test-Path "$sg\files\stage\mappoi_stg$_.bin") -and (Test-Path "$sg\files\stage\mappoi_stg${_}_00.bin")) })
+if ($noMap) { throw "Special quests without a generated map ($($noMap.Count)): $($noMap[0..7] -join ', '): run gen_story_maps.py for them first" }
 python -I recon\tools\make_layouts.py "$D\layouts\orig" "$sg\files"
 # texture assenti da ogni risorsa, ricostruite (Pillow: senza -I)
 python recon\tools\make_textures.py "$D\catalog\files" "$sg\files"
@@ -243,7 +248,7 @@ if ($LASTEXITCODE) { throw 'import_npc_talk fallito' }
 # (current revision of files.tsv). make-game-tables.js reads $sg\files (KHUX_GEN_PACK) and serves them at the next master run.
 # --allow 1040501 (Quest 130 closing): it cites BG 2014, absent from the 2016 package and JP 4.3.1 alike (original typo)
 python -I recon\tools\import_story_dramas.py "$D\resource_data\names_v4.tsv" "$refWork\bundle2016" `
-  "$D\external\thethiny\stage_dec.json" "$sg\files" --report "$sg\story_dramas.json" --allow 1040501
+  "$D\external\thethiny\stage_dec.json" "$sg\files" --report "$sg\story_dramas.json" --allow 1040501 --later "$jpData"
 if ($LASTEXITCODE) { throw 'import_story_dramas failed' }
 # pulsante «Overwrite Skill» del Level Up acceso (I-157): il client carica skill_mix_button_On/_Disable e,
 # acceso, le cornici Medal_Syn_Select_Panel02 in img/ui; WW serve solo _Off (acceso restava grigio). BTF del 2016
@@ -435,6 +440,9 @@ foreach ($sp in @(@('rooms_gen', $NoRooms), @('enemy_gen', $NoEnemies), @('raise
 # crash); PRIMA di import_jp_coco, che li sostituisce col JP dove esistono tutte le texture
 python -I recon\tools\npc_placeholders.py "$sg\files" --served "$D\resource_data\names_v4.tsv" --served "$D\ipa431\names_addnl.tsv" --report "$sg\npc_placeholders.json"
 if ($LASTEXITCODE) { throw 'npc_placeholders fallito' }
+# I-510: the two rooms narrower than a wide phone screen (Quests 179 / 180) go on to the right; wins over rooms_gen
+python recon\tools\widen_rooms.py "$D\rooms_gen\files" "$sg\files"
+if ($LASTEXITCODE) { throw 'widen_rooms fallito' }
 python recon\tools\import_jp_coco.py --out "$sg\files" --report "$sg\jp_import" @jpOpt @seOpt
 if ($LASTEXITCODE) { throw 'import_jp_coco fallito' }
 # originali (2016, JP 4.3.1, IPA 4.4.0) al posto delle nostre ricostruzioni, dopo tutti i generatori (I-170,

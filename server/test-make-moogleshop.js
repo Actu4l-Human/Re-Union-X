@@ -32,7 +32,10 @@ run('traits_and_skills', () => {
   assert.ok(t.shuffleSkillId > 0 && !t.itemType);
   const sk = rows.find((r) => r.skillId === 1147);
   assert.ok(sk && sk.itemId === 90126 && sk.skillType === 3);
-  assert.deepStrictEqual(new Set(rows.filter((r) => r.skillId).map((r) => r.skillLv)), new Set([20]), 'at the maximum, or one Medal does not pass the skill on for certain');
+  // I-515: every skill medal at the maximum level of its skill, as the original table (LV 1 gave 20% instead of 100%)
+  const medals = rows.filter((r) => r.skillId);
+  assert.strictEqual(medals.length, 17);
+  for (const r of medals) assert.strictEqual(r.skillLv, 20, `row ${r.moogleshopId}`);
 });
 run('universal_row', () => {
   const u = rows.filter((r) => r.itemId === 9000999);

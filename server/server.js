@@ -15,13 +15,15 @@
  * Avvio:  node server/server.js
  */
 
+const fs = require('fs');
+const path = require('path');
+const INSTALLED_FILE = path.join(__dirname, 'installed.json');
+const INSTALLED = fs.existsSync(INSTALLED_FILE) ? JSON.parse(fs.readFileSync(INSTALLED_FILE, 'utf8')) : null;
 // Several modules capture environment settings at import time.
-const androidLauncher = require.main === module && require('./android-launcher').configureAndroidLauncher();
+const androidLauncher = require.main === module && require('./android-launcher').configureAndroidLauncher(INSTALLED?.launcher);
 
 const http = require('http');
 const https = require('https');
-const fs = require('fs');
-const path = require('path');
 const stream = require('stream');
 const crypto = require('crypto');
 const zlib = require('zlib');
@@ -44,7 +46,6 @@ const infoAlbum = require('./routes-info-album');
 const routesRaid = require('./routes-raid'); // raid routes (docs/notes/raid.md)
 const routesEvents = require('./routes-events'); // event quest routes (docs/notes/events.md)
 const darkSave = require('./dark-save'); // Save User Data: Dark Road responses (I-018)
-const { keepScene } = require('./dark-scene'); // the unfinished scene of a Dark Road quest stays with its save
 const darkRes = require('./dark-resource'); // Dark Road data download: resources and masters (I-327)
 const buffCap = require('./buff-cap'); // buff / debuff cap by Story (misc 312)
 const routesHsc = require('./routes-hsc'); // High Score Challenges (Events Part 8 Task 5)
@@ -1496,16 +1497,22 @@ const PLAYER_NAME = process.env.KHUX_PLAYER_NAME || 'Player';
 // all'avvio: chi ha gia' fatto il tutorial, rientrando, va dritto alla home con i suoi
 // dati. Un solo giocatore per server; per ricominciare da capo si cancella il file.
 const SAVE_FILE = process.env.KHUX_SAVE || path.join(__dirname, 'save', 'player.json');
+// I-495: the scene mark of this device (dark-scene.js), next to the resource state; not .json, so it is never taken for a save
+const darkScene = require('./dark-scene').darkScene({ saveFile: SAVE_FILE,
+  file: path.join(process.env.KHUX_RESOURCE_STATE ? path.dirname(process.env.KHUX_RESOURCE_STATE) : path.join(__dirname, 'save'), 'dark_scene.state') });
 const player = {
   name: PLAYER_NAME, gender: 0, unionId: 0, birthday: null, avatar: null, clearMissions: {}, lux: 0,
   created: false, // true dopo POST /user/create: non e' piu' un nuovo giocatore
   tutorialPhase: 0, // ultima fase di PUT /tutorial/status (50 prima del Prologue, 995 dopo)
 };
-try {
-  Object.assign(player, JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8')));
-  console.log(`[save] giocatore caricato da ${SAVE_FILE}: ${player.name}, fase ${player.tutorialPhase}, ${player.lux} Lux`);
-} catch {
-  console.log(`[save] nessun salvataggio in ${SAVE_FILE}: nuovo giocatore`);
+{
+  // I-486: a damaged file is repaired or replaced by its backup, never silently by a new player (save-file.js)
+  const { data, from } = require('./save-file').readSave(SAVE_FILE);
+  if (data) {
+    Object.assign(player, data);
+    console.log(`[save] giocatore caricato da ${SAVE_FILE}: ${player.name}, fase ${player.tutorialPhase}, ${player.lux} Lux`);
+  } else console.log(`[save] nessun salvataggio in ${SAVE_FILE}: nuovo giocatore`);
+  if (from !== 'file' && from !== 'none') console.warn(`[save] DAMAGED save file (${from}), kept as ${SAVE_FILE}.damaged`);
 }
 // Salvataggi di prima degli Avatar Coin: si accreditano una volta quelli degli obiettivi
 // gia' compiuti
@@ -1639,6 +1646,7 @@ function respondAvatarUpdate(res, body) {
     if (Number(u.defaultFlag) === 1 || no === (player.avatarCoordinate || AVATAR_COORDINATE)) {
       player.avatar = { ...(player.avatar || {}), ...parts };
       if (Number(u.defaultFlag) === 1) player.avatarCoordinate = no;
+      player.gender = player.avatar.gender ?? player.gender;   // userData.user.gender follows the worn outfit (I-504)
     }
     console.log(`  [avatar] abito ${no}${Number(u.defaultFlag) === 1 ? ' (indossato)' : ''}: corpo ${parts.bodyPartsId}, accessori ${JSON.stringify(parts.accessoriesPartsIds)}`);
   }
@@ -1771,6 +1779,9 @@ try {
 function rewardRowById(rewardId) {
   return masterRows('reward').find((r) => r.rewardId === rewardId);
 }
+// I-516: the rare squads of the story quests (Eggs, Pretenders) that «can appear» (story_random_squads.json, make_story_random_squads.py),
+// removed by stageRandomEnemies like those of the events; Proud Mode plays the same maps (poiStageId), so it has them too
+for (const [id, uids] of Object.entries(require('./story_random_squads.json'))) if (STAGE_POI[id] && !STAGE_POI[id].random) STAGE_POI[id].random = uids;
 
 // dropItemTypeIds di un nemico: per ogni premio della riga il suo tipo se e' un materiale (5) o una medaglia (3, quest
 // Special), 0 altrove, senza gli 0 in coda (le righe della storia, tutte di tipo 5, danno [5] come prima).
@@ -1933,12 +1944,18 @@ function stageEnemyDrops(stageId, rng = Math.random) {
 // il server sceglie il drop rubato (stealType != 0: banner e recovery_skill alla morte del nemico)
 // e a /stage/clear ne da' la quantita' x skillValue3, la stessa che il client mostra nei risultati (max
 // sv3 dei trick con invokeType 1). Lista della community: 50% di attivazione quando un nemico lascia un drop, una volta per battaglia: un tiro
-// del 50% per nemico con drop, in ordine di uid, il primo che riesce.
+// del 50% per nemico con drop, in ordine casuale (I-502), il primo che riesce.
 const STEAL_CHANCE = 0.5;
 function stealMultiplier() {
   if (!petOn()) return 0;
   const open = new Set(pet().petSubslotData().openSkillIds);
   return Math.max(0, ...masterRows('petSkill').filter((r) => open.has(r.skillId) && r.invokeType === 1).map((r) => r.skillValue3 || 0));
+}
+// I-502: the enemies are tried in random order: from the first uid on, half of the Steals of a quest hit always the same enemy
+function shuffled(list, rng) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
 }
 function applySteal(stageId, drops, rng = Math.random, mult = stealMultiplier()) {
   player.steal = null;
@@ -1948,7 +1965,7 @@ function applySteal(stageId, drops, rng = Math.random, mult = stealMultiplier())
   const withDrop = drops.filter((d) => rows.has(d.uniqueEnemyId) && (d.dropItemTypeIds || []).some(Boolean));
   // solo banco: KHUX_BENCH_STEAL_UID forza il nemico rubato (prova del crash di I-137)
   const forced = Number(process.env.KHUX_BENCH_STEAL_UID || 0);
-  const hit = forced ? withDrop.find((d) => d.uniqueEnemyId === forced) : withDrop.find(() => rng() < STEAL_CHANCE);
+  const hit = forced ? withDrop.find((d) => d.uniqueEnemyId === forced) : shuffled(withDrop, rng).find(() => rng() < STEAL_CHANCE);
   if (!hit) return drops;
   player.steal = { stageId, uid: hit.uniqueEnemyId, mult };
   console.log(`[pet] Steal: drop del nemico ${hit.uniqueEnemyId} x${mult}`);
@@ -2009,9 +2026,7 @@ function jpVoiceSession(on = JP_VOICES) {
 }
 // tools/android/update.js leaves server/installed.json beside the code it installs. Until then the app may have run the official code, and the
 // game holds the official tables at this KHUX_REVISION: the first session after an install raises player.installRev, and the game loads ours
-const INSTALLED_FILE = path.join(__dirname, 'installed.json');
-const INSTALLED = fs.existsSync(INSTALLED_FILE) ? JSON.parse(fs.readFileSync(INSTALLED_FILE, 'utf8')).installed : '';
-function installSession(stamp = INSTALLED) {
+function installSession(stamp = INSTALLED?.installed ?? '') {
   if (stamp !== (player.installSig ?? '')) { player.installSig = stamp; player.installRev = (player.installRev || 0) + 1; }
 }
 function miscValue(id, def) {
@@ -2234,7 +2249,7 @@ function storyCtx() {
   const w = gachaData.shopWindow(gachaCatalog(), storyQuest, week, g.rot);
   if (!g.rot || g.rot.day !== w.day) { g.rot = { day: w.day, week }; savePlayer(); }
   const pinned = pinnedNow(storyQuest, w);
-  return { storyQuest, storyDay: w.from, shopFrom: w.from, shopTo: w.to, shopWeek: w, seasonal: gacha.seasonalDeals(gachaCatalog().banners, sessionRealMs(), { storyQuest, sizes: GACHA_SIZES }), pinned,
+  return { storyQuest, week, rot: g.rot, storyDay: w.from, shopFrom: w.from, shopTo: w.to, shopWeek: w, seasonal: gacha.seasonalDeals(gachaCatalog().banners, sessionRealMs(), { storyQuest, sizes: GACHA_SIZES }), pinned,
     periodStart: w.day, pinnedRowId: pinned?.rowId, pinnedName: pinned?.name };
 }
 // Pool del banner alla data di riferimento (i PERMANENT seguono la storia); undefined per i banner
@@ -2327,7 +2342,7 @@ function respondGachaDraw(res, body) {
     return send(res, 200, { ret: ret() });
   }
   const snap = inventorySnapshot(now);
-  const owned = new Set(userMedalList().map((m) => m.medalId)); // quello che vede il client
+  const owned = new Set(albumMedalList().map((m) => m.medalId)); // I-535: «NEW» = never had (the Album), not «not in the storage»
   let draw;
   const boosted = gachaBoostedIndex();
   const boostedOf = (id, str, def) => boosted.get(`${id}:${str}:${def}`);
@@ -2342,7 +2357,7 @@ function respondGachaDraw(res, body) {
   // draw result overlay per medal (gacha.drawEffect: 2 rainbow ring, 1 starburst); the banner's top rarity (no rarity mix,
   // as the tutorial draw: 7, no starburst by rarity)
   const effects = [], topRare = Math.max(0, ...(banner.rarityMix || []).map(([r]) => r)) || 7;
-  let price;
+  let price, shownGift = null;
   try {
     const medalRows = new Map(masterRows('medal').map((m) => [m.medalId, m]));
     const packed = new Set([...medalRows.values()].filter((m) => m.validPack).map((m) => m.medalId));
@@ -2393,13 +2408,29 @@ function respondGachaDraw(res, body) {
           exp: skillExpRows.get(s.expType) ? medalSkill.expToReach(skillExpRows.get(s.expType), s.maxLv || 1) : 0, getDatetime: realNow() };
       }
     });
-    // pity con regalo (medaglia di supporto, catalogo v3 guarantee.pityGift): nel Present Box, nessuno slot sostituito
-    const gift = banner.guarantee?.pityGift;
-    if (draw.pityFired && Array.isArray(gift)) addPresent(gift[0], gift[1], gift[2] || 1, 'Guaranteed bonus: ' + banner.name);
-    // oggetti in omaggio dell'estrazione (Magic Mirror, gemme...): nel Present Box (spec 9.2)
-    for (const [type, itemId, n, skillId] of banner.bonus || []) {
+    // Gifts of the draw: the items of the banner (Magic Mirror, Gems...) and the support Medal of a guarantee that has just
+    // paid (guarantee.pityGift). I-537: as in the original the first one goes straight to the player and the window after the
+    // draw shows it; without room for a gift Medal, and for any other gift, the Present Box (spec 9.2)
+    const pityGift = banner.guarantee?.pityGift;
+    const gifts = (banner.bonus || []).map((g) => [g, 'Bonus: ']);
+    if (draw.pityFired && Array.isArray(pityGift)) gifts.push([pityGift, 'Guaranteed bonus: ']);
+    const windowGift = gacha.giftOf(banner);
+    for (const [[type, itemId, n, skillId], label] of gifts) {
+      const num = n || 1, isMedal = type === 3;
+      if (!shownGift && windowGift && windowGift.type === type && windowGift.id === itemId
+        && (isMedal ? !missingMedal(type, itemId) && medalCells() + num <= maxMedal() + MEDAL_OVER : type === 5)) {
+        grantItem(type, itemId, num, { skillId });
+        let ids = [];
+        if (isMedal) {
+          const fresh = player.medals.slice(-num).map((m) => m.userMedalId);
+          // a stack is one cell for the client, with the id of its first copy
+          ids = packed.has(itemId) ? [...new Set(stackedMedalList().filter((c) => c.copies.some((x) => fresh.includes(x))).map((c) => c.userMedalId))] : fresh;
+        }
+        shownGift = { type, num, userMedalIds: ids };
+        continue;
+      }
       const sk = skillId && skillRowsById().get(skillId)?.name;
-      addPresent(type, itemId, n, 'Bonus: ' + banner.name + (sk ? ` (${sk})` : ''), skillId);
+      addPresent(type, itemId, num, label + banner.name + (sk ? ` (${sk})` : ''), skillId);
     }
     // I-330: the Limited VIP Coins of the original deal, per draw, straight into the balance (userPoint.limitedVipPoint)
     const vipCoins = gacha.vipCoinsOf(banner);
@@ -2420,7 +2451,7 @@ function respondGachaDraw(res, body) {
     + `${boostedLog ? `, boosted ${boostedLog}` : ''}${draw.pityFired ? ', pity' : ''}`);
   // userPointData (livello del Nova: refresh mette in attesa le copie appena arrivate) prima di inventoryBlocks,
   // che porta guiltBurstFirst/MaxUserMedalIds (guiltBurst().lists())
-  send(res, 200, { ret: ret(), userData: { userPoint: userPointData(now) }, ...inventoryBlocks(now, snap), ...gacha.drawResultFields(userMedalIds, first, effects) });
+  send(res, 200, { ret: ret(), userData: { userPoint: userPointData(now) }, ...inventoryBlocks(now, snap), ...gacha.drawResultFields(userMedalIds, first, effects, shownGift) });
 }
 
 // Spirit Blind Box (pet draws, pet-draw.js, server/pet_draws.json; 03-11). On only with the Spirit (KHUX_PET) and
@@ -2530,6 +2561,8 @@ function respondGachaWeb(res, url) {
   }
   const banners = gachaCatalog().banners, story = storyCtx(), shop = gachaShopList(story);
   const ctx = { ...story, sizes: GACHA_SIZES, show: GACHA_SHOW, shown: new Set(shop.map((b) => b.drawMedalTypeId)) };
+  // I-536: the day each banner of the period comes to the Shop, for the state in the list and the Details
+  if (/^\/web\/gacha\/(catalog$|detail\/)/i.test(p)) ctx.returnWeeks = gacha.shopReturnWeeks(gachaCatalog(), ctx);
   if (/^\/web\/gacha\/catalog$/i.test(p)) {
     const cat = gacha.catalogPage(banners, { ...ctx, spirit: PET_DRAW });
     if (!PET_DRAW) return html(cat);
@@ -2900,6 +2933,16 @@ function spendSkipTicket(stageSkip) {
   console.log(`[skip] stage ${player.currentStageId}: ${field} ${have} -> ${player[field]}`);
 }
 
+// the objectives already done that /stage/start names: the client shows them checked and leaves them out of /stage/clear. For a quest
+// of several event runs only those of the run being played (I-491: with those of every run a rerun paid no objective)
+function startMissions(stageId) {
+  try {
+    const run = eventRoutes().isEventStage(Number(stageId)) ? eventRoutes().startMissions(stageId) : null;
+    if (run) return run;
+  } catch (e) { console.log(`[event] startMissions ${stageId}: ${e.message}`); }
+  return stageClearMissions(storyKeyOf(stageId));
+}
+
 function respondStageStart(res, req) {
   // POST /stage/start (azione 113). Corpo: stageId, supportUserId, userKeybladeId
   // (+ stageSkip, eventId, isSteal). Risposta, tutto obbligatorio: userData.userPoint,
@@ -2940,7 +2983,7 @@ function respondStageStart(res, req) {
       stageId: req?.stageId ?? START_STAGE_ID,
       supportUserId: req?.supportUserId ?? 0,
       userKeybladeId: req?.userKeybladeId ?? USER_KEYBLADE_ID,
-      clearMissionIds: stageClearMissions(storyKeyOf(req?.stageId ?? START_STAGE_ID)),
+      clearMissionIds: startMissions(req?.stageId ?? START_STAGE_ID),
       stageSkip: req?.stageSkip ?? 0,
       eventId: req?.eventId ?? 0,
       highScore: hscStartScore(player.currentStageId), // the HSC best (routes-hsc.js), 0 for any other quest
@@ -3385,14 +3428,17 @@ function respondApRecover(res) {
 }
 
 // EXP di skill dopo la missione (I-146): `gained` = getPoint.exp del client, uguale per ogni medaglia dei 5
-// slot del deck del keyblade della missione (non il pet, non il supporto). Solo le skill salvate in
+// slot del deck del keyblade della missione e per quella nello slot dello Spirit (I-534: after /stage/clear the client compares
+// the skill levels of the 5 deckMedals, then of petBaseSlotMedal; not the support Medal). Solo le skill salvate in
 // player.medalSkills: le calcolate (Scrooge) sono gia' al massimo. Ritorna gli userSkillId saliti di livello.
 function grantDeckSkillExp(gained) {
   const ups = [];
   if (!Number.isFinite(gained) || gained <= 0) return ups;
   const rows = skillRowsById();
   const expRows = new Map(masterRows('skillExp').map((r) => [r.expId, r.value]));
-  for (const id of keybladeDeckIds(player.currentUserKeybladeId || USER_KEYBLADE_ID).slice(0, 5)) {
+  const kb = player.currentUserKeybladeId || USER_KEYBLADE_ID, deck = keybladeDeckIds(kb).slice(0, 5);
+  const spirit = petOn() ? petBaseSlotMedal(player, deckIdOf(kb, activeDeck(kb)), new Set(userMedalList().map((m) => m.userMedalId))) : 0;
+  for (const id of new Set(spirit ? [...deck, spirit] : deck)) {
     const s = player.medalSkills?.[id];
     const row = s && rows.get(s.skillId);
     const expRow = row && expRows.get(row.expType);
@@ -4763,7 +4809,7 @@ function checkCampaignGifts() {
       traits: (player.medalTraits?.[m.userMedalId] || []).filter((t) => !special.has(t.shuffleSkillId)).length })),
     drawCount: (id) => player.gacha?.count?.[id] || 0,
     storyQuest: stageNumber(lastStoryStageId()),
-    luxLevel: luxRankFor(player.lux), medalSlots: maxMedal(), // LUX level / Medal storage campaigns (51531, 69125)
+    lux: player.lux, luxLevel: luxRankFor(player.lux), medalSlots: maxMedal(), // LUX level / Medal storage campaigns (51531, 69125)
     cleared: new Set(Object.keys(player.stageScores || {}).map(Number)), // quest campaigns (17717)
   };
   let n = 0;
@@ -4911,16 +4957,18 @@ function albumMedalList() {
   // GitHub issue 7 (22-12): Evolve writes the new medalId in medalState, the Medal as first obtained stays in player.medals:
   // every rank on the evolveId path from that one to the present one was owned
   const rows = new Map(masterRows('medal').map((r) => [r.medalId, r]));
-  for (const m of [...startingInventory().medals, ...(player.medals || [])]) {
-    const now = st[m.userMedalId]?.medalId;
-    if (!now || now === m.medalId) continue;
-    const path = [];
-    let id = m.medalId;
-    while (id && id !== now && !path.includes(id)) { path.push(id); id = rows.get(id)?.validEvolve ? rows.get(id).evolveId : 0; }
-    if (id === now) for (const x of path) all.push({ medalId: x, guiltFactor: x === m.medalId ? m.guiltFactor || 0 : 0 });
-  }
+  for (const m of [...startingInventory().medals, ...(player.medals || [])]) all.push(...lowerRanks(m, st[m.userMedalId]?.medalId, rows));
   for (const [id, f] of Object.entries(player.albumSeen || {})) all.push({ medalId: Number(id), guiltFactor: f });
   return all;
+}
+
+// The ranks an evolved Medal had before the present one (medalId now), from the one first obtained
+function lowerRanks(m, now, rows) {
+  if (!now || now === m.medalId) return [];
+  const path = [];
+  let id = m.medalId;
+  while (id && id !== now && !path.includes(id)) { path.push(id); id = rows.get(id)?.validEvolve ? rows.get(id).evolveId : 0; }
+  return id === now ? path.map((x) => ({ medalId: x, guiltFactor: x === m.medalId ? m.guiltFactor || 0 : 0 })) : [];
 }
 
 function noteAlbumSeen(m) {
@@ -5260,9 +5308,10 @@ function evolvedCellElement(baseId, evolvedMedalId, now) {
   return userMedalElement(cell || { ...base, medalId: evolvedMedalId, level: 1, exp: 0 }, now);
 }
 
-function touchedMedalsData(baseId, comps, now, baseMedalId) {
-  const ids = new Set(comps.map((m) => m.medalId));
-  if (baseMedalId) ids.add(baseMedalId); // Evolve: la pila in cui e' entrata la medaglia evoluta
+// baseMedalIds (Evolve): the stack the evolved medal joined, and the one the base left, whose first cell has another id now (I-487:
+// evolving one Fantasia Mickey A of a stack made the others vanish from the client until the next one was earned)
+function touchedMedalsData(baseId, comps, now, baseMedalIds = []) {
+  const ids = new Set([...comps.map((m) => m.medalId), ...baseMedalIds]);
   return stackedMedalList().filter((m) => m.userMedalId === baseId || ids.has(m.medalId))
     .map((m) => userMedalElement(m, now));
 }
@@ -5483,7 +5532,7 @@ function respondMedalEvolve(res, body) {
   send(res, 200, {
     ret: ret(),
     userData: { userPoint: userPointData(now) },
-    userMedals: touchedMedalsData(base.userMedalId, comps, now, row.evolveId),
+    userMedals: touchedMedalsData(base.userMedalId, comps, now, [base.medalId, row.evolveId]),
     beforeEvolveUserMedal: before,
     afterEvolveUserMedal: evolvedCellElement(base.userMedalId, row.evolveId, now),
     pet: { petSubslot: petSubslotNow() }, // come l'azione 55 (usato solo se il pet c'e')
@@ -5656,10 +5705,13 @@ function respondMedalSell(res, body) {
   const stSold = player.medalState || {};
   player.medals = (player.medals || []).filter((m) => {
     if (!copies.has(m.userMedalId)) return true;
-    noteAlbumSeen({ ...m, ...(stSold[m.userMedalId] || {}) });   // stays in the Album after the sale
-    gain += rows.get(m.medalId)?.sell || 0;
-    points += rows.get(m.medalId)?.sellTicket || 0;
-    jewels += rows.get(m.medalId)?.sellJewel || 0;
+    const now = { ...m, ...(stSold[m.userMedalId] || {}) };
+    noteAlbumSeen(now);   // stays in the Album after the sale, with the ranks it had before its evolutions (I-503)
+    for (const x of lowerRanks(m, now.medalId, rows)) noteAlbumSeen(x);
+    // the price is the one of the present rank, not of the Medal as first obtained (I-503)
+    gain += rows.get(now.medalId)?.sell || 0;
+    points += rows.get(now.medalId)?.sellTicket || 0;
+    jewels += rows.get(now.medalId)?.sellJewel || 0;
     copies.delete(m.userMedalId);
     return false;
   });
@@ -5667,9 +5719,10 @@ function respondMedalSell(res, body) {
   // rimosse come dopo un Level Up (banco v33: Goofy venduto restava, +90 invece di 180)
   for (const m of startingInventory().medals) {
     if (!copies.has(m.userMedalId)) continue;
-    gain += rows.get(m.medalId)?.sell || 0;
-    points += rows.get(m.medalId)?.sellTicket || 0;
-    jewels += rows.get(m.medalId)?.sellJewel || 0;
+    const id = stSold[m.userMedalId]?.medalId || m.medalId;
+    gain += rows.get(id)?.sell || 0;
+    points += rows.get(id)?.sellTicket || 0;
+    jewels += rows.get(id)?.sellJewel || 0;
     setMedalState(m.userMedalId, { removed: true });
   }
   player.money = (player.money || 0) + gain;
@@ -7405,12 +7458,11 @@ function handler(scheme) {
       // (user 11-12); our in-game Notices, as the KHUX popup (informationPopup). The same call at the Dark home entry opens
       // the Notices popup by itself, as in the original (the crash after it on a fresh install was the missing misc table)
       if (dp === '/dark/system/information/list') return send(res, 200, { ret: ret(), ...infoAlbum.informationPopup(SESSION_BASE) });
+      player.dark = player.dark || {};
+      darkScene.before(req.method, dp, player.dark);
       const dark = darkSave.darkResponse(req.method, req.url, { ret, serverTime, userName: player.name,
-        dark: (player.dark = player.dark || {}), body: entry.bodyDecoded, save: savePlayer });
-      if (dark) {
-        keepScene(dp, dark, SAVE_FILE);
-        return send(res, 200, dark);
-      }
+        dark: player.dark, body: entry.bodyDecoded, save: savePlayer });
+      if (dark) return send(res, 200, darkScene.after(req.method, dp, player.dark, dark));
       if (kind === 'status') return respondStatus(res);
       if (kind === 'login') return respondLogin(res);
       if (kind === 'coppa') return respondCoppa(res);

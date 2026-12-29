@@ -58,6 +58,18 @@ let b = null; quiet(() => t.respondStageClear({ writeHead() {}, end(x) { b = x; 
 check((t.player.materials[id] || 0) === row.num[at] * 3, `Steal x3 a /stage/clear: ${t.player.materials[id]} invece di ${row.num[at] * 3}`);
 check(t.player.steal === null, 'Steal azzerato dopo /stage/clear');
 
+{ // I-502: every enemy with a drop is stolen from equally often (the first of the list had half of all the Steals), chance unchanged
+  const many = Object.keys(t.STAGE_POI).map(Number).find((x) => (t.STAGE_POI[x].enemies || []).length >= 6);
+  const list = [...new Set(t.STAGE_POI[many].enemies.map((e) => e.uid))].slice(0, 6).map((uid) => ({ uniqueEnemyId: uid, dropItemTypeIds: [5], stealType: 0 }));
+  let seed = 12345; const rng = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const n = 6000, hits = new Map(); let none = 0;
+  quiet(() => { for (let i = 0; i < n; i++) { const d = t.applySteal(many, list, rng, 3).find((x) => x.stealType); if (d) hits.set(d.uniqueEnemyId, (hits.get(d.uniqueEnemyId) || 0) + 1); else none++; } });
+  const share = [...hits.values()].map((x) => x / (n - none));
+  check(hits.size === 6 && share.every((x) => x > 0.13 && x < 0.2), `Steal: shares ${share.map((x) => x.toFixed(2))}`);
+  check(Math.abs(none / n - 1 / 64) < 0.01, `Steal: no hit ${none} of ${n}`);
+  t.player.steal = null;
+}
+
 try { fs.unlinkSync(SAVE); } catch { /* tolto */ }
 if (errors.length) { log(`ERRORI (${errors.length}):\n  ` + errors.join('\n  ')); process.exit(1); }
 log('OK: pet tricks');

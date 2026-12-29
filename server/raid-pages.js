@@ -299,7 +299,7 @@ const RECON_LABEL = { atk: 'ATK', def: 'DEF', partHp: 'HP of the weak points', u
   boardArt: 'a Raid Board card picture (cut from a screenshot)', boardNoArt: 'a Raid Board card picture (missing)', boardArtWiki: 'a Raid Board card picture (from the Japanese wiki)',
   // the labels of the event raids (Task 10)
   rareOdds: 'odds of the rare boss', boardGender: 'both gender boards open', weekendTimer: 'weekend time limit', questObjectives: 'quest objectives',
-  levelDrops: 'level drops', levelDropsPartial: 'level rewards (in part)', boardStandard: 'Raid Board (from a similar raid)', eventCoins: 'Raid Coin rewards',
+  levelDrops: 'level drops', levelDropsPartial: 'level rewards (in part)', boardStandard: 'Raid Board (from a similar raid)', eventCoins: 'Raid Coin rewards', rowPay: 'Lux and Munny',
   eventHp: 'boss HP (scaled by date)', setting2016: 'time limit and AP (from 2016)', hpTier: 'boss HP of the tiers', boardCells: 'missing Raid Board cells',
   // the labels of the story raid bosses (Task 11)
   // the labels of the Japan-only raids (I-232)
@@ -341,6 +341,7 @@ const RECON_TEXT = {
   levelDrops: 'The level rewards of the notice are paid to your Present Box when the boss is defeated at that level.',
   levelDropsPartial: 'Some level rewards of the notice are not given: their item or amount is not known.',
   boardStandard: 'This raid\'s boards are not known: it uses the boards of a similar raid, without its exclusive medals.',
+  rowPay: 'The original data of this boss gives no Lux nor Munny: those of the Trident Tail are used, in proportion to its HP.',
   eventCoins: 'The coin rewards of this event are not known: the standard Raid Coin table is used.',
   eventHp: 'The boss HP is scaled from its 2016 values up to the HP seen in 2018.',
   setting2016: 'The time limit and AP come from the 2016 data of the same boss.',
@@ -415,6 +416,7 @@ const RECON_SHORT = {
   jpHpProbable: ['boss', 'Boss HP', 'Probable: from the June 23, 2018 weekend', 'tleg'],
   lux: ['rewards', 'Lux', 'Calculated from the boss HP', 'lux'],
   coinOdds: ['rewards', 'Raid Coin odds', 'From the community tables', 'raid'],
+  rowPay: ['rewards', 'Lux and Munny', 'From the Trident Tail, by HP', 'raid'],
   eventCoins: ['rewards', 'Raid Coin rewards', 'The standard Raid Coin table', 'raid'],
   levelDrops: ['rewards', 'Level rewards', 'To your Present Box at that level', 'medal'],
   levelDropsPartial: ['rewards', 'Level rewards', 'Some left out: item or amount unknown', 'medal'],

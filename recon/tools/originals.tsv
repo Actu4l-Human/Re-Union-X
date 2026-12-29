@@ -26337,3 +26337,43 @@ img/medal/Medal_S_0.png	loc	=relux/img/medal/Medal_S_0.png	# I-428 WW original A
 lwf/burst/motion/abl_00011/	loc	relux/lwf/burst/motion/abl_00011/
 lwf/burst/effect/eff_00011/	loc	relux/lwf/burst/effect/eff_00011/
 audio/503000001.akb	jp
+
+# I-509 speech bubbles of the map NPCs: the last table of the original (142 NPCs; the served one is the 2016 table, 75)
+img/stage_npc/npc_rule.bin	jp
+
+# I-511 room pictures the JP extraction lost, from the WW 2018 container: the front railing of the sewer walkway (DB_0023, without it
+# the player is drawn over the railing), a lamp of HD_0005_02 and a front piece of SR_0013_02 (Quests 948, 949, 957-959)
+map/DB_0023_00_00/DB_0023_00_00_obj1.png	loc	relux/map/DB_0023_00_00/DB_0023_00_00_obj1.png
+map/DB_0023_00_00/DB_0023_00_00_obj2.png	loc	relux/map/DB_0023_00_00/DB_0023_00_00_obj2.png
+map/HD_0005_02_00/HD_0005_02_00_obj06.png	loc	relux/map/HD_0005_02_00/HD_0005_02_00_obj06.png
+map/SR_0013_02_00/SR_0013_02_00_N_obj00.png	loc	relux/map/SR_0013_02_00/SR_0013_02_00_N_obj00.png
+# I-537: the window of the gift of a Deal after the draw (layout + Draw_Bonus animation), WW 2018 container (ReLux Team)
+cocostudio/publish/MedalInfo_DrowBonus_ver131.json	loc	relux/cocostudio/publish/MedalInfo_DrowBonus_ver131.json
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus.lwf	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus.lwf
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_312e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_312e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31302e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31302e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31312e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31312e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31322e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31322e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31332e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31332e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31342e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31342e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31352e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31352e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31362e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_31362e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_322e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_322e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_332e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_332e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_342e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_342e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_352e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_352e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_382e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_382e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_392e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_392e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_4b6579426c6164655f6566362e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_4b6579426c6164655f6566362e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_4b6579426c6164655f6566382e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_4b6579426c6164655f6566382e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_706e675f656630322e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_706e675f656630322e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_706e675f656630332e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_706e675f656630332e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_7374617230312e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_7374617230312e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e38393e38383e38388e3839ee38383e3839720312e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e38393e38383e38388e3839ee38383e3839720312e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f312e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f312e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f322e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f322e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f332e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f332e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f342e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f342e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f352e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f352e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f362e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f362e706e67.png
+lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f372e706e67.png	loc	relux/lwf/raisedraw/demo/Draw_Bonus/Draw_Bonus_e9878de8a487e38197e3819fe382a2e382a4e38386e383a0e381aee38395e382a9e383abe38380e383bc5f372e706e67.png

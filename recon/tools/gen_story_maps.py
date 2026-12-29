@@ -24,6 +24,7 @@ treasures: [], rooms: 1}]. One MAP part per stage with the same placement rules 
 mappoi_stg<stageId>.bin + _00.bin and the POI. enemyId (when given) is used as is (the objectives count that id),
 reward goes into the enemy record (drop rows of make-special.js, 1 when the quest has none), targetReward into the target's record,
 level into every enemy record of the stage and into STG [11] (the quest level of the card, as in the story stages).
+An entry with "areas" (I-505, server/special_layouts.json) is built as the event quests with several rooms (build_event_areas).
 Event quests with no original map (cfg['events'], written by server/make-events.js as server/game_data/event_gen_maps.json,
 Events Part 5 Task 3, label wikiRoom): the same list shape and the same rules as "special" (one part, groups along the distance,
 target at the farthest point, level in STG [11] and every enemy record). Extra keys: "roomCodes" (the khuxwiki room codes of the
@@ -1834,6 +1835,7 @@ def apply_layout(folder, sp):
 # noted in the report doubts. Exit field4 = parts left from the destination to the target + 1 and dist = the straight-line route
 # left to the target, as the original multi-part maps (706830, 713290). uids global over the parts (area, members, then chests).
 EXIT_KEEP = 200
+DOOR_OUT = 60   # I-512: an original door this far outside our walk mask is still reached in the client
 BACK_GAP = 120  # I-397: least distance between an arrival and the doors of its part on a back-exit map (validate_maps TRIG 96)
 
 
@@ -2378,8 +2380,21 @@ def build_event_areas(sp):
         q = min(cand, key=lambda q: (dd(q, p), q))
         doubts.append('area %d: %s %s moved to %s (%d units): too close to an arrival or a door' % (k, what, tuple(p), q, round(dd(q, p))))
         return q
+    def orig_back(k, ens):
+        """I-512: a back door that keep_gap moved goes back on the original door toward the area before. That door can lie a few
+        units past the edge of our walk mask (the client reaches it), and on the mask it was too close to the arrival; the point
+        farther inside stands on the player's way and sends them back (4003795 area 8). Done after the placement, which stays the
+        same (the map reviews keep their «old» points). None: no original door far enough from the arrivals and the enemies"""
+        for gap in (BACK_GAP, 100):
+            for d_, *_r in orig_doors(folders_[k], folders_[k - 1]):
+                if (island_px(folders_[k], d_, DOOR_OUT) and all(dd(d_, a) > gap for a in (entry[k], barr[k]) if a)
+                        and all(dd(d_, e) >= EXIT_KEEP for e in ens)):
+                    return tuple(d_)
+        return None
+    snapped = {}
     if back:
         for k in range(R):
+            snapped[k] = bdoor[k]
             # a back door kept on the original door (backKeep, an island of our reading) stays there
             bdoor[k] = bdoor[k] if lays[k].get('backKeep') else keep_gap(k, bdoor[k], [entry[k], barr[k]], 'back door')
             barr[k] = keep_gap(k, barr[k], [fwd[k], bdoor[k]] + [d for d, _ in doors[k][1:]], 'back arrival')
@@ -2604,6 +2619,11 @@ def build_event_areas(sp):
                        lays[n]['arriveFacing'] if lays[n].get('arriveFacing') in (1, 2) else face(n, a)))
         if back and k > 0:
             a = barr[k - 1]
+            if bdoor[k] != snapped[k]:
+                q = orig_back(k, ens)
+                if q:
+                    doubts.append('area %d: back door %s put back on the original door %s' % (k, tuple(bdoor[k]), q))
+                    bdoor[k] = q
             ang = lay.get('backAngle', exit_angle(f, pts[k], bdoor[k], cents[k]))
             ex.append((bdoor[k][0], bdoor[k][1], ang, int(round(dd(a, fwd[k - 1]))) + rem[k], tk - (k - 1) + 1, a[0], a[1], k - 1,
                        lay['backArriveFacing'] if lay.get('backArriveFacing') in (1, 2) else face(k - 1, a)))
@@ -2792,8 +2812,15 @@ def _cache_restore(sid, key):
 
 
 if generated:
+    _real_places = (ORIG, WLINKS, JUMPS)
     for sp, is_event in generated:
         sid = sp['stageId']
+        if not is_event:                                           # Special quests: original points, doors and jumps only with a layout (I-505)
+            _places = _real_places if sp.get('areas') else (None, None, False)
+            if JUMPS != _places[2]:
+                for _c in (_cls_cache, _comp_px, _cover, _raw, _det):       # room grids read with / without jumps
+                    _c.clear()
+            ORIG, WLINKS, JUMPS = _places
         _prize_seq[0] = 0                                           # Huey / Louie / Dewey in turn from the quest's first prize chest
         if CACHE_DIR:
             if _cache_pending:
@@ -2820,7 +2847,7 @@ if generated:
                 print('skipped %d: area layout read on room %s, the fallback room is %s' % (sid, lroom, fb))
                 continue
             sp = dict(sp, areas=[dict(sp['areas'][0], roomCodes=[fb])])
-        if is_event and sp.get('areas'):
+        if sp.get('areas'):                                        # Special quests with a khuxwiki layout too (I-505)
             # areas (make-events.js genAreasOf): one part per area, build_event_areas; one area too since 04-12-2026 (its chests, chest
             # codes, kinds and layout: the old one-part path dropped them, Going the Distance R1 «Open all treasure chests» had none)
             hdr, parts, info, ne, nc = build_event_graph(sp) if sp.get('graph') else build_event_areas(sp)
@@ -2829,11 +2856,11 @@ if generated:
                 open(os.path.join(out, 'mappoi_stg%05d_%02d.bin' % (sid, k)), 'wb').write(p)
             names = [x['name'] for a in sp['areas'] for g in a.get('enemies', []) for x in g if not x.get('enemyId')]
             report.append(dict({'mission': 0, 'stageId': sid, 'name': sp['name'], 'room': sp['areas'][0]['room'], 'folder': info['folders'][0],
-                                'exact_room': exact_one, 'enemies': ne, 'chests': nc, 'drops': drops_of(sp), 'event': True, 'censusId': sp.get('censusId'),
+                                'exact_room': exact_one, 'enemies': ne, 'chests': nc, 'drops': drops_of(sp), **({'event': True, 'censusId': sp.get('censusId')} if is_event else {'special': True}),
                                 'unknown_enemies': sorted({n for n in names if n.lower().strip() not in by_name}),
                                 'rooms': [a['room'] for a in sp['areas']]}, **info,
                                **({'layout': sp['layoutSource']} if sp.get('layoutSource') else {})))
-            print('event', sid, '+'.join(info['folders']), ne, 'nemici', len(parts), 'parti')
+            print('event' if is_event else 'special', sid, '+'.join(info['folders']), ne, 'nemici', len(parts), 'parti')
             continue
         # «Underground Waterway x4» (rooms played several times in the catalogue) -> the room name
         room_name = re.sub(r'\s+x\d+$', '', sp.get('room') or sp['name'])

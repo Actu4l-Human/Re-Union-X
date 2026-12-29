@@ -22,15 +22,15 @@
     { "id": "hdkm-riku-2016", "notice": 23118, "name": "Black Friday HD King Mickey bonus (HD Riku)", "start": "2016-12-02", "end": "2016-12-09",
       "condition": { "kind": "any", "options": [[{ "test": "saBonus", "medals": ["HD Riku"] }]] },
       "reward": [{ "medal": "HD King Mickey", "rare": 6, "num": 1, "dots": 3 }] },
-    { "id": "ka1-xion-2016", "notice": 23543, "name": "Key Art #1 present (Illustrated Xion)", "start": "2016-12-16", "end": "2017-01-09",
+    { "id": "ka2-xion-2016", "notice": 23543, "name": "Key Art #2 present (Illustrated Xion)", "start": "2016-12-16", "end": "2017-01-09",
       "condition": { "kind": "any", "options": [[{ "test": "saBonus", "medals": ["Illustrated Xion"] }]] },
-      "reward": [{ "medal": "Key Art #1", "rare": 6, "num": 1, "dots": 2 }] },
-    { "id": "ka1-axel-2016", "notice": 23790, "name": "Key Art #1 present (HD Axel)", "start": "2016-12-22", "end": "2017-01-09",
+      "reward": [{ "medal": "Key Art #2", "rare": 6, "num": 1, "dots": 2 }] },
+    { "id": "ka2-axel-2016", "notice": 23790, "name": "Key Art #2 present (HD Axel)", "start": "2016-12-22", "end": "2017-01-09",
       "condition": { "kind": "any", "options": [[{ "test": "saBonus", "medals": ["HD Axel"] }]] },
-      "reward": [{ "medal": "Key Art #1", "rare": 6, "num": 1, "dots": 2 }] },
-    { "id": "ka1-roxas-2016", "notice": 23792, "name": "Key Art #1 present (Casual Roxas)", "start": "2016-12-26", "end": "2017-01-09",
+      "reward": [{ "medal": "Key Art #2", "rare": 6, "num": 1, "dots": 2 }] },
+    { "id": "ka2-roxas-2016", "notice": 23792, "name": "Key Art #2 present (Casual Roxas)", "start": "2016-12-26", "end": "2017-01-09",
       "condition": { "kind": "any", "options": [[{ "test": "saBonus", "medals": ["Casual Roxas"] }]] },
-      "reward": [{ "medal": "Key Art #1", "rare": 6, "num": 1, "dots": 2 }] },
+      "reward": [{ "medal": "Key Art #2", "rare": 6, "num": 1, "dots": 2 }] },
     { "id": "royalcaptain-2017", "notice": 23795, "name": "Classic Goofy Event: Royal Captain title", "start": "2017-01-01", "end": "2017-01-16",
       "condition": { "kind": "any", "options": [[{ "test": "saBonus", "guilt": 10000, "medals": ["Classic Goofy"] }]] },
       "reward": [{ "title": "Royal Captain" }] },
@@ -323,6 +323,10 @@
         { "at": 110, "reward": [{ "medal": "SN++ - Flantastic Seven", "rare": 7, "num": 1, "boosted": "1000:1000" }] }] } },
     { "id": "momkairi-2020", "notice": 71029, "name": "SN++ - MoM Kairi campaign", "start": "2020-11-02", "end": "2020-11-30",
       "condition": { "kind": "sets", "test": "own", "size": 4, "medals": ["SN++ - Stained Glass #10", "SN++ - Stained Glass #11", "SN++ - Stained Glass #12", "SN++ - Stained Glass #13"] },
-      "reward": [{ "medal": "SN++ - MoM Kairi", "rare": 7, "num": 1 }, { "medal": "Trait Medal #284", "rare": 6, "num": 100 }] }
+      "reward": [{ "medal": "SN++ - MoM Kairi", "rare": 7, "num": 1 }, { "medal": "Trait Medal #284", "rare": 6, "num": 100 }] },
+    {"id": "comsr-2017", "notice": 24850, "notices": [24850, 25357], "name": "Valentine's Deal bonus", "start": "2017-02-03", "end": "2017-02-20", "condition": {"kind": "each", "test": "saBonus", "medals": ["Illustrated Sora B", "Illustrated Riku B"]}, "reward": [{"medal": "KH CoM Sora & Riku", "rare": 6, "num": 1, "dots": 3}]},
+    {"id": "santasora-2019", "notice": 0, "source": "khuxwiki «Illustrated Santa Sora»: given to all players on 25 December 2019 (Community Stream)", "name": "Community Stream present", "start": "2019-12-25", "end": "2019-12-25", "condition": {"kind": "date"}, "reward": [{"medal": "Illustrated Santa Sora", "rare": 7, "num": 1}]},
+    {"id": "luxrank-2020-09-14", "notice": 69127, "source": "solo Lux ranking 2020-09-14 (2021 master, rankingId 5259); the Lux values are ours", "name": "Lux Ranking reward (09/14)", "start": "2020-09-14", "end": "2020-09-20", "condition": {"kind": "luxEarned", "tiers": [{"at": 500000000000, "reward": [{"medal": "SN++ - Donald & Goofy", "rare": 7, "num": 1}, {"medal": "Trait Medal #238", "rare": 6, "num": 30}]}, {"at": 1500000000000, "reward": [{"medal": "Trait Medal #238", "rare": 6, "num": 5}]}, {"at": 5000000000000, "reward": [{"medal": "SN++ - Donald & Goofy", "rare": 7, "num": 1}, {"medal": "Trait Medal #238", "rare": 6, "num": 5}]}]}},
+    {"id": "luxrank-2021-01-11", "notice": 72715, "source": "solo Lux ranking 2021-01-11 (2021 master, rankingId 5276); the Lux values are ours", "name": "Lux Ranking reward (01/11)", "start": "2021-01-11", "end": "2021-01-17", "condition": {"kind": "luxEarned", "tiers": [{"at": 500000000000, "reward": [{"medal": "SN++ - MoM Komory Bat", "rare": 7, "num": 1}, {"medal": "Trait Medal #299", "rare": 6, "num": 10}]}, {"at": 1500000000000, "reward": [{"medal": "Trait Medal #299", "rare": 6, "num": 10}]}, {"at": 5000000000000, "reward": [{"medal": "Trait Medal #299", "rare": 6, "num": 10}]}]}}
   ]
 }

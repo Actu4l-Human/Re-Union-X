@@ -9,7 +9,7 @@ const { test } = require('node:test');
 
 const baseEnv = 'KHUX_RESOURCE_KEY=fixture-not-a-real-key\nKHUX_REVISION=123\nRX_PACKAGE=fixture-package\nRX_RESOURCES=fixture-resources\nKHUX_PET=1\n';
 
-function withFixture(fn, env = baseEnv) {
+function withFixture(fn, env = baseEnv, installedVersion) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rx-avd-test-'));
   try {
     const pkg = path.join(root, 'pkg'), server = path.join(pkg, 'server');
@@ -26,10 +26,10 @@ function withFixture(fn, env = baseEnv) {
     fs.writeFileSync(path.join(pkg, 'package.env'), env);
     fs.writeFileSync(path.join(data, 'settings.properties'), 'freeAp=true\njpVoices=false\n');
     const main = path.join(server, 'server.js');
-    const report = "\nconsole.log(JSON.stringify({save:process.env.KHUX_SAVE,port:process.env.KHUX_HTTP_PORT,https:process.env.KHUX_HTTPS_PORT,dns:process.env.KHUX_DNS,bind:process.env.KHUX_BIND_HOST,url:process.env.KHUX_PUBLIC_URL,session:process.env.KHUX_SESSION_BASE,logs:process.env.KHUX_LOG_DIR,resource:process.env.KHUX_RESOURCE_STATE,pet:process.env.KHUX_PET,revision:process.env.KHUX_REVISION,free:process.env.KHUX_FREE_AP_REFILL,jp:process.env.KHUX_JP_VOICES}));";
+    const report = "\nconsole.log(JSON.stringify({save:process.env.KHUX_SAVE,port:process.env.KHUX_HTTP_PORT,https:process.env.KHUX_HTTPS_PORT,dns:process.env.KHUX_DNS,bind:process.env.KHUX_BIND_HOST,url:process.env.KHUX_PUBLIC_URL,session:process.env.KHUX_SESSION_BASE,logs:process.env.KHUX_LOG_DIR,resource:process.env.KHUX_RESOURCE_STATE,pet:process.env.KHUX_PET,revision:process.env.KHUX_REVISION,app:process.env.RX_APP_VERSION,free:process.env.KHUX_FREE_AP_REFILL,jp:process.env.KHUX_JP_VOICES}));";
     fs.copyFileSync(path.join(__dirname, 'android-launcher.js'), path.join(server, 'android-launcher.js'));
     const pin = path.join(data, 'launcher-package.sha256');
-    fs.writeFileSync(main, "'use strict';\nrequire('./android-launcher').configureAndroidLauncher();\n" + report);
+    fs.writeFileSync(main, `'use strict';\nrequire('./android-launcher').configureAndroidLauncher(${JSON.stringify(installedVersion)});\n` + report);
     const serverLog = path.join(data, 'logs', 'server.log');
     function run(overrides = {}, preload = null) {
       const childEnv = { ...process.env };
@@ -154,13 +154,23 @@ test('missing required package variables fail closed', () => withFixture(f => {
   assert.notEqual(f.run().status,0);
 }, 'KHUX_REVISION=123\n'));
 test('known different launcher version fails closed', () => withFixture(f => {
-  const r=f.run({RX_APP_VERSION:'0.2.34'});assert.notEqual(r.status,0);assert.match(r.stderr,/Launcher version changed/);
+  const r=f.run({RX_APP_VERSION:'0.2.35'});assert.notEqual(r.status,0);assert.match(r.stderr,/Launcher version changed/);
 }));
+test('use the installed version when translation loses it, but prefer a live launcher after an upgrade', () => withFixture(f => {
+  assert.equal(f.run().report.app, '0.2.33');
+  assert.equal(f.run({RX_APP_VERSION:'0.2.34'}).report.app, '0.2.34');
+}, baseEnv, '0.2.33'));
 test('package cannot override the declared launcher version', () => withFixture(f => {
-  const r = f.run();
+  assert.equal(f.run().report.app, '0.2.34');
+  const r = f.run({RX_APP_VERSION:'0.2.33'});
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /Launcher version changed/);
 }, baseEnv + 'RX_APP_VERSION=0.2.34\n'));
+test('an unsupported package version also fails without a live version', () => withFixture(f => {
+  const r = f.run();
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /Launcher version changed/);
+}, baseEnv + 'RX_APP_VERSION=0.2.35\n'));
 test('settings follow updated application settings without editing file', () => withFixture(f => {
   const file=path.join(f.data,'settings.properties');fs.writeFileSync(file,'freeAp=false\njpVoices=true\n');
   assert.equal(f.run().report.free,'0');assert.equal(f.run().report.jp,'1');
@@ -215,14 +225,14 @@ test('existing logger with a different path refuses to double-wrap', () => withF
   assert.match(r.stderr, /Existing preload logger targets an unexpected path/);
 }));
 const actualPreload = process.env.RX_PRELOAD_TEST_FILE;
-test('0.2.33 preload: missing RX_LOG repaired without replay', { skip: !actualPreload }, () => withFixture(f => {
+test('launcher preload: missing RX_LOG repaired without replay', { skip: !actualPreload }, () => withFixture(f => {
   const r = f.run({}, actualPreload);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.log, /Launcher logging: late-tee/);
   assert.equal(r.report.save, f.saveA);
   assert.equal(r.log, r.stdout);
 }));
-test('0.2.33 preload: active logger retained, duplicate output avoided', { skip: !actualPreload }, () => withFixture(f => {
+test('launcher preload: active logger retained, duplicate output avoided', { skip: !actualPreload }, () => withFixture(f => {
   const r = f.run({RX_LOG:f.serverLog}, actualPreload);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.log, /Launcher logging: preload/);

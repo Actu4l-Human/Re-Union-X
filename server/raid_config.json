@@ -12,6 +12,7 @@
   "weekendUpMinutes": { "before": 180, "after": 60, "oneHourFrom": "2018-05-05" },
   "jpRaids": { "_note": "User decision 06-11 (evening): only worldwide content for now. false = no Japan-only raid is served (make-raid.js jpOff); the JP data below stays for a later decision.", "served": false },
   "jpTimer": { "_note": "oneHourFrom of the super-hard weekends is a JP Saturday (the rows start on the JP Saturday since 06-11): 2018-05-05 = JP-SHR-95, the first 60-minute weekend (khux-guides digest of 5/4/2018 and reddit r/KHUx 8gzyzv «[5/5 ~ 5/6] ... only lasts 60 minutes», JP_ONLY.md Gap research 9; was 2018-05-12 until 06-11 round 4).", "super-hard weekend": { "before": 720, "after": 60, "oneHourFrom": "2018-05-05" }, "monthly (30-minute)": { "minutes": 30 } },
+  "weeklyLevelDrops": { "_note": "I-530: level rewards named by the notice of a weekly raid. 50514 (Mysterious Sir, 2019-03-01): a LV 99 defeat can drop a 6 or 7★ FFRK Kefka, and every player who defeated LV 99 got a 7★ one; the odds are unknown, so here every LV 99 defeat pays one 6★ and one 7★.", "WW-W-2019-03-01": [{ "level": "99", "reward": "6★ FFRK Kefka, 7★ FFRK Kefka" }] },
   "jpQuestAp": { "JP-RAID-32": 0 },
   "jpBoards": { "superHard": { "donor": "WW-E41605-1", "board": "Legendary Raid Reward", "cells": 13, "coins": 40500 } },
   "jpCensus": {
@@ -209,6 +210,7 @@
   "brokenBackgrounds": ["bg_CD1", "bg_ED1", "RB_0003_00_00_eff_back2", "RB_0003_00_00_eff_back3"],
   "backgroundFallbackWorld": 1,
   "mapWorlds": { "Fireplace": 6 },
+  "payFrom": { "1001": 9 },
   "modelTemplates": { "Scourge Spider": 5000, "Wicked Spider": 5000, "Malicious Spider": 5000, "Egg Master": 7,
     "Assault Dragon": 9, "Adventurer": 9, "Jewel Princess": 11, "Gear Golem": 1001, "Heartless Tsum": 9,
     "Loudmouth Parade": 3, "Greedy Grouch": 9, "Mysterious Sir": 1, "Merry-Go-Rowdy": 15, "Holiday Sleigh": 3,
@@ -255,6 +257,7 @@
     "weekendUpMinutes": "Weekend-only raids: 3 hours, 1 hour from the May 2018 weekend (reddit 8h8217, 2018-05-05: «counter 3 h to 1 h»). Applies to every weekend row without a 2016 setting dated on its own start.",
     "weekendTimer": "Timer of a weekend-only raid from the weekend rule (3 hours, 1 hour from May 2018: one community post), not from a row of that weekend.",
     "setting2016": "Timer and AP of a further attempt come from the boss's 2016 raidSetting of an earlier event (the only rows known), not from a row of this raid.",
+    "rowPay": "The 2016 row of this boss (Red Trident Tail) has 0 Lux, Munny and EXP: they come from the plain Trident Tail (payFrom), Lux and Munny in proportion to the HP.",
     "eventCoins": "The coin rewards of this event are not known: the one-tier level band table (LV 1-9, 10-19, 20-29, 30-99; wiki, 2018-09 on) of Raid Coins is used. Level drops named by the notices (Chips, Dales, event medals at LV 10, 90, 99 ...) are not served.",
     "eventHp_config": "eventHp (user decision 4 Nov 2026, review I-1 option b): one-tier raids before capFrom with no video reading and no original row. Shape: the boss's own 2016 raidEnemy row (its template's when it has none), read at the knots. Scale: x1 on `from` (the last event of the 2016 tables), rising log-linearly by date to single.hp at single.level on single.date (RAID_VALUES.md: 1,000,000,000 at the LV 30 cap, Closehanded Captain, 2018-09-11), never below x1. The weekly one-tier rows of 2018-09 are flat above LV 30 («caps out at level 30»). Weekend raids before weekend.until: x factor («half of previous» on that weekend, reddit 8h8217). Three tiers of 2018: Beginner the line; Advanced LV 1 = advanced.lv1 (2018-07-23: «500,000,000 at LV 1», a week-long raid of three tiers, read as the hardest), with the boss's shape; Intermediate their geometric mean. The 1.2-16.5 billion cap of hp_tier_era applies from capFrom (2018-10-07) to 2019-08-11 only.",
     "eventHp": "HP of an event raid of 2016-11 to 2018-08 (and of the one-tier weeks of 2018-09) with no original row: the boss's 2016 row scaled by date up to the 2018 readings (eventHp in raid_config.json). The readings are of unnamed bosses and tiers; the curve between them is ours.",

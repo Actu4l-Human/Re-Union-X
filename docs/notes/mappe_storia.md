@@ -524,7 +524,8 @@ original stage in the JP 4.3.1 data (330 exact, 39 good, 83 probable in Ralph's 
 pack: `make_jp_rooms.py --story-only` excludes them), 386 exits all P doors of schema v2.
 User's decisions (20-10):
 1. where the originals exist the originals count: the JP stages are imported, no tours first;
-2. Q617 (20320) and Q661 (23010), part 1 missing: only that part is rebuilt in the room of the original door;
+2. Q617 (20320) and Q661 (23010), part 1 missing: only that part is rebuilt in the room of the original door
+   (27-12, I-508: no longer rebuilt, the original part 1 was left over under another stage name, `make_missing_part.py`);
 3. Q555 (18300-18304): you face the master of **your own Union** (user; confirmed 20-10, exception Vulpes -> Ira):
    stageId = 18300 + unionId - 1 (Ursus 1 Aced, Anguis 2 Invi, Unicornis 3 Ira, Vulpes 4 Ira, Leopardus 5 Gula). The
    client chooses it: master row 18300 with `branchType: 1` (loads mappoi_stg stageId + unionId - 1) + the 5 JP stages. Evidence: client
@@ -649,7 +650,8 @@ so the master must be regenerated after the resource build. SEQ format: records 
 into slot 5001 music `audio/<b>.akb`, 5003 `img/light/BG/<b>`, 5004 `img/light/NARRATION/<b>`, 5008-5012 `img/light/NPC/<b>`;
 4004 shows line `text/drama/<200000000+c>.txt` said by `text/drama/<200000000+b>.txt` (0 = narration). 173 of the 174 scripts
 are byte-identical to JP 4.3.1 (1140501 is 2016 only); 1060601 (Quest 183 opening) has a later JP revision (.00264361) with
-other layers and character 30551 instead of 30271: the 2016 one is served (its English texts match it). 1040501 (Quest 130
+other layers and character 30551 instead of 30271: that later revision is served since 27-12 (I-501: the boss of the quest,
+as in worldwide footage; same texts). 1040501 (Quest 130
 closing) cites BG 2014, absent in 2016 and JP alike (original typo): imported with `--allow`, bench check. Id 1 (Quest 3 closing,
 also in the 2021 row) has no file anywhere: a client special id, still dropped. I-333 holds for the restored openings
 (`moveClosingAfter`); the 2021 closing lists of 34/200/350 are merged with ours (`mergeAfter`), so restored closings stay. User 27-11: Quests 34, 200, 201 take the 2021 split of the overlay (`applySplit2021`, only when all its ids are served): Q34 after 1011601, 2999920, 2101101, 1120101; Q200 after 2061101, 1061146, 2999910; Q201 before 1070101. 2101101 is after Q34 only in 2021 (dropped from Q200). 2999910 (after 54/102/200, no longer the 201 opening) and 2999950 (after 250, before 426/476/526) are shared chapter cutscenes the 2021 rows use both ways: left as they are.

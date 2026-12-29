@@ -862,6 +862,28 @@ function bossRows({ e, template, orig, blankEnemy, stat, hpBody, partShare, knot
 // on every medal and no bonus: Advanced 400B HP about 8B, Legendary 700B about 12B, Epic 1T about 20B (video frame
 // 2021-06), so 2% of body HP. Base sum = body HP x perHpFullDeck / fullDeckMultiplier (our Lux++ luxUp 50000 = x5), shared
 // over the rows as the template's luxAttack; luxSuppress keeps its template ratio. Munny and EXP stay the 2016 values.
+// I-492: a 2016 row whose Lux, Munny and EXP are all 0 (1001 Red Trident Tail, also the template of Gear Golem) takes them from its
+// sister boss (raid_config.json payFrom {row: sister}), knot by knot: Lux and Munny in proportion to the HP (official guide: Lux
+// follows the HP taken), EXP as it is; the parts from the sister's part of the same weak point, on the body's proportion
+const PAY_HP = ['luxAttack', 'luxSuppress', 'moneyAttack', 'moneySuppress'], PAY_FLAT = ['expAttack', 'expSuppress'];
+function fillPay(orig, payFrom) {
+  const out = new Map(orig);
+  for (const [id, sisterId] of Object.entries(payFrom || {})) {
+    const row = orig.get(Number(id)), sister = orig.get(sisterId);
+    if (!row || !sister || [...PAY_HP, ...PAY_FLAT].some((k) => row[k].some(Boolean))) continue;
+    const ratio = (k) => (sister.hp[k] > 0 ? row.hp[k] / sister.hp[k] : 0);
+    const paid = (r, s) => ({ ...r, ...Object.fromEntries(PAY_HP.map((f) => [f, r[f].map((_, k) => Math.round((s[f][k] || 0) * ratio(k)))])),
+      ...Object.fromEntries(PAY_FLAT.map((f) => [f, r[f].map((_, k) => (row.hp[k] > 0 ? s[f][k] || 0 : 0))])) });
+    out.set(row.raidEnemyId, paid(row, sister));
+    const sisterParts = sister.parts.slice(0, sister.validParts).map((p) => orig.get(p)).filter(Boolean);
+    for (const p of row.parts.slice(0, row.validParts).map((x) => orig.get(x)).filter(Boolean)) {
+      const s = sisterParts.find((x) => x.weakness === p.weakness);
+      if (s) out.set(p.raidEnemyId, paid(p, s));
+    }
+  }
+  return out;
+}
+
 function applyLux(rows, lux) {
   const all = [rows.body, ...rows.partRows], perHp = lux.perHpFullDeck / lux.fullDeckMultiplier;
   for (let k = 0; k < rows.body.validGrowth; k++) {
@@ -910,7 +932,7 @@ function buildRaid({ census, values, rewards, orig2016, boards, eventRewards, ma
   const weeks = correctedWeeks(values.weeks, fixes.dates);
   const readings = correctedWeeks(values.week_tier_hp, fixes.dates);
   const partHp = parsePartHp(values.partHpMd);
-  const orig = new Map((orig2016.raidEnemy || []).map((r) => [r.raidEnemyId, r]));
+  const orig = fillPay(new Map((orig2016.raidEnemy || []).map((r) => [r.raidEnemyId, r])), config.payFrom);
   const origAttack = new Map((orig2016.raidEnemyAttack || []).map((r) => [r.raidEnemyAttackId, r]));
   if (!(master.raidEnemy || []).length || !(master.raidEnemyAttack || []).length) throw new Error('raid: no served raidEnemy / raidEnemyAttack row to blank');
   const blankEnemy = blank(master.raidEnemy[0]), blankAttack = blank(master.raidEnemyAttack[0]);
@@ -1127,6 +1149,7 @@ function buildRaid({ census, values, rewards, orig2016, boards, eventRewards, ma
         const keep = new Set(made.original ? [] : ['atk', 'def', 'partHp', 'coinOdds', config.lux ? 'lux' : 'rewards2016']);
         reconstructed.splice(0, reconstructed.length, ...reconstructed.filter((l) => keep.has(l)), ...timer.labels);
         if (!made.original) reconstructed.push('eventCoins');
+        else if ((config.payFrom || {})[made.template.raidEnemyId]) reconstructed.push('rowPay'); // I-492
         // Japan-only (I-232): Catalog only, quest of a WW raid, a week when the end date is not known; the parts of a wiki HP are its own
         if (w.jp) {
           if (made.partFixed && reconstructed.includes('partHp')) reconstructed.splice(reconstructed.indexOf('partHp'), 1);
@@ -1158,10 +1181,13 @@ function buildRaid({ census, values, rewards, orig2016, boards, eventRewards, ma
       if (made.coinsRebuilt && !reconstructed.includes('eventCoins')) reconstructed.push('eventCoins');
       // level drops of the notice (review I-3): one raidReward row per level, every slot paid (routes-raid.js), ids past the coin
       // tables of the body (enemyId x 100 + 40 + i)
-      if (w.event) {
+      const weeklyLd = (config.weeklyLevelDrops || {})[row.id];
+      if (w.event || weeklyLd) {
         // a JP row: the level drops of the JP notice mapped to worldwide items (jpCensus levelDrops), when it lists some for this boss
         const jpLd = w.jp ? jpLevelDrops(row, w.boss, itemIdx) : null;
-        const ld = jpLd || levelDropsOf(evRow, medalIndex);
+        // a weekly raid whose notice names a Medal for one level (raid_config.json weeklyLevelDrops, I-530)
+        const ld = jpLd || levelDropsOf(weeklyLd ? { level_rewards: weeklyLd } : evRow, medalIndex);
+        if (weeklyLd && ld.partial) throw new Error(`raid: weeklyLevelDrops ${row.id}: a reward is not in the master`);
         const drops = ld.drops.flatMap((d) => d.levels.map((level) => ({ level, items: d.items }))).sort((a, b) => a.level - b.level);
         if (drops.length > 59) throw new Error(`raid: ${entry.key}: ${drops.length} level drops`);
         entry.levelDrops = drops.map((d, i) => {
@@ -1562,4 +1588,4 @@ if (require.main === module) {
   else patch(process.argv[2] || path.join(__dirname, 'master_data'));
 }
 
-module.exports = { applyJpCensus, storyPlan, storyKeys, evStageRow, EVSTAGE_MAX_STAGES, storyRefs, buildRaid, raidThumbOf, applyLux, atLevel, eventPeriods, eventTierRows, EVENT_FAMILIES, patch, allocateIds, deduceStats, readSources, parseCorrections, parsePartHp, tierHp, stepDate, DEFAULT_SRC, DEFAULT_2016 };
+module.exports = { applyJpCensus, storyPlan, storyKeys, evStageRow, EVSTAGE_MAX_STAGES, storyRefs, buildRaid, raidThumbOf, applyLux, fillPay, atLevel, eventPeriods, eventTierRows, EVENT_FAMILIES, patch, allocateIds, deduceStats, readSources, parseCorrections, parsePartHp, tierHp, stepDate, DEFAULT_SRC, DEFAULT_2016 };

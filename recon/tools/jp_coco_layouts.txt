@@ -13,6 +13,7 @@
 #   graftww=L.json/W@x:y,...  solo per un layout WW servito: innesta il widget W di un altro layout WW
 #                servito L sotto lo stesso genitore, alla posizione x, y
 #   patch=r      files the WW client needs next to the JP layout (recipe r of PATCHES in import_jp_coco.py)
+#   geom=P/W     served WW layout only: place and size of widget W under P from the JP revision (rev=), the rest stays WW
 #   restyle=a,b  solo per un layout WW servito: le texture dei widget a, b dalla revisione JP, testi e
 #                posizioni restano WW (la revisione WW servita e' piu' vecchia di quella vista nel Global)
 # «? Nome  # motivo» = da decidere: non si importa, compare solo nel rapporto.
@@ -289,6 +290,9 @@ ActMapTimeAttack_TimePanel.json
 StartDeckProudScene_ver260.json
 # Optimize (Button_Auto) arancione come Equipment negli screenshot Global (reference/proud_mode, optimize,
 # equipment): la revisione WW servita dei tre StartDeck*_Button_ToDeck_ver260 ha But10 (rosso), il JP 4.3.1 But06 (I-203)
+# I-514: Medal detail, the damage range «x 18.75 - 22.34»: the WW label is 170 wide, so the second value wrapped to a second line
+# nobody sees; the last original revision centres it with automatic width (its sample text: 13.25-20.35)
+MedalInfo_Information2_ver240.json      rev=315559 geom=Ability/MultiplyNum_Label
 StartDeckProud_Button_ToDeck_ver260.json  restyle=Button_Auto
 StartDeckEdit2_Button_ToDeck_ver260.json  restyle=Button_Auto
 StartDeckMulti_Button_ToDeck_ver260.json  restyle=Button_Auto

@@ -43,6 +43,22 @@ check(JSON.stringify(t.stageRandomEnemies(990007, () => 0.46, 0)) === '[{"unique
 P[990008] = { random: [3], target: 9, randomRate: 0.95 };
 check(JSON.stringify(t.stageRandomEnemies(990008, () => 0.001, 10)) === '[]', 'perk: chance capped at 1');
 
+// I-516 (Ashe, 27-12): the Eggs and Pretenders of the story quests came every time; the wiki marks them as «chance»
+const story = require('./story_random_squads.json');
+check(Object.keys(story).length >= 400, `story quests with rare squads: ${Object.keys(story).length}`);
+if (Object.keys(P).length > 1000) { // with the game data
+  // Quest 18 (1150): the Prize Egg; also in Proud Mode, same map
+  for (const id of [1150, 1001150]) {
+    check(JSON.stringify(t.stageRandomEnemies(id, () => 0.1, 0)) === JSON.stringify(story[1150].map((u) => ({ uniqueSymbolEnemyId: u }))), `${id}: rare squad removed`);
+    check(JSON.stringify(t.stageRandomEnemies(id, () => 0.9, 0)) === '[]', `${id}: rare squad kept`);
+  }
+  const rare = new Set(t.masterRows('enemy').filter((r) => /Egg$|Pretender$/.test(r.name)).map((r) => r.enemyId));
+  for (const [id, uids] of Object.entries(story)) for (const u of uids) {
+    const e = P[id].enemies.find((x) => x.uid === u + 1);
+    check(!P[id].enemies.some((x) => x.uid === u) && rare.has(e?.enemyId), `${id}: squad ${u} is not an Egg or a Pretender`);
+  }
+}
+
 // stage_start_sends_list
 const call = (fn, ...a) => { let b = null; quiet(() => fn({ writeHead() {}, end(x) { b = JSON.parse(x.toString('utf8')); } }, ...a)); return b; };
 call(t.respondUserCreate, { name: 'Prova', unionId: 1 });

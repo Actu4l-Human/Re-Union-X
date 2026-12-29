@@ -7,6 +7,10 @@
 // Keys must match NOTICES titles and section titles of server/routes-info-album.js exactly.
 
 const SUMMARY = {
+  'Medals with special conditions': [
+    'Medals that no ordinary Deal gives: what each one asks and from which **Story Quest**.',
+    'Campaign rewards go to your **Present Box** by themselves.',
+  ],
   'Campaign Rewards': [
     'Old campaigns are back: meet their condition and the reward goes to your **Present Box**.',
     'They start when your Story reaches them and **never end** {not original}.',
@@ -100,6 +104,10 @@ const ONELINER = {
     'The campaigns': 'every campaign and its reward',
     'How they work': 'start with your Story, never end',
     'Not here yet': 'campaigns whose Medals are missing',
+  },
+  'Medals with special conditions': {
+    'Overview': 'where they come from and when',
+    'Good to know': 'keep past quests, dates of login bonuses',
   },
   'Raid Bosses': {
     'Overview': 'weekly bosses, levels reset monthly',

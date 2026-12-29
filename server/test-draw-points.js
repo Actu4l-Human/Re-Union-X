@@ -136,6 +136,12 @@ quiet(() => { t.grantItem(37, 0, 2); t.grantItem(38, 0, 1); t.grantItem(39, 0, 3
   (p.medalState ||= {})[uid] = { ...(p.medalState[uid] || {}), medalId: c.medalId, level: 1, exp: 0 };
   const now = new Set(album().map((m) => m.medalId));
   check([a, b, c].every((r) => now.has(r.medalId)), `Album: ${a.name} evolved twice stays with its three ranks (${[a, b, c].map((r) => now.has(r.medalId))})`);
+  // I-503: selling the evolved Medal keeps its lower ranks in the Album too, and pays the price of the Medal sold
+  const munny = () => p.money ?? p.munny ?? 0, m0 = munny();
+  sell(uid);
+  const after = new Set(album().map((m) => m.medalId));
+  check([a, b, c].every((r) => after.has(r.medalId)), `Album: the evolved ${a.name} sold keeps its three ranks (${[a, b, c].map((r) => after.has(r.medalId))})`);
+  check(c.sell !== a.sell && munny() - m0 === c.sell, `sale of an evolved Medal: ${munny() - m0} Munny instead of ${c.sell} (${a.sell} for the first rank)`);
 }
 
 if (errors.length) { console.log(`ERRORI (${errors.length}):\n  ${errors.join('\n  ')}`); process.exit(1); }

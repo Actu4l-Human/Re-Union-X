@@ -294,6 +294,14 @@ check(MO.get('axel', {}).get('alias') != 'sn++ - axel', f"extend_medals: «axel�
 check(m.resolve_name('axel', '2016-09-16', MO, {}) == 'axel a', f"6.2: axel -> {m.resolve_name('axel', '2016-09-16', MO, {})}")
 check(m.resolve_name('axel', '2017-01-23', MO, {}) == 'axel a', 'B0083: axel -> axel a')
 check(m.resolve_name('key art #20', '2020-02-01', MED, RD) == 'sn++ - key art #20', 'famiglia uscita: resta SN++')
+# I-497: «Zack» (set 2.1, 13/05/2016) = rows of «Zack A»: released with them, not with the first banner printing the short name
+MZ = {'zack a': {'date': '2016-05-01', 'cls': '', 'class2': 'Attack', 'att': 'power', 'origin': 'ffkh',
+                 'ids': [[300390, 7, '2018-05-14', 3], [31135, 5, '2016-05-13', 0], [31136, 6, '2016-05-13', 3]]}}
+m.extend_medals(MZ, [{'medalId': 31135, 'name': 'Zack', 'rare': 5, 'type': 1, 'validPack': 0, 'guiltValue': 0},
+                     {'medalId': 31136, 'name': 'Zack', 'rare': 6, 'type': 1, 'validPack': 0, 'guiltValue': 3}],
+                {'zack': 'zack a'}, {'zack': '2016-09-23'})
+check(MZ['zack']['ids'] == [[31135, 5, '2016-05-13', 0], [31136, 6, '2016-05-13', 3]] and MZ['zack']['date'] == '2016-05-01',
+      f"extend_medals: «zack» with the dates of «zack a» {MZ['zack']}")
 # 7★ [+] mai prima del lancio delle 7★ (firstRarity[7]); le altre voci non cambiano
 MP = {'vexen [+]': {'date': '2018-04-13', 'ids': [[301446, 6, '2018-04-13', 8], [301447, 7, '2018-05-14', 8]]},
       'axel a': {'date': '2016-09-01', 'ids': [[300642, 7, '2018-05-14', 3]]}}
@@ -313,6 +321,12 @@ if os.path.exists(WIKI) and os.path.exists(TSV):
     TIER_BANNERS = 185  # 27-11: -1 B0266, -1 B0339 (excluded duplicate of B0340); 24-11: +5 Top-Drawer «three times per day» variants of B0242 (Tier 6+ slot), drawable now; + B0267 (D3); audit delle garanzie, appendice A (178) + 5 frasi SAB del 2016 - 3 a lista dal notice (2c/G4) + B0204 (2c/G9)
     cat = m.build_catalog(m.default_inputs())
     bs = cat['banners']
+    # I-498: the guaranteed 7★ of these Deals comes with its Special Attack Bonus at the maximum (their notices), the others do not
+    MAX7 = {'B0319', 'B0348', 'B0369', 'B0373', 'B0375', 'B0377', 'B0379', 'B0380', 'B0381', 'B0382', 'B0384', 'B0386', 'B0387',
+            'B0388', 'B0402', 'B0403', 'B0306', 'B0307', 'B0308', 'B0374'}
+    got7 = {b['rowId'] for b in bs if '2018-05-25' <= b['start'] < '2018-12-31'
+            and any(p['guilt'] == 'max' and p['on'].get('slots') == [0] for p in b['enhance']['preset'])}
+    check(got7 - {'B0310'} == MAX7, f'I-498: 7★ at the maximum: {sorted(got7 ^ MAX7)}')
     check(len(bs) == 789, f'banner {len(bs)}')  # 2c: B0507 doppione di B0500 e B0125 di B0126, B0155 di B0153, B0339 di B0340, B0266 di B0267 (campo exclude); B0009 campagna di avatar board (user 23-11); 24-11: 13 notice rows of complete banners (exclude)
     check(not any(b['rowId'] == 'B0009' for b in bs), 'B0009 Zootopia: avatar boards a 3000 Jewel, non un banner (exclude)')
     from collections import Counter
@@ -344,6 +358,8 @@ if os.path.exists(WIKI) and os.path.exists(TSV):
     check(tdv == ['B0255', 'B0277', 'B0287', 'B0305', 'B0313'] and all(next(x for x in bs if x['rowId'] == r)['dayLimit'] == 3 for r in tdv), f'Top-Drawer variants {tdv}')
     b623 = next(b for b in bs if b['rowId'] == 'B0623')
     check(b623['prices'] == [1200] and b623['lotCount'] == 5 and b623['dayLimit'] == 3 and b623['catalogOnly'] is None, f"B0623 Beginner's Draw {b623['prices']} {b623['lotCount']}")
+    # I-513: the original art (Supernova x2, 7★ x3, Dual Meow Wow x2) gives the picture and the Medal mix
+    check(b623['image'] == "Shop_-_Beginner's_Deal_banner_KHUX.png" and b623['rarityMix'] == [[7, 5]] and b623['bonus'], f"B0623 art {b623['image']} {b623['rarityMix']}")
     for rid in ('B0742', 'B0765'):
         bg = next(b for b in bs if b['rowId'] == rid)['guarantee']
         check(bg['every'] == 3 and len(bg['list']) >= 15, f'{rid} garanzia every {bg}')

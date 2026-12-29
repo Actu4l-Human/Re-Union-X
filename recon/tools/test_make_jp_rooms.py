@@ -55,6 +55,17 @@ with tempfile.TemporaryDirectory() as t:
     except SystemExit:
         pass
 
+# I-488: the jumps of SR_0009_01_00 (Quest 929) are those of SR_0009_00_00, and an old empty _jmp.bin is written again although it is newer
+if os.path.isdir(os.path.join(mjr.a.merged, 'SR_0009_00_00')):
+    jmp = mjr.source('map/SR_0009_01_00/SR_0009_01_00_jmp.bin')
+    check(jmp and os.path.getsize(jmp) == 1636, 'SR_0009_01_00: the 67 jumps of its twin, %s' % jmp)
+    check(os.path.basename(mjr.source('map/SR_0009_01_00/SR_0009_01_00_cls.bin')).startswith('SR_0009_01_00'), 'its own _cls stays')
+    with tempfile.TemporaryDirectory() as t:
+        dst = os.path.join(t, 'x_jmp.bin')
+        open(dst, 'wb').write(b'JMP' + bytes(13))
+        check(mjr.convert(('map/x/x_jmp.bin', jmp, dst))[1] == 'scritto' and os.path.getsize(dst) == 1636, 'old empty jumps replaced')
+        check(mjr.convert(('map/x/x_jmp.bin', jmp, dst))[1] == 'tenuto', 'then kept')
+
 # Union Cross maps (I-056 Task 8): the list of import_multi_stages.py (--multi-rooms) adds its rooms; an absent list adds none
 # (the Union Cross data is optional: the import then serves no map whose room is missing, it checks the served rooms itself)
 with tempfile.TemporaryDirectory() as t:

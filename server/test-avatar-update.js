@@ -36,6 +36,12 @@ const av = r2?.userAvatars || [];
 check(av.length === 6 && av.map((a) => a.myCoordinateNo).join() === '1,2,3,4,5,6', `six slots expected: ${JSON.stringify(av)}`);
 check(av[1].bodyPartsId === 1 && [0, 2, 3, 4, 5].every((i) => av[i].bodyPartsId === 59), `slot 2 saved, others worn: ${JSON.stringify(av)}`);
 check(t.userAvatarData().bodyPartsId === 59, 'saving a non-worn pattern changed the worn outfit');
+// I-504: the gender of the profile (userData.user.gender) follows the worn outfit; a pattern not worn does not change it
+const other = t.player.gender === 2 ? 1 : 2;
+call(t.respondAvatarUpdate, { updateAvatarData: [{ ...outfit, myCoordinateNo: 3, gender: other, defaultFlag: 0 }] });
+check(t.player.gender !== other, 'a pattern not worn changed the gender');
+call(t.respondAvatarUpdate, { updateAvatarData: [{ ...outfit, myCoordinateNo: 3, gender: other, defaultFlag: 1 }] });
+check(t.player.gender === other && t.userAvatarData().gender === other, `gender after wearing the other one: profile ${t.player.gender}, avatar ${t.userAvatarData().gender}`);
 fs.rmSync(SAVE, { force: true });
 console.log(errors.length ? errors.map((e) => 'FAIL: ' + e).join('\n') : 'OK');
 process.exit(errors.length ? 1 : 0);

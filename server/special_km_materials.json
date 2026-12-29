@@ -1,5 +1,5 @@
 {
- "_note": "I-412 (09-12-2026): map material spots of the Special «Keyblade Materials» quests, khuxwiki infobox totals of the original quests, only the materials their drop rows (special_periods.json drops) do not already pay. gen_story_maps.py material_spots places ceil(n/2) spots per material (ruling 23-11 / I-346), positions ours (rebuilt).",
+ "_note": "I-412 (09-12-2026), I-500 (27-12-2026): map material spots of the Special «Keyblade Materials» quests: khuxwiki infobox totals of the original quests less what the enemies of our map already pay (until I-500 a material paid by any enemy had no spot at all, so the main materials of each quest were 2-4 instead of 5-50). gen_story_maps.py material_spots places ceil(n/2) spots per material (ruling 23-11 / I-346), positions ours (rebuilt).",
  "quests": {
   "970600": [
    {
@@ -51,6 +51,11 @@
     "materialId": 32,
     "n": 3,
     "name": "Broken Biscuit"
+   },
+   {
+    "materialId": 24,
+    "n": 6,
+    "name": "Ember"
    }
   ],
   "970601": [
@@ -73,6 +78,21 @@
     "materialId": 11,
     "n": 12,
     "name": "Copper Ore"
+   },
+   {
+    "materialId": 37,
+    "n": 47,
+    "name": "Netherstone"
+   },
+   {
+    "materialId": 39,
+    "n": 6,
+    "name": "Netherflame"
+   },
+   {
+    "materialId": 38,
+    "n": 3,
+    "name": "Netherwater"
    }
   ],
   "970610": [
@@ -115,6 +135,21 @@
     "materialId": 15,
     "n": 11,
     "name": "Curative Bulb"
+   },
+   {
+    "materialId": 14,
+    "n": 15,
+    "name": "Forest Mushrooms"
+   },
+   {
+    "materialId": 12,
+    "n": 9,
+    "name": "Iron Ore"
+   },
+   {
+    "materialId": 19,
+    "n": 3,
+    "name": "Swamp Water"
    }
   ],
   "970620": [
@@ -147,6 +182,26 @@
     "materialId": 24,
     "n": 4,
     "name": "Ember"
+   },
+   {
+    "materialId": 35,
+    "n": 7,
+    "name": "Agate Ring"
+   },
+   {
+    "materialId": 34,
+    "n": 9,
+    "name": "Topaz Earring"
+   },
+   {
+    "materialId": 36,
+    "n": 7,
+    "name": "Scarab Brooch"
+   },
+   {
+    "materialId": 20,
+    "n": 26,
+    "name": "Scorching Sand"
    }
   ],
   "970630": [
@@ -169,6 +224,21 @@
     "materialId": 41,
     "n": 30,
     "name": "Melted Candle"
+   },
+   {
+    "materialId": 40,
+    "n": 30,
+    "name": "Large Pearl"
+   },
+   {
+    "materialId": 56,
+    "n": 18,
+    "name": "Small Buttons"
+   },
+   {
+    "materialId": 57,
+    "n": 12,
+    "name": "Silk Handkerchief"
    }
   ],
   "970640": [
@@ -201,6 +271,26 @@
     "materialId": 18,
     "n": 5,
     "name": "Gold Ore"
+   },
+   {
+    "materialId": 11,
+    "n": 15,
+    "name": "Copper Ore"
+   },
+   {
+    "materialId": 28,
+    "n": 12,
+    "name": "White Flower Dew"
+   },
+   {
+    "materialId": 33,
+    "n": 2,
+    "name": "Teardrops"
+   },
+   {
+    "materialId": 26,
+    "n": 8,
+    "name": "Strange Leaf"
    }
   ],
   "970650": [
@@ -243,6 +333,65 @@
     "materialId": 17,
     "n": 9,
     "name": "Silver Ore"
+   },
+   {
+    "materialId": 9,
+    "n": 11,
+    "name": "Curative Leaf"
+   },
+   {
+    "materialId": 10,
+    "n": 2,
+    "name": "Curative Flower"
+   },
+   {
+    "materialId": 15,
+    "n": 4,
+    "name": "Curative Bulb"
+   }
+  ],
+  "970660": [
+   {
+    "materialId": 13,
+    "n": 25,
+    "name": "Spring Water"
+   },
+   {
+    "materialId": 12,
+    "n": 21,
+    "name": "Iron Ore"
+   },
+   {
+    "materialId": 59,
+    "n": 31,
+    "name": "Herb Vine"
+   },
+   {
+    "materialId": 60,
+    "n": 30,
+    "name": "Luminous Moss"
+   }
+  ],
+  "970670": [
+   {
+    "materialId": 18,
+    "n": 47,
+    "name": "Gold Ore"
+   },
+   {
+    "materialId": 41,
+    "n": 25,
+    "name": "Melted Candle"
+   },
+   {
+    "materialId": 42,
+    "n": 33,
+    "name": "Icy Crystal"
+   },
+   {
+    "materialId": 40,
+    "n": 14,
+    "name": "Large Pearl"
    }
   ]
  }

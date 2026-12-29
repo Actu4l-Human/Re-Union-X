@@ -45,7 +45,7 @@ commit(path.join(base, 'official'), 'first package', {
 fs.cpSync(path.join(base, 'official'), path.join(base, 'ours'), { recursive: true });
 commit(path.join(base, 'ours'), 'our work', {
   ...server('one ours', 'six'), 'server/ours.js': 'new module\n',
-  'server/android-launcher.js': "module.exports = { launcherVersion: '0.2.33' };\n",
+  'server/android-launcher.js': fs.readFileSync(path.join(__dirname, '../../server/android-launcher.js'), 'utf8'),
   // like some real ones it leaves files in its temp folders. It also changes a file of the project, which must not get into the app
   'server/test-ours.js': "const fs = require('fs'), dirs = [process.env.KHUX_TMP, require('os').tmpdir()]; for (const d of dirs) fs.writeFileSync(require('path').join(d, 'reunionx-left-over'), '');\n"
     + "fs.appendFileSync('server/ours.js', 'a test was here\\n');\n"
@@ -115,6 +115,14 @@ const tests = {
     assert.deepStrictEqual(t.device.calls, ['stop', 'push pkg', 'start']);
     assert.match(t.said.join('\n'), /2 of 3 test suites pass.*1 that fail with the official version/);
   },
+  async 'recognizes mixed line endings in a shipped script, not different code'() {
+    const t = setup(), sha = t.publish(server('one', 'six official'));
+    write(t.app, { 'pkg/server/server.js': 'one\r\ntwo\nthree\r\nfour\nfive\nchanged\r\n' });
+    await stops(t, /server\/server\.js/);
+    write(t.app, { 'pkg/server/server.js': 'one\r\ntwo\nthree\r\nfour\nfive\nsix official\r\n' });
+    await t.run();
+    assert.strictEqual(t.device.installed().official, sha);
+  },
   // on 23-12-2026 the site listed three packages hours before their code was pushed
   async 'finds the code of a package that was pushed after the site listed it'() {
     const t = setup();
@@ -157,7 +165,7 @@ const tests = {
     const t = setup();
     await t.run();
     const first = t.device.installed();
-    assert.deepStrictEqual([first.version, first.package, first.official], [t.head(), OLD, git(t.official, 'rev-parse', 'HEAD')]);
+    assert.deepStrictEqual([first.version, first.package, first.official, first.launcher], [t.head(), OLD, git(t.official, 'rev-parse', 'HEAD'), '0.2.33']);
     commit(t.root, 'more of ours', { 'server/ours.js': 'better module\n' });
     await t.run();
     assert.notStrictEqual(t.device.installed().installed, first.installed);
@@ -190,9 +198,14 @@ fs.writeFileSync(f('${me}'), ''); setTimeout(() => { const crowded = fs.existsSy
     t.publish({ 'server/test-a.js': pair('a', 'b', 500), 'server/test-b.js': pair('b', 'a', 0) });   // test-a fails last and is still named first
     await stops(t, /server\/test-a\.js[^]*server\/test-b\.js/);
   },
+  async 'refreshes the launcher version after an app-only update'() {
+    const t = setup(); await t.run();
+    t.device.version = '0.2.34'; await t.run();
+    assert.strictEqual(t.device.installed().launcher, '0.2.34');
+  },
   async 'does not install on an app version our server does not know'() {
-    const t = setup(); t.device.version = '0.2.34';
-    await stops(t, /0\.2\.34[^]*0\.2\.33/);
+    const t = setup(); t.device.version = '0.2.35';
+    await stops(t, /0\.2\.35[^]*0\.2\.34/);
   },
   async 'leaves a game that is open alone'() {
     const t = setup(); t.device.open = true;

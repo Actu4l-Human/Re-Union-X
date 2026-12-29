@@ -438,6 +438,12 @@ function routesEvents({ player, savePlayer, masterRows, eventIndex, storyWeek, r
     return e ? e.censusId : null;
   }
 
+  // the objectives of a quest done in the run a clear would count for now, for /stage/start (I-491); null: a quest of one run only
+  function startMissions(stageId) {
+    if (!multiRun(stageId)) return null;
+    return [...(runCleared(view().cleared || {}, playedRun(stageId), stageId) || [])];
+  }
+
   // /stage/event category 2, after the raids: the kept event (its cards with the KEPT tab), then one card per built original
   // evStage row (Part 2 Task 5: own eventStageId, card, eventType) of the events of the week, with its open served quests. endTime: the end of the real day when the entry or one of its open quests has days (a short-window
   // event or quest; `days: []` is no days), else of the real week (as the raids).
@@ -507,7 +513,7 @@ function routesEvents({ player, savePlayer, masterRows, eventIndex, storyWeek, r
   // the Special tab's list with the banner after its first card (the Special Catalog banner); an empty list (tab locked) stays empty
   const withAvatarCatalog = (list) => (list.length ? [list[0], ...avatarCatalogEvents(), ...list.slice(1)] : list);
 
-  return { events, catalogEvents, avatarCatalogEvents, avatarCatalogId, withAvatarCatalog, onStageClear, isEventStage, keep, unkeep, catalogCtx, pruneKept, keptEntry, entryOfStage, boardSetOf, currentEntries, pendingBoosters, payPending, payBonuses,
+  return { events, catalogEvents, avatarCatalogEvents, avatarCatalogId, withAvatarCatalog, onStageClear, startMissions, isEventStage, keep, unkeep, catalogCtx, pruneKept, keptEntry, entryOfStage, boardSetOf, currentEntries, pendingBoosters, payPending, payBonuses,
     boardCatalogCtx, keepBoard, unkeepBoard, boardKept, migrateKept, pruneBoardKept, questsOf, clearedIn, clearedAnywhere, goBack };
 }
 

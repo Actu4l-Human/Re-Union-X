@@ -720,7 +720,8 @@ def clean_name(n):
 
 
 # refusi della wiki nei nomi delle medaglie boosted (I-150): la medaglia vera e' una sola
-WIKI_TYPOS = {'launchpad mcquakc': 'launchpad mcquack', 'webby vanderquakc': 'webby vanderquack',
+WIKI_TYPOS = {'hd armor of the master': 'hd armor of eraqus',  # wiki redirect «Armor of the Master HD Ver»
+              'launchpad mcquakc': 'launchpad mcquack', 'webby vanderquakc': 'webby vanderquack',
               'axel [ex]': 'axel art [ex]',  # B0238: «{{EX|Axel Art}}» in garanzia, «Axel [EX]» nella frase boosted
               'kairi [ex+]': 'kh ii kairi [ex+]'}  # B0362/B0363: «{{b|Kairi|EX+}}», il nome della medaglia e' KH II Kairi
 
@@ -784,6 +785,14 @@ def extend_medals(medals, M, rd, debut):
         if not base:
             base = next((f + bare for f, _ in reversed(FAMILIES) if f + bare in medals and f + bare != n), None)
         b = medals.get(base)
+        same = {i[0]: i[2] for i in b['ids']} if b and not fam else {}
+        if same and all(r['medalId'] in same for r in rs):
+            # I-497: a short name of the same rows («Zack» = «Zack A», sets 2.1, 6.1, 6.3): released with them, not with
+            # the first banner that prints the short name (else the set lost the Medal until that day)
+            medals[n] = {**b, 'ids': [[r['medalId'], r['rare'], same[r['medalId']], r.get('guiltValue') or 0]
+                                      for r in sorted(rs, key=lambda r: r['medalId'])], 'alias': base}
+            added += 1
+            continue
         if n in debut:
             date = max(debut[n], b['date']) if b else debut[n]
         elif b:
@@ -1152,7 +1161,9 @@ def build_catalog(inputs):
         v['origin'] = medal_origin(wiki.get(f['_page'], '') if f else pages.get(k, ''))
     rd = bsrc.redirects(wiki)
 
-    notes_of = {r['row_id']: full_notes(r, wsx) for r in rows}
+    # I-485 «notes_image»: the wiki Shop picture whose row describes the banner, for a row known only from its notice (B0623)
+    notes_img = {o['row_id']: o['value'] for o in inputs['overrides'] if o.get('field') == 'notes_image'}
+    notes_of = {r['row_id']: full_notes(dict(r, image_file=notes_img.get(r['row_id'], r['image_file'])), wsx) for r in rows}
     types = {r['row_id']: classify(r, notes_of[r['row_id']][0]) for r in rows}
     # 2c: righe doppie (campo «exclude»: B0507 = B0500, stesso notice 52345 e stesso periodo)
     excl = {o['row_id'] for o in inputs['overrides'] if o.get('field') == 'exclude'}
@@ -1278,7 +1289,7 @@ def build_catalog(inputs):
             only = 'INCOMPLETE'
         else:
             only = None
-        img, img_from = image_of(r0, incl)
+        img, img_from = image_of(dict(r0, image_file=r0['image_file'] or notes_img.get(r0['row_id'], '')), incl)  # I-513: its art too
         out.append({
             'rowId': rid, 'drawMedalTypeId': 10000 + int(rid[1:]), 'name': r['name'], 'type': typ, 'flags': flags,
             'start': r['start_pt'], 'end': end, 'endSource': end_src, 'datesSource': dates_src,

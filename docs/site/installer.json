@@ -1,6 +1,13 @@
 {
  "installer": [
   {
+   "id": "installer-0.2.34",
+   "kind": "installer",
+   "version": "0.2.34",
+   "date": "2026-12-28T21:58Z",
+   "text": "• **Black loading screen:** sometimes the game stayed on it forever at the start. Fixed.\n• **Safer saves:** if your phone cannot write a save, the app no longer loses the one you had. A damaged save file is repaired on import when possible.\n• **Dark Road** gets its files by itself, without asking for any permission.\n• **Full screen** is now called **Fit to screen** and is **off by default**: you see the original 16:9 picture with black bars. If you want the whole screen filled, turn it on in **Settings → Game** (it may stretch the picture on some devices).\n\n⚠️ **To update:** install it over the old one, open it and tap the button on the green **UPDATE** card. It asks for **your two original game files (5.0.1 and 4.3.1) again**. Your saves and downloaded data stay.\n\nThanks to Actu4l-Human, who found the cause of the black screen, and to everyone who sent reports! 💙"
+  },
+  {
    "id": "installer-0.2.33",
    "kind": "installer",
    "version": "0.2.33",
