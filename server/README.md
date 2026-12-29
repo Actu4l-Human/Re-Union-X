@@ -37,15 +37,21 @@ The code of a package can reach the official repository hours after the package.
 
 A conflict or a failing test changes nothing, neither in your branch nor in the app. If the copy to the app breaks off, the old files go back.
 
+Before replacing a game APK, run `node tools/android/update.js --check --apk "game.apk"`. This separate check reads the launcher, game and package versions and compares the APK's package name, version code and signing certificates with the installed game. It needs Android SDK Build-Tools (`aapt2` and `apksigner`) and Java. It does not fetch Git history, change the device or install anything. A match does not guarantee installation. If the signers differ or cannot be verified, stop. Do not uninstall the game or clear its data.
+
+Back up the game and launcher data separately before replacing an APK. The server updater backs up saves and the files it replaces, not the APKs or the entire game. It checks the manifest and SHA-256 hashes of new backups before restoring anything. If a check fails, keep the backup and recover an intact copy. An older backup without checksums requires `--legacy`; only use this for a copy you trust.
+
 | Option | What it does |
 |---|---|
 | `--check` | Only says what is new. |
+| `--check --apk <path>` | Checks a local game APK against the installed game instead of checking for server updates. |
 | `--commit <id>` | Takes in this official commit instead of looking for the one of the package. |
 | `--undo` | Puts the server files of the last backup back, and the program of the game if that run changed it. A second `--undo` reverses the first. |
 | `--undo --saves` | Puts the saves of that backup back too. |
+| `--undo --legacy` | Allows an older backup without checksums. Add `--saves` to restore its saves too. |
 | `--serial <device>` | Chooses the device when more than one has the app. |
 
-The command needs git, Node.js 22 or later and the platform tools of the Android SDK. It is tested on the Android Studio emulator only. `node tools/android/test-update.js` tests it without a device.
+The command needs git, Node.js 22 or later and the platform tools of the Android SDK. It is tested on the Android Studio emulator only. `node tools/android/test-update.js` and `node tools/android/test-apk.js` test it without a device.
 
 ## What it does
 

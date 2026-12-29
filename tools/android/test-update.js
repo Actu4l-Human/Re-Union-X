@@ -424,6 +424,33 @@ fs.writeFileSync(f('${me}'), ''); setTimeout(() => { const crowded = fs.existsSy
     assert.deepStrictEqual([t.device.calls, fs.existsSync(t.backups)], [[], false]);
     assert.match(t.said.join('\n'), /loading screen/);
   },
+  async 'does not install when the game is opened during the backup'() {
+    const t = setup(), before = t.server(), { pull } = t.device;
+    t.device.pull = (at, ...a) => { pull(at, ...a); if (at === 'data/saves') t.device.open = true; };
+    await assert.rejects(t.run(), (e) => e instanceof Stop && /game is open/.test(e.message));
+    assert.deepStrictEqual([t.server(), t.device.calls], [before, []]);
+  },
+  async 'stops the app before the undo copies the saves, and starts it again when that copy fails'() {
+    const t = setup(), before = t.server();
+    await t.run(); const after = t.server(); t.device.calls.length = 0;
+    const { pull } = t.device;
+    t.device.pull = (at, names, to) => { t.device.calls.push(`pull ${at}`); if (at === 'data/saves') write(to, { 's1/player.json': 'truncated' }); else pull(at, names, to); };
+    assert.throws(() => t.undo(), /backup/i);
+    assert.deepStrictEqual([t.server(), t.device.calls], [after, ['stop', 'pull pkg', 'pull data/saves', 'start']]);
+    t.device.pull = pull;
+    t.undo();
+    assert.deepStrictEqual(t.server(), before);
+  },
+  async 'says a restore is done when only its recovery backup cannot be named'() {
+    const t = setup(), before = t.server();
+    await t.run(); t.device.calls.length = 0;
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => { if (path.basename(from).startsWith('.pending-')) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return rename(from, to); };
+    try {
+      assert.throws(() => t.undo(), (e) => e instanceof Stop && /^Back to /.test(e.message) && /\.pending-/.test(e.message) && /Do not run this again/.test(e.message));
+    } finally { fs.renameSync = rename; }
+    assert.deepStrictEqual([t.server(), t.device.calls.at(-1)], [before, 'start']);
+  },
   async 'has nothing to undo before the first install'() {
     const t = setup();
     await stops(t, /no backup/, () => t.undo());

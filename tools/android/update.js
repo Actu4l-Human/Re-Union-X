@@ -256,12 +256,17 @@ function safeNames(names, pkg) {
 }
 
 // A pending directory is never an undo target. Publish only after verification, and for undo only after the restore succeeds.
+// Windows refuses the rename while another program (an antivirus, the indexer) still reads a file of the fresh backup.
 function publish(folder) {
   const base = path.join(path.dirname(folder), `${new Date().toISOString().replace(/[:.]/g, '-')}-v1`);
   let dest = base;
   for (let i = 1; fs.existsSync(dest); i++) dest = `${base}-${String(i).padStart(6, '0')}`;
-  fs.renameSync(folder, dest);
-  return dest;
+  for (let attempt = 1; ; attempt++) {
+    try { fs.renameSync(folder, dest); return dest; } catch (e) {
+      if (attempt === 5 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+    }
+  }
 }
 
 function backup(device, names, backups, program) {
@@ -352,6 +357,7 @@ function replace(device, dir, names, backups, say) {
   if (!names.length && !game) return false;
   const folder = publish(backup(device, names, backups, game && was));
   say(`Backup of the saves and of the files to replace: ${folder}`);
+  closed(device);
   device.stop();
   try { if (names.length) device.push('pkg', names, dir); } catch (e) {
     say('The install broke off. Putting the old files back. If the device is gone, start it again and run this with --undo.');
@@ -446,19 +452,24 @@ function undo({ backups = BACKUPS, device, saves = false, legacy = false, say = 
   if (!last) throw new Stop('There is no backup to go back to.');
   const folder = path.join(backups, last), kept = contents(device, folder, legacy, say);
   closed(device);
-  const recovery = backup(device, [...kept.had, ...kept.lacked], backups, kept.game && device.readGame());
+  // stopped first: the launcher cannot start the game and change a save while the recovery backup copies it
   device.stop();
-  let game, now;
+  let recovery, game, now;
+  try { recovery = backup(device, [...kept.had, ...kept.lacked], backups, kept.game && device.readGame()); } catch (e) { device.start(); throw e; }
   try {
     game = putBack(device, folder, kept);
     if (saves) device.push('data/saves', kept.saves, path.join(folder, 'saves'));
-    now = publish(recovery);
   } catch (e) {
     say(`This broke off. Run it again to finish it. The files and saves from before are in ${recovery}.`);
     throw e;
   }
   device.start();
-  say(`Back to ${folder}: ${kept.had.length} server files${game ? ', the program of the game' : ''}${saves ? ` and ${kept.saves.filter((n) => n.endsWith('/player.json')).length} saves` : ', saves as they were'}.\nWhat they replaced is in ${now}.`);
+  const done = `Back to ${folder}: ${kept.had.length} server files${game ? ', the program of the game' : ''}${saves ? ` and ${kept.saves.filter((n) => n.endsWith('/player.json')).length} saves` : ', saves as they were'}.`;
+  try { now = publish(recovery); } catch (e) {
+    const name = `${new Date().toISOString().replace(/[:.]/g, '-')}-v1`;
+    throw new Stop(`${done}\nThe files and saves it replaced are in ${recovery}, but that folder could not be renamed (${e.code || e.message}), so a next --undo will not take it. Do not run this again. To be able to undo this restore, rename that folder to ${name}.`);
+  }
+  say(`${done}\nWhat they replaced is in ${now}.`);
 }
 
 async function main() {
