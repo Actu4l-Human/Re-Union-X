@@ -240,15 +240,95 @@ fs.writeFileSync(f('${me}'), ''); setTimeout(() => { const crowded = fs.existsSy
   },
   async 'only looks with --check'() {
     const t = setup(); t.publish({ 'server/theirs.js': 'their module\n' });
+    t.device.gameVersion = () => ({ name: '4.3.1', code: '431' });
     const before = [t.head(), t.server()];
     await t.run({ check: true });
     assert.deepStrictEqual([[t.head(), t.server()], t.device.calls, fs.existsSync(t.backups)], [before, [], false]);
     assert.match(t.said.join('\n'), new RegExp(`${NEW}.*official commits.* 2`));
+    assert.match(t.said.join('\n'), /4\.3\.1.*431/);
   },
   async 'puts the old files back when an install breaks off'() {
     const t = setup(), before = t.server(); t.device.breaksAt = 'server/server.js';
     await assert.rejects(t.run(), /cable out/);
     assert.deepStrictEqual(t.server(), before);
+  },
+  async 'refuses a damaged backup before stopping the app, even when saves were not requested'() {
+    const t = setup(); t.device.game = program(ORIGINAL);
+    await t.run(); t.device.calls.length = 0;
+    const folder = path.join(t.backups, fs.readdirSync(t.backups)[0]), before = t.server();
+    const manifest = JSON.parse(read(folder, 'backup.json'));
+    const files = ['pkg/server/server.js', 'saves/s1/player.json', 'saves/s1/meta.properties', 'libcocos2dcpp.so'];
+    for (const file of files) {
+      const data = fs.readFileSync(path.join(folder, file));
+      assert.strictEqual(manifest.sha256[file], crypto.createHash('sha256').update(data).digest('hex'));
+      write(folder, { [file]: 'changed' });
+      assert.throws(() => t.undo(), /backup/i);
+      fs.unlinkSync(path.join(folder, file));
+      assert.throws(() => t.undo({ saves: true }), /backup/i);
+      write(folder, { [file]: data });
+    }
+    for (const bad of ['{', null, { ...manifest, version: 999 }, { ...manifest, sha256: {} }, { ...manifest, version: undefined },
+      { ...manifest, sha256: undefined }, { ...manifest, saves: [] }, { ...manifest, lacked: ['server/unrelated.js'] }]) {
+      write(folder, { 'backup.json': typeof bad === 'string' ? bad : JSON.stringify(bad) });
+      assert.throws(() => t.undo({ legacy: true, saves: true }), /backup/i);
+    }
+    assert.deepStrictEqual([t.device.calls, t.server(), fs.readdirSync(t.backups).length], [[], before, 1]);
+    t.game(FIXED);
+  },
+  async 'verifies a new backup against the device before installing'() {
+    const t = setup(), before = t.server(), { pull } = t.device;
+    t.device.pull = (at, names, to) => {
+      pull(at, names, to);
+      if (at === 'data/saves') write(to, { 's1/player.json': 'truncated' });
+    };
+    await assert.rejects(t.run(), /backup/i);
+    assert.deepStrictEqual([t.server(), t.device.calls], [before, []]);
+    assert.throws(() => t.undo(), /no backup/);
+  },
+  async 'refuses a corrupt backup during automatic rollback'() {
+    const t = setup();
+    t.device.push = () => {
+      t.device.calls.push('interrupted');
+      const folder = path.join(t.backups, fs.readdirSync(t.backups)[0]);
+      write(folder, { 'pkg/server/server.js': 'changed' });
+      throw new Error('cable out');
+    };
+    await assert.rejects(t.run(), /backup/i);
+    assert.deepStrictEqual(t.device.calls, ['stop', 'interrupted']);
+  },
+  async 'requires explicit consent for old backups and rejects unsafe names even with consent'() {
+    const t = setup(), folder = path.join(t.backups, '2026-12-26T00-00-00-000Z');
+    const old = { package: OLD, had: ['server/server.js'], lacked: [], saves: ['s1/player.json'] };
+    const manifest = (data) => write(folder, { 'backup.json': JSON.stringify(data) });
+    write(folder, { 'pkg/server/server.js': 'old', 'saves/s1/player.json': '{"level":2}' });
+    manifest(old);
+    assert.throws(() => t.undo(), /--legacy/);
+    for (const change of [{ lacked: ['../saves/x'] }, { lacked: ['server/../package.env'] }, { lacked: ['server\\bad'] },
+      { lacked: ["server/not'quoted"] }, { lacked: ['server/server.js'] }, { lacked: ['package.env'] }, { saves: ['/absolute'] },
+      { saves: ['C:/bad'] }, { saves: ['s1/missing'] }, { game: true }, { game: 'false' }, { sha256: null }]) {
+      manifest({ ...old, ...change });
+      assert.throws(() => t.undo({ legacy: true }), /backup/i);
+    }
+    assert.deepStrictEqual(t.device.calls, []);
+    manifest({ ...old, game: false });
+    t.undo({ legacy: true, saves: true });
+    assert.match(t.said.join('\n'), /unverified/i);
+    assert.deepStrictEqual([t.server()['server/server.js'], read(t.app, 'data/saves/s1/player.json')], ['old', '{"level":2}']);
+  },
+  async 'never overwrites a backup or falls back to an older one when the newest manifest is missing'() {
+    const t = setup(), before = t.server(), DateClass = Date;
+    try {
+      global.Date = class extends DateClass { constructor() { super('2026-12-29T00:00:00.000Z'); } };
+      await t.run(); const after = t.server();
+      t.undo(); assert.deepStrictEqual(t.server(), before);
+      t.undo(); assert.deepStrictEqual(t.server(), after);
+    } finally { global.Date = DateClass; }
+    const dirs = fs.readdirSync(t.backups).sort();
+    assert.strictEqual(dirs.length, 3);
+    fs.unlinkSync(path.join(t.backups, dirs.at(-1), 'backup.json'));
+    t.device.calls.length = 0;
+    assert.throws(() => t.undo(), /backup/i);
+    assert.deepStrictEqual(t.device.calls, []);
   },
   async 'undoes an install, and the undo'() {
     const t = setup(), before = t.server();
@@ -263,6 +343,7 @@ fs.writeFileSync(f('${me}'), ''); setTimeout(() => { const crowded = fs.existsSy
     const t = setup(), before = t.server();
     await t.run(); t.device.breaksAt = 'server/server.js';
     assert.throws(() => t.undo(), /cable out/);
+    assert.strictEqual(walk(t.backups).filter((n) => n.endsWith('/backup.json')).length, 2, 'the recovery backup is still usable');
     t.undo();
     assert.deepStrictEqual(t.server(), before);
   },
@@ -351,7 +432,10 @@ fs.writeFileSync(f('${me}'), ''); setTimeout(() => { const crowded = fs.existsSy
 
 (async () => {
   let failed = 0;
-  for (const [name, go] of Object.entries(tests)) {
+  const filter = new RegExp(process.argv[2] || '');
+  const selected = Object.entries(tests).filter(([name]) => filter.test(name));
+  assert.ok(selected.length, 'no test names matched');
+  for (const [name, go] of selected) {
     try { await go(); console.log(`ok ${name}`); } catch (e) { failed++; console.log(`FAIL ${name}: ${e.stack}`); }
   }
   console.log(failed ? `${failed} FAIL` : 'all ok');
