@@ -7459,7 +7459,7 @@ function handler(scheme) {
       // the Notices popup by itself, as in the original (the crash after it on a fresh install was the missing misc table)
       if (dp === '/dark/system/information/list') return send(res, 200, { ret: ret(), ...infoAlbum.informationPopup(SESSION_BASE) });
       player.dark = player.dark || {};
-      darkScene.before(req.method, dp, player.dark);
+      if (darkScene.before(req.method, dp, player.dark)) return send(res, 200, { ret: ret() });
       const dark = darkSave.darkResponse(req.method, req.url, { ret, serverTime, userName: player.name,
         dark: player.dark, body: entry.bodyDecoded, save: savePlayer });
       if (dark) return send(res, 200, darkScene.after(req.method, dp, player.dark, dark));

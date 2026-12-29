@@ -35,4 +35,25 @@ fs.rmSync(path.dirname(file), { recursive: true, force: true });
   assert.strictEqual(user(darkScene({ file: state, saveFile: 'saveA', log() {} }), {}), 0, 'once only');
   fs.rmSync(dir, { recursive: true, force: true });
 }
+// The launcher duplicates player.json byte for byte, including the mark of a Quest already in progress.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'darkscene-')), state = path.join(dir, 'dark_scene.state');
+  const open = (id) => darkScene({ file: state, saveFile: path.join(dir, id, 'player.json'), log() {} });
+  const start = (s, dark) => s.before('POST', '/dark/stage/boss/start', dark);
+  const original = { bossOpen: 8, sceneMark: 'existing' }, owner = open('s111');
+  fs.writeFileSync(state, JSON.stringify({ save: original.sceneMark }));
+  assert.deepStrictEqual([user(owner, original), user(open('s222'), {})], [0, 1], 'previous mark-only state');
+  start(owner, original);
+  const copy = JSON.parse(JSON.stringify(original)), other = open('s222');
+  assert.deepStrictEqual([user(owner, original), user(other, copy)], [0, 1], 'a copy does not inherit a pending scene');
+  assert.ok(!fs.readFileSync(state, 'utf8').includes('s111'), 'no save path in the device mark');
+  start(owner, original);
+  const restarted = open('s222');
+  assert.strictEqual(user(restarted, copy), 1);
+  start(restarted, copy);
+  assert.deepStrictEqual([user(open('s222'), copy), user(owner, original)], [0, 1], 'the copy can start its own Quest');
+  assert.strictEqual(owner.before('POST', '/dark/stage/boss/retire', original), true);
+  assert.deepStrictEqual([user(owner, original), user(restarted, copy), original.bossOpen, copy.bossOpen], [0, 0, 8, 8]);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
 console.log('test-dark-scene: OK');

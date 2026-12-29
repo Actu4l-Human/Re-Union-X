@@ -19,15 +19,18 @@ function darkScene({ file, saveFile, log = console.log }) {
     fs.rmSync(legacy, { force: true });
   } catch (e) { log(`[dark] old scene owner not carried over: ${e.message}`); }
   const read = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { return {}; } };
-  const owns = (mark, dark) => (mark.save ? mark.save === dark.sceneMark : mark.path === saveFile);
-  const write = (save) => { try { if (save) fs.writeFileSync(file, JSON.stringify({ save })); else fs.rmSync(file, { force: true }); } catch (e) { log(`[dark] scene mark not written: ${e.message}`); } };
+  // The launcher copies sceneMark too. Distinguish its slots without keeping the player's file name in the device state.
+  const slot = saveFile && crypto.createHash('sha256').update(path.resolve(saveFile)).digest('hex');
+  const owns = (mark, dark) => mark.save ? mark.save === dark.sceneMark && (!mark.slot || mark.slot === slot) : mark.path === saveFile;
+  const write = (save) => { try { if (save) fs.writeFileSync(file, JSON.stringify({ save, slot })); else fs.rmSync(file, { force: true }); } catch (e) { log(`[dark] scene mark not written: ${e.message}`); } };
   // before the Dark Road answer: dark = player.dark of the open save. -> true when a retire only confirms the clearing
   function before(method, path, dark) {
     if (method !== 'POST') return false;
     if (path === '/dark/stage/boss/start') {
       clearing = false;
       dark.sceneMark ||= crypto.randomBytes(8).toString('hex');
-      if (read().save !== dark.sceneMark) write(dark.sceneMark);
+      const mark = read();
+      if (mark.save !== dark.sceneMark || mark.slot !== slot) write(dark.sceneMark);
     } else if (path === '/dark/stage/boss/retire' && clearing) {
       clearing = false;
       write('');

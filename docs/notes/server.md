@@ -812,9 +812,9 @@ Bench 14-10 (I-106, I-113, I-114). Module `server/routes-party-ranking.js`.
   at the start of a Quest and set to 0 after its last scene, and the next Dark Road login plays what is left. So a save at Quest 8 got the
   scene another save had left after Quest 75. The server cannot read or write that file. But at the login the client itself sets the value
   to 0 when `GET /dark/user` has a `darkStageResumption.bossStageId` other than 0. It then sends `POST /dark/stage/boss/retire` and opens
-  Dark Road as usual. `dark_scene.state`, beside `KHUX_RESOURCE_STATE`, holds the last player's `dark.sceneMark`, not a save path.
-  On a device updated from the fork, the old `dark.scene` (the owning save's path) becomes `{ path }` there once, and the next Quest
-  started replaces it with a mark.
+  Dark Road as usual. `dark_scene.state`, beside `KHUX_RESOURCE_STATE`, holds the last player's `dark.sceneMark` and a hash of the
+  save slot. The launcher copies the mark with the player, but the copy has a different slot. Older marks still work; the next Quest
+  adds the slot hash. The fork's old `dark.scene` (the owning save's path) becomes `{ path }` once, until the next Quest replaces it.
   Other saves get that answer until the client confirms retirement. The original save can resume the scene unless another save has
   already cleared it. Quest progress is unaffected.
 - **The companions' own progress** (`bots.js` `advance`, kept in `player.bots`): each has a Lux of their own. They start around the player
