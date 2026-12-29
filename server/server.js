@@ -59,6 +59,7 @@ const partyChat = require('./party-chat'); // what they write in the party chat
 const recruit = require('./party-recruit'); // who joins the player's party, and who invites the player
 const { standing } = require('./bot-standings'); // what they reach in the High Score Challenge and the Coliseum
 const weeklyResults = require('./weekly-results'); // last week's Lux of everybody and of the Unions
+const weeklyReplay = require('./weekly-replay');
 const options = require('./options'); // the player's options page: how many companions, who and how
 const { medalKind } = require('./detail-cards');
 const saveEditor = require('./save-editor');
@@ -270,6 +271,7 @@ function route(url) {
   if (p === '/web/multi' || p.startsWith('/web/multi/')) return 'multiweb'; // Union Cross Catalog, its banners, Keep / Remove (I-056)
   if (p === '/web/options' || p.startsWith('/web/options/')) return 'optionsweb';
   if (p === '/web/results') return 'resultsweb';
+  if (p === '/web/replay') return 'replayweb';
   if (p === '/web/save' || p.startsWith('/web/save/')) return 'saveweb';
   if (p === '/web/catalog' || p.startsWith('/web/catalog/')) return 'catalogweb'; // Game Catalog hub and its banner (user 26-11)
   if (p.startsWith('/web/coin/')) return 'coinweb'; // the game's coin icons of the catalogue coin chips (user 26-11)
@@ -2764,10 +2766,12 @@ function luxParade() {
   savePlayer();
   return ten;
 }
-// GET /web/results
-function respondResultsWeb(res) {
-  const week = lastWeek(), cardOf = (who) => outfitCard((who ? botById(who.userId)?.userAvatar : userAvatarData())?.bodyPartsId);
-  const page = week && weeklyResults.resultsPage(week, { name: player.name, partyPlace: player.bots.partyPlace, cardOf });
+function replayRound() {
+  const last = masterDerived('stage', 'storyFinal', (rows) => rows.find((r) => r.stageKind === 1 && r.id === STORY_LAST));
+  if (!last || !(last.stageId in (player.stageScores || {}))) return null;
+  return weeklyReplay.round(masterDerived('stage', 'replay', weeklyReplay.catalog), clock.weekIndex(realNow()), player.weeklyReplay);
+}
+function respondWeeklyPage(res, page) {
   const b = Buffer.from(page ? withPhone(page) : 'not found', 'utf8');
   res.writeHead(page ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': b.length });
   res.end(b);
@@ -3635,6 +3639,10 @@ function respondStageClear(res, req) {
   const skipped = !!player.currentStageSkip;
   player.currentStageSkip = 0;
   player.stageScores[stageId] = skipped ? (player.stageScores[stageId] || 0) : Math.max(player.stageScores[stageId] || 0, lux);
+  if (pending && !skipped && stage?.stageKind === 1 && playedId === player.currentStageId) {
+    const progress = weeklyReplay.record(replayRound(), stageId);
+    if (progress) player.weeklyReplay = progress;
+  }
   // High Score Challenge (routes-hsc.js): the run's score (getPoint.score) into player.hsc, never into the Lux record above; bracket
   // and point milestones into the Presents; an HSC error must never turn a quest clear into «200 ERROR :116»
   let highScoreReward = [];
@@ -7541,7 +7549,14 @@ function handler(scheme) {
       if (kind === 'avatarweb') return req.method === 'POST' ? respondAvatarPost(res, req.url) : respondAvatarWeb(res, req.url);
       if (kind === 'multiweb') return req.method === 'POST' ? respondMultiPost(res, req.url) : respondMultiWeb(res, req.url);
       if (kind === 'optionsweb') return respondOptionsWeb(res, req);
-      if (kind === 'resultsweb') return respondResultsWeb(res);
+      if (kind === 'resultsweb') {
+        const week = lastWeek(), cardOf = (who) => outfitCard((who ? botById(who.userId)?.userAvatar : userAvatarData())?.bodyPartsId);
+        return respondWeeklyPage(res, week && weeklyResults.resultsPage(week, { name: player.name, partyPlace: player.bots.partyPlace, cardOf }));
+      }
+      if (kind === 'replayweb') {
+        const round = req.method === 'GET' && replayRound();
+        return respondWeeklyPage(res, round && weeklyReplay.page(round));
+      }
       if (kind === 'saveweb') return respondSaveEditor(res, req, entry.bodyJson);
       if (kind === 'catalogweb') return respondGameCatalogWeb(res, req.url);
       if (kind === 'coinweb') return respondCoinIcon(res, req.url);
@@ -7557,7 +7572,7 @@ function handler(scheme) {
       if (kind === 'noticespage') {
         noticesServedAt = Date.now();
         const week = lastWeek();
-        const buf = Buffer.from(withPhone(infoAlbum.noticesPage(realNow(), { lastWeek: week && weeklyResults.summary(week) })), 'utf8');
+        const buf = Buffer.from(withPhone(infoAlbum.noticesPage(realNow(), { lastWeek: week && weeklyResults.summary(week), replay: replayRound()?.summary })), 'utf8');
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': buf.length });
         return res.end(buf);
       }

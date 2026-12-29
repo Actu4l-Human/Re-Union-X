@@ -13,9 +13,7 @@ function battle(r) {
     && Array.isArray(r.submissionRequire) && r.submissionRequire.some((code, i) => i < r.validSubmission && DEFEAT.has(code));
 }
 
-// week: clock.weekIndex. Space the three quests across the story and advance each by one battle per week.
-function round(rows, week, saved) {
-  if (!Array.isArray(rows) || !Number.isSafeInteger(week)) return null;
+function catalog(rows) {
   const pool = [], ids = new Set(), numbers = new Set();
   for (const r of rows) {
     if (!battle(r) || ids.has(r.stageId) || numbers.has(r.id)) continue;
@@ -23,9 +21,13 @@ function round(rows, week, saved) {
     numbers.add(r.id);
     pool.push(r);
   }
+  return pool.sort((a, b) => a.id - b.id);
+}
+
+// week: clock.weekIndex. Space the three quests across the story and advance each by one battle per week.
+function round(pool, week, saved) {
   const n = pool.length;
   if (n < 3) return null;
-  pool.sort((a, b) => a.id - b.id);
   const start = (week % n + n) % n;
   const quests = [0, 1, 2].map((i) => pool[(start + Math.floor(i * n / 3)) % n]);
   const done = saved?.week === week && Array.isArray(saved.done)
@@ -52,4 +54,4 @@ function page({ quests, done, summary }) {
     + backBar('/web/notices') + '</body></html>';
 }
 
-module.exports = { round, record, page };
+module.exports = { catalog, round, record, page };

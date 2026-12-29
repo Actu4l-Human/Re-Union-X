@@ -15,7 +15,8 @@ run('replay_link_only_in_game_with_progress', () => {
   assert.strictEqual(noticesPage(0, { notices, web: true, replay }), noticesPage(0, { notices, web: true }));
 });
 
-const { round, record, page } = require('./weekly-replay');
+const { catalog, round: select, record, page } = require('./weekly-replay');
+const round = (rows, week, saved) => select(catalog(rows), week, saved);
 const battle = (id, fields) => ({ id, stageId: id * 30, stageKind: 1, name: `Battle ${id}`, mapName: 'Forest',
   onlyDrama: 0, branchType: 0, validSubmission: 2, submissionRequire: [10, 28, 0], ...fields });
 const rows = [battle(410, { name: 'A <b> & "B"' }), battle(600, { submissionRequire: [12, 10, 0] }), battle(930)];
@@ -33,9 +34,9 @@ run('rotates_playable_story_battles_independently_of_row_order', () => {
 });
 
 run('needs_three_distinct_valid_battles', () => {
-  for (const catalog of [null, {}, [], [rows[0], rows[1], null, {}, rows[0], battle(720, { stageId: 18000 }),
+  for (const list of [[], [rows[0], rows[1], null, {}, rows[0], battle(720, { stageId: 18000 }),
     battle(750, { stageId: 0 }), battle(780, { name: '' }), battle(800, { submissionRequire: null })]]) {
-    assert.strictEqual(round(catalog, 42), null);
+    assert.strictEqual(round(list, 42), null);
   }
   assert.strictEqual(record(null, 12300), null);
 });
