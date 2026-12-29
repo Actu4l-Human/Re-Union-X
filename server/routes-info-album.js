@@ -1508,6 +1508,7 @@ const byDate = (list) => list.map((n, i) => [n, i])
 // opts.web: static copy for the project site (docs/notices/, export-notices.js): opts.notices instead of the live list,
 // no timing beacon, a «Notices» frame like the in-game popup, centered, and #nN in the address opens notice N
 // opts.lastWeek: the row of last week's results (weekly-results.js), when there are any
+// opts.replay: this week's Story replay progress (weekly-replay.js), after the last Story quest
 function noticesPage(realMs = Date.now(), opts = {}) {
   const notices = byDate(opts.notices || [appUpdateNotice(), updateNotice(realMs), ...NOTICES].filter(Boolean));
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1551,6 +1552,7 @@ function noticesPage(realMs = Date.now(), opts = {}) {
   const firstPlain = notices.findIndex((x) => !x.pinned);
   const pageRow = (href, sign, color, tag, text) => `<a class="row" href="${href}"><span class="d">${sign}</span><span class="t" style="background:${color}">${tag}</span><span class="x">${text}</span><span class="a"></span></a>`;
   const pageRows = opts.web ? '' : (opts.lastWeek ? pageRow('/web/results', '&#9819;', '#b8791c', 'LAST WEEK', esc(opts.lastWeek)) : '')
+    + (opts.replay ? pageRow('/web/replay', '&#8635;', '#1a6fa8', 'REPLAY', esc(opts.replay)) : '')
     + pageRow('/web/options', '&#9881;', '#2e9e3e', 'OPTIONS', 'Choose your companions and how they help')
     + pageRow('/web/save', '&#9998;', '#8a4fbf', 'SAVE EDITOR', 'Change your level, Medals, items, story and more');
   const rows = notices.map((n, i) => `${i === firstPlain ? pageRows : ''}<a class="row${n.pinned === 1 ? ' pin' : n.pinned ? ' sub' : ''}" href="#n${i}" onclick="show(${i});return false">`
