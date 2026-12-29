@@ -175,6 +175,27 @@ run('the_first_chosen_helper_brings_the_second_raid_boss', () => {
   reset();
 });
 
+run('every_crew_card_says_what_the_companion_likes_to_do', () => {
+  const { personality } = require('./bots');
+  for (const list of ['crew', 'helpers', 'lenders']) {
+    const page = web('GET', `/web/options/${list}`).body;
+    for (const p of t.botProfiles()) {
+      const row = page.split(`name="${list}/${p.index}"`)[1].split('</label>')[0], style = personality(p);
+      assert.ok(row.includes(style.name) && row.includes(style.text), `${list}: ${p.name}`);
+    }
+  }
+});
+
+run('crew_cards_escape_personalities_and_still_work_without_one', () => {
+  const { crewPage, CREWS } = require('./options'), list = CREWS.find((c) => c.id === 'crew');
+  const mate = { index: 1, name: 'Jo', unionId: 1, level: 20, strength: 1, outfit: 'Blue' };
+  const card = (c) => crewPage(list, {}, [c]).split('name="crew/1"')[1].split('</label>')[0];
+  const styled = card({ ...mate, personality: { name: '<Guide>', text: 'Here & there' } });
+  assert.ok(styled.includes('&lt;Guide&gt;') && styled.includes('Here &amp; there'));
+  const plain = card(mate);
+  assert.ok(plain.includes('Blue') && plain.includes('Jo') && !plain.includes('undefined'));
+});
+
 run('the_lender_page_describes_each_medal', () => {
   const page = web('GET', '/web/options/lenders').body, medals = new Map(t.masterRows('medal').map((r) => [r.medalId, r])), text = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   for (const { index, name, userMedal } of t.botProfiles()) {

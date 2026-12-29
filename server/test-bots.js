@@ -46,6 +46,17 @@ run('everybody_has_a_message_of_their_own', () => {
   assert.deepStrictEqual(said(43), own, 'the same in every save');
 });
 
+run('a_personality_goes_with_the_name_not_the_level_or_place_in_the_roster', () => {
+  const byName = (seed) => new Map(bots.roster(seed).map((bot) => [bot.name, bots.personality(bot)]));
+  const styles = byName(42);
+  assert.deepStrictEqual(byName(43), styles);
+  const ctx = context();
+  for (const bot of bots.roster(42)) {
+    const profile = bots.build({ ...bot, level: 100 }, ctx, avatar);
+    assert.deepStrictEqual(bots.personality(profile), styles.get(bot.name), bot.name);
+  }
+});
+
 run('every_union_gets_its_share', () => {
   const ahead = new Set();
   for (let seed = 0; seed < 40; seed++) {
@@ -477,6 +488,30 @@ run('their_place_in_the_story', () => {
   for (const bot of list) {
     const way = Array.from({ length: 999 }, (_, i) => quest(bot, i + 1));
     assert(way[0] >= 1 && way[998] === 979 && way.every((q, i) => Number.isInteger(q) && (!i || q >= way[i - 1])), 'nobody goes back in the story');
+  }
+});
+
+run('volunteers_favour_their_own_activity_but_everyone_gets_a_turn', () => {
+  const all = bots.roster(42);
+  for (const [surface, role, activity] of [['support', 'Collector', /Medal/], ['raid', 'Vanguard', /raid/], ['relief', 'Vanguard', /raid/], ['cross', 'Guide', /Union Cross/]]) {
+    const keen = (p) => bots.personality(p).name === role;
+    for (const bot of all.filter(keen)) assert.match(bots.personality(bot).text, activity, bot.name);
+    const first = Array.from({ length: 365 }, (_, day) => bots.volunteers(all, day, 1, surface)[0]);
+    assert.deepStrictEqual(new Set(first), new Set(all), surface);
+    assert.ok(first.filter(keen).length / first.length > all.filter(keen).length / all.length, `${role} should volunteer more often for ${surface}`);
+  }
+});
+
+run('changing_the_count_or_picking_someone_does_not_reshuffle_the_rest', () => {
+  const all = Object.freeze(bots.roster(43));
+  for (const surface of ['support', 'raid', 'relief', 'cross']) {
+    const today = (list, n) => bots.volunteers(list, 20541, n, surface), five = today(all, 5);
+    assert.strictEqual(new Set(five).size, 5);
+    for (let n = 0; n <= 5; n++) assert.deepStrictEqual(today(all, n), five.slice(0, n), surface);
+    const rest = all.filter((p) => p !== five[1]);
+    assert.deepStrictEqual(today(rest, 4), five.filter((p) => p !== five[1]), surface);
+    assert.deepStrictEqual(today([five[3]], 5), [five[3]]);
+    assert.deepStrictEqual(today([], 5), []);
   }
 });
 

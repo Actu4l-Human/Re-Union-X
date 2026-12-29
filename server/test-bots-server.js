@@ -151,12 +151,18 @@ run('on_by_default', () => {
   delete t.player.party;
 });
 run('the_companions_of_the_day_change_with_the_day_of_the_game', () => {
-  const real = Date.now, at = (...utc) => { Date.now = () => Date.UTC(...utc); return t.supportBots().map((p) => p.index); };
+  const real = Date.now, saved = t.player.bots, at = (...utc) => {
+    Date.now = () => Date.UTC(...utc);
+    return { support: t.supportBots().map((p) => p.name), raid: t.raidHelpers().map((p) => p.name), cross: t.crossCompanions().map((p) => p.name) };
+  };
   try {
+    t.player.bots = { seed: 42 };
     const day = at(2026, 9, 6, 9);
+    assert.strictEqual(t.reliefHost().name, day.raid[0], 'the first helper brings the second boss');
     assert.deepStrictEqual(at(2026, 9, 7, 7, 30), day); // another day in UTC, the same day in the game: it ends at 08:00
-    assert.notDeepStrictEqual(at(2026, 9, 7, 8, 30), day);
-  } finally { Date.now = real; }
+    const next = at(2026, 9, 7, 8, 30);
+    assert.notDeepStrictEqual(next.support, day.support);
+  } finally { Date.now = real; t.player.bots = saved; }
 });
 run('off', () => {
   const child = require('child_process').spawnSync(process.execPath,

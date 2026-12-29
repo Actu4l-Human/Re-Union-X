@@ -7,19 +7,28 @@ const BOT_MEDAL_BASE = 8200000; // reserve 100 ids per bot for its medal and tra
 const BOT_KB_BASE = 7200000;
 const BOT_PARTY_BASE = 300000;
 const ROSTER_SIZE = 24;
+const COLLECTOR = { name: 'Collector', text: 'Loves lending a favorite Medal.', activity: 'support' };
+const VANGUARD = { name: 'Vanguard', text: 'Always up for a raid boss fight.', activity: 'raid' };
+const GUIDE = { name: 'Guide', text: 'Likes leading the way in Union Cross.', activity: 'cross' };
 // Invented names distinct from the PvP opponents, and what each of them says in their profile and in the bubble at home. The bubble draws two
 // lines and leaves out the rest: 19 letters fit in a line, narrow ones a few more. Whoever has the name can be a man or a woman, a beginner
 // or a veteran
-const MESSAGES = {
-  Ansel: 'What a view! Worth the climb.', Brisa: 'Light as a breeze!', Cadoc: 'Always up for a good fight!', Delphi: 'I knew you would come by.',
-  Eamon: 'I will watch your back.', Faye: 'A little magic helps!', Garrick: 'The world is my stage!', Hollis: 'I know every tree in these woods.',
-  Isolde: 'Legends start small.', Jarek: 'Strong today, stronger tomorrow!', Kestrel: 'I see everything from up here.',
-  Linnea: 'There is always time for flowers.', Marek: 'Ready when you are!', Nyra: 'The night is still young.', Osric: 'After you, my friend!',
-  Petra: 'Solid as a rock.', Rurik: 'New shores are calling!', Sable: 'Black goes with everything.', Thane: 'My word is my bond.',
-  Ulla: 'Where there is a will...', Varek: 'Less talk, more Lux!', Wynn: 'Win or lose, have fun!', Yara: 'Go with the flow.',
-  Zephyr: 'I follow the west wind.',
+const COMPANIONS = {
+  Ansel: [GUIDE, 'What a view! Worth the climb.'], Brisa: [COLLECTOR, 'Light as a breeze!'],
+  Cadoc: [VANGUARD, 'Always up for a good fight!'], Delphi: [COLLECTOR, 'I knew you would come by.'],
+  Eamon: [GUIDE, 'I will watch your back.'], Faye: [COLLECTOR, 'A little magic helps!'],
+  Garrick: [GUIDE, 'The world is my stage!'], Hollis: [GUIDE, 'I know every tree in these woods.'],
+  Isolde: [COLLECTOR, 'Legends start small.'], Jarek: [VANGUARD, 'Strong today, stronger tomorrow!'],
+  Kestrel: [GUIDE, 'I see everything from up here.'], Linnea: [COLLECTOR, 'There is always time for flowers.'],
+  Marek: [VANGUARD, 'Ready when you are!'], Nyra: [VANGUARD, 'The night is still young.'],
+  Osric: [GUIDE, 'After you, my friend!'], Petra: [VANGUARD, 'Solid as a rock.'],
+  Rurik: [GUIDE, 'New shores are calling!'], Sable: [COLLECTOR, 'Black goes with everything.'],
+  Thane: [VANGUARD, 'My word is my bond.'], Ulla: [COLLECTOR, 'Where there is a will...'],
+  Varek: [VANGUARD, 'Less talk, more Lux!'], Wynn: [VANGUARD, 'Win or lose, have fun!'],
+  Yara: [COLLECTOR, 'Go with the flow.'], Zephyr: [GUIDE, 'I follow the west wind.'],
 };
-const NAMES = Object.keys(MESSAGES);
+const NAMES = Object.keys(COMPANIONS);
+const personality = ({ name }) => COMPANIONS[name][0];
 const UNIONS = ['Ursus', 'Anguis', 'Unicornis', 'Vulpes', 'Leopardus']; // unionId 1-5
 const UNION_COLOURS = ['#2c7a83', '#5a5ea6', '#a8221b', '#c8447d', '#68682a']; // of their emblems, dark enough for white letters
 const SURFACES = ['support', 'ranking', 'profile', 'party', 'chat', 'raid', 'relief', 'cross'];
@@ -44,7 +53,7 @@ function roster(seed) {
   }
   return names.map((name, j) => {
     const index = j + 1, all = UNIONS.length, turn = j % (2 * all);
-    return { index, userId: BOT_BASE + index, name, message: MESSAGES[name], seed: ((base >>> 0) * 131 + index * 7919) >>> 0,
+    return { index, userId: BOT_BASE + index, name, message: COMPANIONS[name][1], seed: ((base >>> 0) * 131 + index * 7919) >>> 0,
       unionId: 1 + ((base >>> 0) + (turn < all ? turn : 2 * all - 1 - turn)) % all, // through the Unions and back: each gets strong and weak ones
       luxFactor: Math.round(600 * Math.pow(0.025, j / (ROSTER_SIZE - 1))) / 100 }; // what they start with, times the player's Lux
   });
@@ -279,6 +288,18 @@ function advance(state, today, player) {
   return true;
 }
 
+// Each companion draws independently so that choosing one by name leaves the others in order. For a favourite activity the square root
+// of a uniform draw has the same odds as the better of two draws. The first raid helper also brings the relief boss.
+function volunteers(others, day, count, surface) {
+  if (!count || !others.length) return [];
+  const activity = surface === 'relief' ? 'raid' : surface, offset = 1 + SURFACES.indexOf(activity);
+  const draws = others.map((bot) => {
+    const roll = chance(bot.seed + offset, day);
+    return { bot, score: personality(bot).activity === activity ? Math.sqrt(roll) : roll };
+  });
+  return draws.sort((a, b) => b.score - a.score).slice(0, count).map(({ bot }) => bot);
+}
+
 function daily(list, day, count) {
   if (!list.length) return [];
   const start = (day * count) % list.length;
@@ -292,4 +313,4 @@ const questAt = (bot, lux, need, last) => Math.min(last, Math.round(levelAt(lux,
 const levelOf = (quest) => quest / QUESTS;
 
 module.exports = { BOT_BASE, BOT_MEDAL_BASE, BOT_KB_BASE, BOT_PARTY_BASE, ROSTER_SIZE, NAMES, UNIONS, UNION_COLOURS, SURFACES, PARTIES,
-  on, isBot, roster, medalLines, wardrobe, dress, title, build, element, strength, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };
+  on, isBot, roster, personality, volunteers, medalLines, wardrobe, dress, title, build, element, strength, raidUser, partyOf, partyLux, partyPlace, advance, deeds, joinsBoost, startsBoost, playStyle, questAt, levelOf, daily };

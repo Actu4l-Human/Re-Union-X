@@ -148,16 +148,17 @@ function optionsPage(saved, namesOf, allowed) {
 const portrait = (card, name, unionId) => (card ? `<span class="pic"><img src="${esc(card)}" alt="" loading="lazy"></span>`
   : `<span class="pic" style="background:${UNION_COLOURS[unionId - 1]}" aria-hidden="true">${esc([...name][0])}</span>`);
 
-/** the page of a list; companions: [{ index, name, unionId, level, strength (bots.js), outfit, card (its picture, or null), party, medal:
- *  { name, kind, effect } }] */
+/** the page of a list; companions: [{ index, name, unionId, level, strength (bots.js), outfit, card (its picture, or null), party,
+ *  personality?: { name, text }, medal: { name, kind, effect } }] */
 function crewPage(list, saved, companions) {
   const crew = crewOf(saved, list.id), option = optionOf(list);
   const about = list.medal ? ({ medal }) => `<em>${esc(medal.name)}</em>${esc(`${medal.kind}. ${medal.effect}`)}`
     : ({ level, strength, outfit }) => `<em>LV\u00a0${level} \u00b7 ${Math.round(100 * strength)}%</em>${esc(outfit)}`;
   const rows = companions.map((c) => {
-    const at = crew.indexOf(c.index);
+    const at = crew.indexOf(c.index), style = c.personality;
+    const favorite = style ? `<em>${esc(style.name)}</em>${esc(style.text)}` : '';
     return `<label class="mate"><input type="checkbox" name="${list.id}/${c.index}"${at < 0 ? '' : ' checked'}>${portrait(c.card, c.name, c.unionId)}`
-      + `<span class="ot"><b>${esc(c.name)}${c.party ? '<span class="in">in your party</span>' : ''}</b><small>${about(c)}</small></span><span class="no" id="no-${c.index}">${at < 0 ? '' : at + 1}</span><i></i></label>`;
+      + `<span class="ot"><b>${esc(c.name)}${c.party ? '<span class="in">in your party</span>' : ''}</b><small>${about(c)}${favorite}</small></span><span class="no" id="no-${c.index}">${at < 0 ? '' : at + 1}</span><i></i></label>`;
   });
   return page(list.name, `<p class="n">Tap up to ${mostInWords(list)}. ${esc(list.text)}</p>`
     + (list.medal ? '' : '<p class="n">The percentage is their strength: 100% from your own level on, less below it.</p>')
